@@ -14,9 +14,10 @@ classifier passes a validator before anything reads it, and a reply that fails i
 error, never as a hit or a miss. Switching that validator off fails 7 tests
 ([Tests](#tests)).
 
-**Status: milestones 0 and 1 are done (2026-10-08). Milestones 2 through 7 have not started.
-There is no demo, no server and no audio yet.** What runs today is a test suite and one small
-paid measurement.
+**Status: milestones 0 and 1 are done (2026-10-08). Milestone 2 is planned and under review
+(2026-10-09); none of milestones 2 through 7 is built. There is no demo, no server and no audio
+yet.** What runs today is a test suite and one small paid measurement.
+[Next: milestone 2](#next-milestone-2) says what comes next and what is still undecided.
 
 The code was written with Claude Code, an AI coding assistant, under Travis's direction; the
 commit trailers say so. `CLAUDE.md` holds the working rules for AI coding sessions in this repo.
@@ -191,8 +192,9 @@ rebuild the summary from the rows for free, with no keys:
 
 The plan paused after milestone 1 for a go or no-go decision by Travis, the repo's author. On
 2026-10-09 he chose to continue. Milestone 2 now has a task breakdown,
-[`docs/superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md`](docs/superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md),
-which is under his review. Nothing in it is built yet.
+[`docs/superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md`](docs/superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md).
+**It is under his review and nothing in it is built yet.** The numbers in this section are what
+the plan sets out to build, not results.
 
 | # | Milestone | Status |
 |---|---|---|
@@ -205,50 +207,126 @@ which is under his review. Nothing in it is built yet.
 | 6 | Server, audio, test page. Dropped if the idea loses | Not started |
 | 7 | Write-up | Not started |
 
-### What milestone 2 builds, per the plan
+Milestone 2 builds no feature. It builds the thing every later milestone is measured with: more
+documents, a much larger question set, and guards that keep the people tuning the pipeline from
+tuning it to the answers. It makes no paid call, and nothing leaves the laptop.
 
-- **A bigger corpus.** From 41 passages to about 130: more synthetic jobs with deliberate
-  confusers, such as front and rear versions of one job, two values in one section, and a
-  "reverse steps 2 to 4" cross-reference.
-- **One real document.** A public-domain US government shop-safety publication, stored with its
-  URL and retrieval date. About 8 questions on it get answers a person can check against the
-  source. This is the only outside fact in the whole measurement.
-- **About 150 questions,** split by hash into 50 for tuning (dev) and 100 held back for one
-  final score (test). The test set is planned as 40 paraphrases, 20 direct, 20 confusers and 20
-  unanswerable.
-- **About 40 planted bad answers** for the verifier at milestone 4: a wrong number, a swapped
-  number, an unsupported claim, an answer backed by the wrong passage.
-- **10 spoken questions,** recorded from the document titles only, to count how many part names
-  and numbers survive transcription.
+### What milestone 2 builds
+
+- **A bigger corpus: from 41 passages to 131, in 16 documents.** Ten more invented documents:
+  a brake fluid flush, a coolant refill, an alternator, a transmission service, an air filter,
+  drum brakes, shop waste and lift operation, plus a second copy of the brake pad job and the
+  oil change for a second fictional vehicle, the *Larch pickup*. The second vehicle is the
+  point: the same job title now has two different right answers.
+- **One real document.** OSHA's five-page bulletin
+  [*Asbestos-Automotive Brake and Clutch Repair Work*](https://www.osha.gov/sites/default/files/publications/SHIB072606.pdf)
+  (SHIB 07-26-06), a US government work. A test will hold the copy in the corpus equal to the
+  source, word for word and in order, so nothing can be dropped or reworded.
+- **8 anchor questions** on that bulletin, each with a quote and a page number. A person checks
+  every one against the PDF. This is the only fact in the whole measurement that comes from
+  outside the pipeline.
+- **175 questions:** 150 new ones and the 25 from milestone 1. 100 are held back as the test set
+  (40 paraphrases, 20 direct, 20 confusers, 20 unanswerable) and 75 are for tuning, 50 of them
+  new.
+- **Most new questions written blind.** A local Gemma 4 model sees only document titles and
+  section headings, then writes what a mechanic would ask. It cannot copy wording it never saw,
+  and it is a different model family from Jev and from Claude, so it does not favour either arm.
+  The plan requires at least 36 of the 60 new paraphrases, 15 of the 30 direct questions and 12
+  of the 30 unanswerable ones to come from it. The 30 confusers are written by hand, because a
+  confuser has to be aimed at a twin passage.
 - **A rule that keeps paraphrases honest.** A paraphrase may share with its answer passage only
-  words on an exempt list, such as part names. The eval raises otherwise.
-- **A task breakdown,** written at this point and not before.
+  words on an exempt list of part, tool, fluid and vehicle names. The rule decides whether a
+  blind question counts as a paraphrase or a direct question, so the author does not.
+- **10 spoken questions,** recorded by Travis from the list of document titles only, to count
+  later how many part names and numbers survive transcription. The audio stays on his laptop.
 
-### Changes proposed after milestone 1
+One finding already came out of writing the plan. Run in a scratch copy against the milestone 1
+rows, the paraphrase rule reclassified 7 of the 10 questions that milestone 1 called
+paraphrases: they reuse plain words from their answer passage, such as *hang*, *take* and
+*first*. That is the weakness named under
+[What the numbers cannot tell you](#what-the-numbers-cannot-tell-you), now counted.
 
-These come from the results above. The task breakdown's decisions table says where each one
-lands; that table is still under review.
+### What could flatter the numbers, and what the plan does about it
 
-1. **Harder rows before more rows.** 150 questions as easy as these 25 would say nothing new.
-   The set needs paraphrases that avoid the document's wording, the same job on a second
-   vehicle, and more near-miss questions.
-2. **Treat the one-prompt Claude arm as a contender.** For one shop's documents it may be the
-   simpler design, with Jev kept for the verifier and the hazard rule. Measuring it at about 130
-   passages would show whether retrieval is needed at all.
-3. **Return a job's steps for a whole-job question,** and score it that way.
-4. **Fix the two measurement gaps this run exposed.** Count a cut-off baseline answer as a miss
-   and save its text, and record Claude's token usage so cost is measured.
+| Risk | Guard |
+|---|---|
+| The author knows which questions will be held back, and writes them to suit | The split is by a hash salted with a word Travis gives only after every question is final |
+| The corpus, the exempt list or a held-back question is edited after results are seen | A lock file holds a hash of each. Every run checks it and refuses to start if one changed |
+| Someone runs the pipeline on the held-back questions early | The loader refuses the test set until a freeze file, written at milestone 5, names the lock |
+| Questions copy the documents' wording, so keyword search looks better than it is | Blind writing, plus the paraphrase rule |
+| The answer labels are wrong | Travis checks 20 labels picked by a second word, before the split. Twenty rows give a wide interval: 19 of 20 right means anywhere from 76% to 99% |
+| Only answerable questions name a vehicle, so the word gives the answer away | Unanswerable questions name a vehicle as often, and the lock refuses a set where the two rates differ by more than 15 points |
+| The new set is no harder than milestone 1, and every arm sits at the top again | A free keyword-only check before the split, compared with milestone 1's 17 of 20. If the set is no harder, Travis decides whether to add questions |
+
+These guards catch mistakes. They do not stop a determined author: the lock file can be
+rewritten, and the author has read every question it protects. What makes a change visible is
+git history, which is why the lock's hash goes in its commit message.
+
+### Decisions still open
+
+These are Travis's to make before the build starts. The plan carries a recommendation for each.
+
+| Decision | The plan's recommendation | The alternative |
+|---|---|---|
+| The real document | The OSHA brake and clutch bulletin above | The regulation text itself (29 CFR 1910.1001 Appendix F), or OSHA's guidance on jacks |
+| Who writes the new questions | A local Gemma 4, blind | The author writes all of them, as at milestone 1 |
+| Set size | 175. With the 25 milestone 1 questions counted inside 150, only 25 new ones would be left to tune on | Keep 150 |
+| Planted bad answers | Write them at the start of milestone 4, before the verifier, because their shape depends on the answer step | Write them now against a guessed shape |
+
+Four jobs are his alone, about 40 minutes in all: give the two words, check the 20 labels, check
+the 8 anchor answers against the PDF, and record the 10 spoken questions.
+
+### Where it departs from the design
+
+`docs/design.md` is the plan as approved. The milestone 2 breakdown differs from it in these
+places, each still under review:
+
+- **175 questions,** where the design says about 150.
+- **Planted bad answers move to milestone 4,** where the design lists them with the other sets.
+- **The exempt list is kept by hand,** where the design builds it from headings. Most part
+  names appear only in passage text.
+- **Every question about one vehicle's document names that vehicle.** The design has one
+  vehicle and is silent on this. Nothing in the pipeline knows which car is in the bay, so the
+  question stands in for a work order.
+
+### Where the changes proposed after milestone 1 landed
+
+1. **Harder rows before more rows.** This milestone: the second vehicle, blind questions, the
+   paraphrase rule and 30 hand-aimed confusers.
+2. **Treat the one-prompt Claude arm as a contender.** Opens milestone 3, measured on all 131
+   passages.
+3. **Return a job's steps for a whole-job question.** Those questions will be marked with the
+   document whose steps are the answer. Scoring them that way is milestone 3.
+4. **Fix the two measurement gaps.** Opens milestone 3: count a cut-off baseline answer as a
+   miss and save its text, and record Claude's token usage.
+
+Milestone 3 also starts with a gap this plan found and left open on purpose. The search index
+and the text Jev reads hold a passage's title, heading and body, but not its vehicle, so two
+vehicles with the same job title look alike to both. The new questions will measure how much
+that costs before anything is changed.
+
+### How the plan was checked
+
+One independent reviewer read it and its findings are built in, including the salted split, the
+larger tuning set and the vehicle-word guard. The reviewer was the same model family as the
+plan's author, so it is a second read and not an independent one. The plan's module and test
+code was extracted into a scratch copy of this repo and run: the 59 new tests that can run
+without the corpus and question files pass. The call to the local Gemma model has not been
+tried.
 
 ### Where teammates could help most
 
 Suggestions, not assignments.
 
 - **Write questions blind.** Read only the document titles, then write what a worker would ask.
-  This removes the biggest weakness in the results, and it needs no code.
+  A person's questions are better than a model's. Tell Travis before the split is locked, since
+  the plan would need one more writer label to count them apart.
+- **Be the second person on a check.** The 20 labels and the 8 anchor answers are each read by
+  one person. A second reader turns one opinion into a measured agreement.
 - **Bring real questions.** Questions heard in interviews and on-site observation make better
   test rows than invented ones.
-- **Be a second grader** at milestone 5. One grader's opinion is a weak reference.
 - **Record spoken questions** in different voices and with background noise.
+- **Be a second grader** at milestone 5. One grader's opinion is a weak reference.
 
 ## Technology stack and why
 
@@ -552,10 +630,14 @@ no Jev call because the keyword search matched nothing.
 
 ## Known limitations and what I would do next
 
-- **One author wrote the corpus and the questions.** Fix: questions written blind by teammates,
-  and the real public document at milestone 2.
+- **One author wrote the corpus and the questions.** Fix, planned for milestone 2: most new
+  questions written blind by a local model of a different family, a person checking 20 answer
+  labels, and one real public document. Questions written blind by teammates would be better
+  still. What stays true after milestone 2: one model family wrote the corpus and the confusers
+  and labelled every question.
 - **Every arm scored near the top on 25 easy rows.** Fix: harder rows before more rows, then the
-  150-row set with a dev and test split.
+  175-row set with a dev and test split, and a free check that the new set is harder before it
+  is locked.
 - **No fact from outside the pipeline anchors any result.** Fix: the 8 anchor questions on the
   real document, each checkable by a person.
 - **The Claude baseline's rate leaves out its one failure,** and the cut-off answer's text was
@@ -595,6 +677,9 @@ no Jev call because the keyword search matched nothing.
 | Arm | One method being compared |
 | 95% interval | The range the true rate plausibly sits in, given how few questions were asked. Computed with the Wilson method |
 | Dev and test | Questions used for tuning, and questions held back for one final score |
+| Blind question | A question written by someone, or a model, that saw only document titles and headings, never a passage |
+| Lock | A file of hashes written when the dev and test split is made. A run refuses to start if the corpus or a held-back question no longer matches it |
+| Anchor | A question whose right answer a person has checked against a document from outside the project |
 
 ## License
 
