@@ -1,0 +1,1121 @@
+[
+ {
+  "id": "p01",
+  "kind": "paraphrase",
+  "type": "step",
+  "text": "how tight do the front caliper bracket bolts go",
+  "gold": [
+   "front-brake-pads#6"
+  ],
+  "shortlist": [
+   "front-brake-pads#6",
+   "front-brake-pads#3",
+   "rear-brake-pads#6",
+   "rear-brake-pads#3",
+   "battery-replacement#3",
+   "front-brake-pads#5",
+   "front-brake-pads#1",
+   "front-brake-pads#10",
+   "front-brake-pads#2",
+   "front-brake-pads#4",
+   "rear-brake-pads#5",
+   "rear-brake-pads#9"
+  ],
+  "jev": {
+   "options": {
+    "pick": "front-brake-pads#6",
+    "type": "step",
+    "p_none": 0.01,
+    "p_top": 0.99,
+    "ms": 191,
+    "input_tokens": 1356
+   },
+   "state": {
+    "pick": "front-brake-pads#6",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 108,
+    "input_tokens": 1433,
+    "answerable": 0.98
+   }
+  },
+  "claude": {
+   "pick": "front-brake-pads#6",
+   "text": "Tighten the front caliper bracket bolts to 79 ft-lb.",
+   "ms": 1339
+  }
+ },
+ {
+  "id": "p02",
+  "kind": "paraphrase",
+  "type": "step",
+  "text": "what do i hang the front caliper from once it's off",
+  "gold": [
+   "front-brake-pads#3"
+  ],
+  "shortlist": [
+   "front-brake-pads#3",
+   "rear-brake-pads#3",
+   "oil-change#8",
+   "front-brake-pads#6",
+   "rear-brake-pads#8",
+   "front-brake-pads#5",
+   "front-brake-pads#8",
+   "front-brake-pads#1",
+   "battery-replacement#8",
+   "oil-change#4",
+   "shop-safety#6",
+   "front-brake-pads#10"
+  ],
+  "jev": {
+   "options": {
+    "pick": "front-brake-pads#3",
+    "type": "step",
+    "p_none": 0.01,
+    "p_top": 0.99,
+    "ms": 98,
+    "input_tokens": 1328
+   },
+   "state": {
+    "pick": "front-brake-pads#3",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 101,
+    "input_tokens": 1405,
+    "answerable": 0.99
+   }
+  },
+  "claude": {
+   "pick": "front-brake-pads#3",
+   "text": "Hang the caliper from the coil spring with the wire hook. Never let it hang by the brake hose.",
+   "ms": 1334
+  }
+ },
+ {
+  "id": "p03",
+  "kind": "paraphrase",
+  "type": "step",
+  "text": "how thin can the front rotor get before i swap it",
+  "gold": [
+   "front-brake-pads#4"
+  ],
+  "shortlist": [
+   "front-brake-pads#4",
+   "rear-brake-pads#4",
+   "battery-replacement#4",
+   "battery-replacement#7",
+   "oil-change#8",
+   "front-brake-pads#9",
+   "front-brake-pads#7",
+   "shop-safety#1",
+   "shop-safety#5",
+   "oil-change#2",
+   "battery-replacement#2",
+   "front-brake-pads#2"
+  ],
+  "jev": {
+   "options": {
+    "pick": "front-brake-pads#4",
+    "type": "step",
+    "p_none": 0.01,
+    "p_top": 0.99,
+    "ms": 130,
+    "input_tokens": 1237
+   },
+   "state": {
+    "pick": "front-brake-pads#4",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 120,
+    "input_tokens": 1314,
+    "answerable": 0.98
+   }
+  },
+  "claude": {
+   "pick": "front-brake-pads#4",
+   "text": "Measure the front rotor: the minimum thickness is 22 mm, and a rotor under that is replaced, not machined.",
+   "ms": 718
+  }
+ },
+ {
+  "id": "p04",
+  "kind": "paraphrase",
+  "type": "step",
+  "text": "how much oil does the engine take",
+  "gold": [
+   "oil-change#1",
+   "oil-change#5"
+  ],
+  "shortlist": [
+   "oil-change#1",
+   "oil-change#2",
+   "oil-change#5",
+   "oil-change#7",
+   "oil-change#6",
+   "oil-change#4",
+   "oil-change#3",
+   "oil-change#8",
+   "battery-replacement#3",
+   "battery-replacement#1",
+   "rear-brake-pads#9",
+   "front-brake-pads#1"
+  ],
+  "jev": {
+   "options": {
+    "pick": "oil-change#1",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 0.59,
+    "ms": 116,
+    "input_tokens": 1329
+   },
+   "state": {
+    "pick": "oil-change#5",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 0.94,
+    "ms": 113,
+    "input_tokens": 1406,
+    "answerable": 0.99
+   }
+  },
+  "claude": {
+   "pick": "oil-change#1",
+   "text": "Parts: 4.4 quarts of 5W-30 synthetic oil, one oil filter, and one new drain plug crush washer. The refill step also specifies Add 4.4 quarts of 5W-30.",
+   "ms": 1257
+  }
+ },
+ {
+  "id": "p05",
+  "kind": "paraphrase",
+  "type": "step",
+  "text": "do i use a wrench to snug up the new oil filter",
+  "gold": [
+   "oil-change#4"
+  ],
+  "shortlist": [
+   "oil-change#4",
+   "oil-change#7",
+   "oil-change#1",
+   "oil-change#8",
+   "oil-change#2",
+   "oil-change#3",
+   "oil-change#6",
+   "oil-change#5",
+   "shop-safety#6",
+   "shop-safety#2",
+   "rear-brake-pads#6",
+   "front-brake-pads#6"
+  ],
+  "jev": {
+   "options": {
+    "pick": "oil-change#4",
+    "type": "step",
+    "p_none": 0.01,
+    "p_top": 0.99,
+    "ms": 119,
+    "input_tokens": 1321
+   },
+   "state": {
+    "pick": "oil-change#4",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 97,
+    "input_tokens": 1398,
+    "answerable": 0.99
+   }
+  },
+  "claude": {
+   "pick": "oil-change#4",
+   "text": "No. Oil the gasket on the new filter and tighten it by hand, three quarters of a turn after the gasket touches. Do not use a wrench to tighten it.",
+   "ms": 752
+  }
+ },
+ {
+  "id": "p06",
+  "kind": "paraphrase",
+  "type": "step",
+  "text": "which battery cable comes off first",
+  "gold": [
+   "battery-replacement#3",
+   "battery-replacement#8"
+  ],
+  "shortlist": [
+   "battery-replacement#8",
+   "battery-replacement#3",
+   "battery-replacement#5",
+   "battery-replacement#4",
+   "battery-replacement#6",
+   "battery-replacement#1",
+   "oil-change#6",
+   "battery-replacement#7",
+   "battery-replacement#2",
+   "shop-safety#6",
+   "rear-brake-pads#8",
+   "front-brake-pads#8"
+  ],
+  "jev": {
+   "options": {
+    "pick": "battery-replacement#3",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 0.99,
+    "ms": 121,
+    "input_tokens": 1230
+   },
+   "state": {
+    "pick": "battery-replacement#3",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 0.97,
+    "ms": 107,
+    "input_tokens": 1307,
+    "answerable": 0.99
+   }
+  },
+  "claude": {
+   "pick": "battery-replacement#3",
+   "text": "Take the negative (black) cable off first, then the positive (red) cable. This is because with the negative cable still attached, a wrench that touches the body while on the positive terminal makes a dead short.",
+   "ms": 1204
+  }
+ },
+ {
+  "id": "p07",
+  "kind": "paraphrase",
+  "type": "step",
+  "text": "how do i keep the radio stations from getting wiped when i swap the battery",
+  "gold": [
+   "battery-replacement#2"
+  ],
+  "shortlist": [
+   "battery-replacement#2",
+   "battery-replacement#4",
+   "battery-replacement#7",
+   "battery-replacement#6",
+   "front-brake-pads#8",
+   "oil-change#8",
+   "rear-brake-pads#8",
+   "battery-replacement#1",
+   "battery-replacement#3",
+   "battery-replacement#5",
+   "battery-replacement#8"
+  ],
+  "jev": {
+   "options": {
+    "pick": "battery-replacement#2",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 150,
+    "input_tokens": 1180
+   },
+   "state": {
+    "pick": "battery-replacement#2",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 107,
+    "input_tokens": 1254,
+    "answerable": 0.98
+   }
+  },
+  "claude": {
+   "pick": "battery-replacement#2",
+   "text": "Plug the memory saver into the diagnostic port under the dash before you disconnect anything. It keeps the radio presets and window settings while the battery is out.",
+   "ms": 1014
+  }
+ },
+ {
+  "id": "p08",
+  "kind": "paraphrase",
+  "type": "train",
+  "text": "why does the inside pad on the front wear out faster",
+  "gold": [
+   "front-brake-pads#10"
+  ],
+  "shortlist": [
+   "front-brake-pads#10",
+   "rear-brake-pads#9",
+   "front-brake-pads#4",
+   "front-brake-pads#8",
+   "shop-safety#3",
+   "rear-brake-pads#4",
+   "battery-replacement#7",
+   "shop-safety#4",
+   "battery-replacement#2",
+   "battery-replacement#4",
+   "oil-change#6",
+   "shop-safety#6"
+  ],
+  "jev": {
+   "options": {
+    "pick": "front-brake-pads#10",
+    "type": "train",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 100,
+    "input_tokens": 1269
+   },
+   "state": {
+    "pick": "front-brake-pads#10",
+    "type": "train",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 140,
+    "input_tokens": 1346,
+    "answerable": 0.98
+   }
+  },
+  "claude": {
+   "pick": "front-brake-pads#10",
+   "text": "When a slide pin seizes, the caliper cannot centre itself and the inner pad does most of the braking, so it wears faster than the outer one. Check that both pins move freely and grease them with silicone brake grease.",
+   "ms": 1193
+  }
+ },
+ {
+  "id": "p09",
+  "kind": "paraphrase",
+  "type": "task",
+  "text": "walk me through changing the rear pads",
+  "gold": [
+   "rear-brake-pads#1"
+  ],
+  "shortlist": [
+   "shop-safety#1",
+   "rear-brake-pads#2",
+   "rear-brake-pads#6",
+   "rear-brake-pads#1",
+   "rear-brake-pads#9",
+   "rear-brake-pads#4",
+   "rear-brake-pads#8",
+   "oil-change#8",
+   "rear-brake-pads#3",
+   "rear-brake-pads#5",
+   "oil-change#1",
+   "oil-change#2"
+  ],
+  "jev": {
+   "options": {
+    "pick": "rear-brake-pads#2",
+    "type": "task",
+    "p_none": 0.17,
+    "p_top": 0.47,
+    "ms": 93,
+    "input_tokens": 1338
+   },
+   "state": {
+    "pick": "rear-brake-pads#2",
+    "type": "task",
+    "p_none": 0.19,
+    "p_top": 0.41,
+    "ms": 108,
+    "input_tokens": 1415,
+    "answerable": 0.96
+   }
+  },
+  "claude": {
+   "pick": null,
+   "error": "the answer stopped early: max_tokens"
+  }
+ },
+ {
+  "id": "p10",
+  "kind": "paraphrase",
+  "type": "hazard",
+  "text": "where does the old oil go when i'm done",
+  "gold": [
+   "oil-change#7"
+  ],
+  "shortlist": [
+   "oil-change#7",
+   "oil-change#4",
+   "battery-replacement#4",
+   "oil-change#1",
+   "oil-change#6",
+   "oil-change#2",
+   "oil-change#3",
+   "oil-change#5",
+   "oil-change#8",
+   "shop-safety#6"
+  ],
+  "jev": {
+   "options": {
+    "pick": "oil-change#7",
+    "type": "hazard",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 118,
+    "input_tokens": 1187
+   },
+   "state": {
+    "pick": "oil-change#7",
+    "type": "hazard",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 105,
+    "input_tokens": 1257,
+    "answerable": 0.98
+   }
+  },
+  "claude": {
+   "pick": "oil-change#7",
+   "text": "Pour used oil into the labelled used-oil tank. Never pour it down a drain.",
+   "ms": 717
+  }
+ },
+ {
+  "id": "d01",
+  "kind": "direct",
+  "type": "step",
+  "text": "what is the drain plug torque",
+  "gold": [
+   "oil-change#3"
+  ],
+  "shortlist": [
+   "oil-change#3",
+   "oil-change#1",
+   "oil-change#6",
+   "oil-change#7",
+   "battery-replacement#2",
+   "shop-safety#5",
+   "shop-safety#6",
+   "battery-replacement#5",
+   "rear-brake-pads#6",
+   "front-brake-pads#6",
+   "front-brake-pads#1",
+   "rear-brake-pads#1"
+  ],
+  "jev": {
+   "options": {
+    "pick": "oil-change#3",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 115,
+    "input_tokens": 1337
+   },
+   "state": {
+    "pick": "oil-change#3",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 215,
+    "input_tokens": 1414,
+    "answerable": 0.99
+   }
+  },
+  "claude": {
+   "pick": "oil-change#3",
+   "text": "Fit a new crush washer and tighten the drain plug to 30 ft-lb.",
+   "ms": 746
+  }
+ },
+ {
+  "id": "d02",
+  "kind": "direct",
+  "type": "step",
+  "text": "what is the lug nut torque",
+  "gold": [
+   "front-brake-pads#7",
+   "rear-brake-pads#7"
+  ],
+  "shortlist": [
+   "battery-replacement#5",
+   "front-brake-pads#7",
+   "front-brake-pads#2",
+   "rear-brake-pads#2",
+   "rear-brake-pads#7",
+   "shop-safety#5",
+   "rear-brake-pads#6",
+   "front-brake-pads#6",
+   "front-brake-pads#1",
+   "rear-brake-pads#1"
+  ],
+  "jev": {
+   "options": {
+    "pick": "front-brake-pads#7",
+    "type": "step",
+    "p_none": 0.01,
+    "p_top": 0.89,
+    "ms": 106,
+    "input_tokens": 1226
+   },
+   "state": {
+    "pick": "rear-brake-pads#7",
+    "type": "step",
+    "p_none": 0.01,
+    "p_top": 0.8,
+    "ms": 113,
+    "input_tokens": 1296,
+    "answerable": 0.98
+   }
+  },
+  "claude": {
+   "pick": "front-brake-pads#7",
+   "text": "The lug nut torque is 76 ft-lb, tightened in a star pattern. This applies to the front wheels (Refit the wheels and tighten the lug nuts to 76 ft-lb in a star pattern.) and the rear wheels (Tighten the lug nuts to 76 ft-lb in a star pattern.).",
+   "ms": 1232
+  }
+ },
+ {
+  "id": "d03",
+  "kind": "direct",
+  "type": "task",
+  "text": "what tools do i need for the battery replacement",
+  "gold": [
+   "battery-replacement#1"
+  ],
+  "shortlist": [
+   "battery-replacement#1",
+   "battery-replacement#4",
+   "front-brake-pads#1",
+   "rear-brake-pads#1",
+   "battery-replacement#7",
+   "battery-replacement#6",
+   "battery-replacement#2",
+   "front-brake-pads#5",
+   "battery-replacement#3",
+   "rear-brake-pads#5",
+   "oil-change#1",
+   "battery-replacement#5"
+  ],
+  "jev": {
+   "options": {
+    "pick": "battery-replacement#1",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 145,
+    "input_tokens": 1323
+   },
+   "state": {
+    "pick": "battery-replacement#1",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 128,
+    "input_tokens": 1400,
+    "answerable": 0.99
+   }
+  },
+  "claude": {
+   "pick": "battery-replacement#1",
+   "text": "Tools: a 10 mm wrench, a memory saver, and a terminal cleaning brush. The documents also call for one group 35 battery as the part, though that is not a tool.",
+   "ms": 815
+  }
+ },
+ {
+  "id": "d04",
+  "kind": "direct",
+  "type": "train",
+  "text": "why is the crush washer replaced",
+  "gold": [
+   "oil-change#8"
+  ],
+  "shortlist": [
+   "oil-change#8",
+   "oil-change#3",
+   "oil-change#1",
+   "front-brake-pads#4",
+   "battery-replacement#1",
+   "rear-brake-pads#4",
+   "front-brake-pads#1",
+   "rear-brake-pads#1",
+   "battery-replacement#3",
+   "battery-replacement#7",
+   "battery-replacement#5",
+   "battery-replacement#6"
+  ],
+  "jev": {
+   "options": {
+    "pick": "oil-change#8",
+    "type": "train",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 134,
+    "input_tokens": 1333
+   },
+   "state": {
+    "pick": "oil-change#8",
+    "type": "train",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 164,
+    "input_tokens": 1410,
+    "answerable": 0.99
+   }
+  },
+  "claude": {
+   "pick": "oil-change#8",
+   "text": "A crush washer seals by deforming once against the pan. A used one has already taken its shape and tends to leak, so each oil change gets a new washer.",
+   "ms": 713
+  }
+ },
+ {
+  "id": "d05",
+  "kind": "direct",
+  "type": "hazard",
+  "text": "can i blow brake dust off with compressed air",
+  "gold": [
+   "front-brake-pads#8"
+  ],
+  "shortlist": [
+   "front-brake-pads#8",
+   "rear-brake-pads#8",
+   "shop-safety#6",
+   "battery-replacement#8",
+   "battery-replacement#3",
+   "rear-brake-pads#3",
+   "front-brake-pads#3",
+   "battery-replacement#6",
+   "oil-change#4",
+   "front-brake-pads#10",
+   "rear-brake-pads#1",
+   "front-brake-pads#7"
+  ],
+  "jev": {
+   "options": {
+    "pick": "front-brake-pads#8",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 109,
+    "input_tokens": 1304
+   },
+   "state": {
+    "pick": "front-brake-pads#8",
+    "type": "hazard",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 120,
+    "input_tokens": 1381,
+    "answerable": 0.99
+   }
+  },
+  "claude": {
+   "pick": "front-brake-pads#8",
+   "text": "Never blow brake dust off with compressed air. Instead, wet the parts with brake cleaner over a catch pan and wipe them down.",
+   "ms": 1108
+  }
+ },
+ {
+  "id": "c01",
+  "kind": "confuser",
+  "type": "step",
+  "text": "what's the torque on the rear caliper bracket bolts",
+  "gold": [
+   "rear-brake-pads#6"
+  ],
+  "shortlist": [
+   "rear-brake-pads#6",
+   "front-brake-pads#6",
+   "rear-brake-pads#3",
+   "front-brake-pads#3",
+   "rear-brake-pads#1",
+   "rear-brake-pads#9",
+   "rear-brake-pads#5",
+   "front-brake-pads#1",
+   "battery-replacement#3",
+   "rear-brake-pads#2",
+   "rear-brake-pads#7",
+   "shop-safety#5"
+  ],
+  "jev": {
+   "options": {
+    "pick": "rear-brake-pads#6",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 112,
+    "input_tokens": 1373
+   },
+   "state": {
+    "pick": "rear-brake-pads#6",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 106,
+    "input_tokens": 1450,
+    "answerable": 0.99
+   }
+  },
+  "claude": {
+   "pick": "rear-brake-pads#6",
+   "text": "Tighten the rear caliper bracket bolts to 58 ft-lb.",
+   "ms": 891
+  }
+ },
+ {
+  "id": "c02",
+  "kind": "confuser",
+  "type": "step",
+  "text": "what's the torque on the front slide pin bolts",
+  "gold": [
+   "front-brake-pads#6"
+  ],
+  "shortlist": [
+   "front-brake-pads#6",
+   "rear-brake-pads#6",
+   "front-brake-pads#3",
+   "rear-brake-pads#3",
+   "front-brake-pads#10",
+   "front-brake-pads#1",
+   "shop-safety#5",
+   "battery-replacement#5",
+   "rear-brake-pads#5",
+   "rear-brake-pads#1",
+   "front-brake-pads#2",
+   "front-brake-pads#5"
+  ],
+  "jev": {
+   "options": {
+    "pick": "front-brake-pads#6",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 135,
+    "input_tokens": 1349
+   },
+   "state": {
+    "pick": "front-brake-pads#6",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 141,
+    "input_tokens": 1426,
+    "answerable": 0.99
+   }
+  },
+  "claude": {
+   "pick": "front-brake-pads#6",
+   "text": "Tighten the front slide pin bolts to 25 ft-lb.",
+   "ms": 967
+  }
+ },
+ {
+  "id": "c03",
+  "kind": "confuser",
+  "type": "step",
+  "text": "do i press the rear piston straight back",
+  "gold": [
+   "rear-brake-pads#5"
+  ],
+  "shortlist": [
+   "front-brake-pads#5",
+   "rear-brake-pads#5",
+   "rear-brake-pads#9",
+   "rear-brake-pads#1",
+   "front-brake-pads#1",
+   "rear-brake-pads#2",
+   "rear-brake-pads#6",
+   "rear-brake-pads#8",
+   "rear-brake-pads#4",
+   "rear-brake-pads#3",
+   "rear-brake-pads#7"
+  ],
+  "jev": {
+   "options": {
+    "pick": "rear-brake-pads#5",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 0.98,
+    "ms": 114,
+    "input_tokens": 1307
+   },
+   "state": {
+    "pick": "rear-brake-pads#5",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 0.99,
+    "ms": 127,
+    "input_tokens": 1381,
+    "answerable": 0.98
+   }
+  },
+  "claude": {
+   "pick": "rear-brake-pads#5",
+   "text": "No. Turn the rear caliper piston clockwise with the wind-back tool while pushing lightly. Do not press it straight back; that damages the parking brake adjuster.",
+   "ms": 1127
+  }
+ },
+ {
+  "id": "c04",
+  "kind": "confuser",
+  "type": "step",
+  "text": "minimum thickness for the rear rotor",
+  "gold": [
+   "rear-brake-pads#4"
+  ],
+  "shortlist": [
+   "rear-brake-pads#4",
+   "front-brake-pads#4",
+   "rear-brake-pads#2",
+   "rear-brake-pads#6",
+   "rear-brake-pads#1",
+   "rear-brake-pads#9",
+   "rear-brake-pads#8",
+   "rear-brake-pads#3",
+   "rear-brake-pads#5",
+   "rear-brake-pads#7"
+  ],
+  "jev": {
+   "options": {
+    "pick": "rear-brake-pads#4",
+    "type": "step",
+    "p_none": 0.01,
+    "p_top": 0.99,
+    "ms": 116,
+    "input_tokens": 1245
+   },
+   "state": {
+    "pick": "rear-brake-pads#4",
+    "type": "step",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 112,
+    "input_tokens": 1315,
+    "answerable": 0.98
+   }
+  },
+  "claude": {
+   "pick": "rear-brake-pads#4",
+   "text": "Measure the rear rotor: the minimum thickness is 9 mm.",
+   "ms": 676
+  }
+ },
+ {
+  "id": "c05",
+  "kind": "confuser",
+  "type": "hazard",
+  "text": "can i work under the car on just the jack",
+  "gold": [
+   "front-brake-pads#9",
+   "shop-safety#2"
+  ],
+  "shortlist": [
+   "front-brake-pads#9",
+   "front-brake-pads#2",
+   "shop-safety#2",
+   "rear-brake-pads#2",
+   "shop-safety#1",
+   "battery-replacement#2",
+   "front-brake-pads#4",
+   "oil-change#2",
+   "battery-replacement#6",
+   "rear-brake-pads#8",
+   "front-brake-pads#7",
+   "oil-change#6"
+  ],
+  "jev": {
+   "options": {
+    "pick": "front-brake-pads#9",
+    "type": "hazard",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 95,
+    "input_tokens": 1232
+   },
+   "state": {
+    "pick": "front-brake-pads#9",
+    "type": "hazard",
+    "p_none": 0.0,
+    "p_top": 1.0,
+    "ms": 100,
+    "input_tokens": 1309,
+    "answerable": 0.99
+   }
+  },
+  "claude": {
+   "pick": "front-brake-pads#9",
+   "text": "Never work under a car held up by the jack alone. Support the car on jack stands before any part of your body goes under it.",
+   "ms": 1025
+  }
+ },
+ {
+  "id": "u01",
+  "kind": "unanswerable",
+  "type": "other",
+  "text": "what's the weather going to be tomorrow",
+  "gold": [],
+  "shortlist": [],
+  "jev": {
+   "options": {
+    "pick": null,
+    "type": null,
+    "skipped": true
+   },
+   "state": {
+    "pick": null,
+    "type": null,
+    "skipped": true
+   }
+  },
+  "claude": {
+   "pick": null,
+   "text": "NONE",
+   "ms": 908
+  }
+ },
+ {
+  "id": "u02",
+  "kind": "unanswerable",
+  "type": "task",
+  "text": "how do i replace the timing belt",
+  "gold": [],
+  "shortlist": [
+   "shop-safety#3",
+   "rear-brake-pads#8",
+   "rear-brake-pads#7",
+   "front-brake-pads#4",
+   "battery-replacement#1",
+   "rear-brake-pads#4",
+   "front-brake-pads#1",
+   "rear-brake-pads#1",
+   "battery-replacement#3",
+   "battery-replacement#7",
+   "battery-replacement#5",
+   "battery-replacement#6"
+  ],
+  "jev": {
+   "options": {
+    "pick": null,
+    "type": "task",
+    "p_none": 1.0,
+    "p_top": 1.0,
+    "ms": 121,
+    "input_tokens": 1301
+   },
+   "state": {
+    "pick": null,
+    "type": "task",
+    "p_none": 1.0,
+    "p_top": 1.0,
+    "ms": 132,
+    "input_tokens": 1378,
+    "answerable": 0.02
+   }
+  },
+  "claude": {
+   "pick": null,
+   "text": "NONE",
+   "ms": 614
+  }
+ },
+ {
+  "id": "u03",
+  "kind": "unanswerable",
+  "type": "step",
+  "text": "what's the torque for the spark plugs",
+  "gold": [],
+  "shortlist": [
+   "battery-replacement#6",
+   "oil-change#3",
+   "battery-replacement#2",
+   "oil-change#6",
+   "shop-safety#5",
+   "oil-change#1",
+   "battery-replacement#5",
+   "rear-brake-pads#6",
+   "front-brake-pads#6",
+   "front-brake-pads#1",
+   "rear-brake-pads#1"
+  ],
+  "jev": {
+   "options": {
+    "pick": null,
+    "type": "step",
+    "p_none": 1.0,
+    "p_top": 1.0,
+    "ms": 113,
+    "input_tokens": 1274
+   },
+   "state": {
+    "pick": null,
+    "type": "step",
+    "p_none": 0.9,
+    "p_top": 0.9,
+    "ms": 105,
+    "input_tokens": 1348,
+    "answerable": 0.05
+   }
+  },
+  "claude": {
+   "pick": null,
+   "text": "NONE",
+   "ms": 639
+  }
+ },
+ {
+  "id": "u04",
+  "kind": "unanswerable",
+  "type": "step",
+  "text": "what brand of brake pads should i order for the front",
+  "gold": [],
+  "shortlist": [
+   "front-brake-pads#2",
+   "front-brake-pads#6",
+   "front-brake-pads#1",
+   "front-brake-pads#5",
+   "front-brake-pads#3",
+   "front-brake-pads#4",
+   "front-brake-pads#8",
+   "rear-brake-pads#8",
+   "front-brake-pads#10",
+   "front-brake-pads#9",
+   "front-brake-pads#7",
+   "rear-brake-pads#2"
+  ],
+  "jev": {
+   "options": {
+    "pick": null,
+    "type": "step",
+    "p_none": 1.0,
+    "p_top": 1.0,
+    "ms": 127,
+    "input_tokens": 1317
+   },
+   "state": {
+    "pick": null,
+    "type": "step",
+    "p_none": 0.98,
+    "p_top": 0.98,
+    "ms": 151,
+    "input_tokens": 1394,
+    "answerable": 0.07
+   }
+  },
+  "claude": {
+   "pick": null,
+   "text": "NONE",
+   "ms": 636
+  }
+ },
+ {
+  "id": "u05",
+  "kind": "unanswerable",
+  "type": "task",
+  "text": "how do i rotate the tires",
+  "gold": [],
+  "shortlist": [],
+  "jev": {
+   "options": {
+    "pick": null,
+    "type": null,
+    "skipped": true
+   },
+   "state": {
+    "pick": null,
+    "type": null,
+    "skipped": true
+   }
+  },
+  "claude": {
+   "pick": null,
+   "text": "NONE",
+   "ms": 608
+  }
+ }
+]
