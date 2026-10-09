@@ -1,0 +1,25 @@
+{"id": "p01", "kind": "paraphrase", "type": "step", "text": "how tight do the front caliper bracket bolts go", "gold": ["front-brake-pads#6"]}
+{"id": "p02", "kind": "paraphrase", "type": "step", "text": "what do i hang the front caliper from once it's off", "gold": ["front-brake-pads#3"]}
+{"id": "p03", "kind": "paraphrase", "type": "step", "text": "how thin can the front rotor get before i swap it", "gold": ["front-brake-pads#4"]}
+{"id": "p04", "kind": "paraphrase", "type": "step", "text": "how much oil does the engine take", "gold": ["oil-change#1", "oil-change#5"]}
+{"id": "p05", "kind": "paraphrase", "type": "step", "text": "do i use a wrench to snug up the new oil filter", "gold": ["oil-change#4"]}
+{"id": "p06", "kind": "paraphrase", "type": "step", "text": "which battery cable comes off first", "gold": ["battery-replacement#3", "battery-replacement#8"]}
+{"id": "p07", "kind": "paraphrase", "type": "step", "text": "how do i keep the radio stations from getting wiped when i swap the battery", "gold": ["battery-replacement#2"]}
+{"id": "p08", "kind": "paraphrase", "type": "train", "text": "why does the inside pad on the front wear out faster", "gold": ["front-brake-pads#10"]}
+{"id": "p09", "kind": "paraphrase", "type": "task", "text": "walk me through changing the rear pads", "gold": ["rear-brake-pads#1"]}
+{"id": "p10", "kind": "paraphrase", "type": "hazard", "text": "where does the old oil go when i'm done", "gold": ["oil-change#7"]}
+{"id": "d01", "kind": "direct", "type": "step", "text": "what is the drain plug torque", "gold": ["oil-change#3"]}
+{"id": "d02", "kind": "direct", "type": "step", "text": "what is the lug nut torque", "gold": ["front-brake-pads#7", "rear-brake-pads#7"]}
+{"id": "d03", "kind": "direct", "type": "task", "text": "what tools do i need for the battery replacement", "gold": ["battery-replacement#1"]}
+{"id": "d04", "kind": "direct", "type": "train", "text": "why is the crush washer replaced", "gold": ["oil-change#8"]}
+{"id": "d05", "kind": "direct", "type": "hazard", "text": "can i blow brake dust off with compressed air", "gold": ["front-brake-pads#8"]}
+{"id": "c01", "kind": "confuser", "type": "step", "text": "what's the torque on the rear caliper bracket bolts", "gold": ["rear-brake-pads#6"]}
+{"id": "c02", "kind": "confuser", "type": "step", "text": "what's the torque on the front slide pin bolts", "gold": ["front-brake-pads#6"]}
+{"id": "c03", "kind": "confuser", "type": "step", "text": "do i press the rear piston straight back", "gold": ["rear-brake-pads#5"]}
+{"id": "c04", "kind": "confuser", "type": "step", "text": "minimum thickness for the rear rotor", "gold": ["rear-brake-pads#4"]}
+{"id": "c05", "kind": "confuser", "type": "hazard", "text": "can i work under the car on just the jack", "gold": ["front-brake-pads#9", "shop-safety#2"]}
+{"id": "u01", "kind": "unanswerable", "type": "other", "text": "what's the weather going to be tomorrow", "gold": []}
+{"id": "u02", "kind": "unanswerable", "type": "task", "text": "how do i replace the timing belt", "gold": []}
+{"id": "u03", "kind": "unanswerable", "type": "step", "text": "what's the torque for the spark plugs", "gold": []}
+{"id": "u04", "kind": "unanswerable", "type": "step", "text": "what brand of brake pads should i order for the front", "gold": []}
+{"id": "u05", "kind": "unanswerable", "type": "task", "text": "how do i rotate the tires", "gold": []}

@@ -1,0 +1,9 @@
+.venv/
+.env
+__pycache__/
+*.pyc
+data/
+evals/out/
+evals/spoken/*.wav
+evals/spoken/*.webm
+.DS_Store

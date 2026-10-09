@@ -1,0 +1,20 @@
+{
+  "version": "ask-v1",
+  "type": {
+    "instructions": "A worker in an auto repair shop asked a question aloud. What kind of question is it? Judge the question itself.",
+    "criteria": {
+      "train": "Background: asks how or why something works. Example: why do we bleed brakes?",
+      "task": "A whole job from start to finish, or what a job needs. Example: how do I replace front pads?",
+      "step": "One detail inside a job: a value, a part, a tool, or what to do at one point. Example: what's the torque on the caliper bolts?",
+      "hazard": "Safety, protective gear, disposal, or risk to a person. Example: can I work under the car on just the jack?",
+      "other": "Not about work in the shop at all."
+    }
+  },
+  "passage": {
+    "instructions": "Which passage from the shop's documents answers the worker's question? Choose none if no passage contains the answer.",
+    "none": "None of the passages contains the answer to the question."
+  },
+  "answerable": {
+    "instructions": "Does at least one of the passages contain the answer to the worker's question?"
+  }
+}
