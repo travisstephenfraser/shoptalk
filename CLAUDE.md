@@ -8,7 +8,7 @@ It is a spike, not input to the team's idea selection. The remote is the private
 
 ## State
 
-Milestone 1 (first signal) ran on 2026-10-08. Travis decides whether to continue before any milestone 2 work starts. The build order is in `docs/design.md`. That run's rows and printed summary are in `docs/results/`, and `README.md` carries the numbers with their limits; when a number changes, change it in both.
+Milestone 1 (first signal) ran on 2026-10-08, and Travis chose to continue on 2026-10-09. Milestone 2 (corpus and question sets) has a task breakdown in `docs/superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md`; it waits on his review, and no milestone 2 code or data exists yet. The build order is in `docs/design.md`. That run's rows and printed summary are in `docs/results/`, and `README.md` carries the numbers with their limits; when a number changes, change it in both.
 
 ## Commands
 

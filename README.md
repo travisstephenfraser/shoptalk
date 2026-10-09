@@ -189,15 +189,16 @@ rebuild the summary from the rows for free, with no keys:
 
 ## Next: milestone 2
 
-The plan pauses after milestone 1 for a go or no-go decision by Travis, the repo's author:
-continue, change the shape of the pick, or stop. Milestone 2 has not started. The recommendation
-on the table is to continue with the changes listed below.
+The plan paused after milestone 1 for a go or no-go decision by Travis, the repo's author. On
+2026-10-09 he chose to continue. Milestone 2 now has a task breakdown,
+[`docs/superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md`](docs/superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md),
+which is under his review. Nothing in it is built yet.
 
 | # | Milestone | Status |
 |---|---|---|
 | 0 | Scaffold | Done |
 | 1 | First signal: continue or stop | Done 2026-10-08 |
-| 2 | Full corpus and question sets | Next |
+| 2 | Full corpus and question sets | Planned, under review |
 | 3 | Settle the pick on the dev set; measure type filtering offline; baselines | Not started |
 | 4 | Answer step, code checks and verifier, tested against planted bad answers | Not started |
 | 5 | Freeze the settings, then one scoring session on the test set | Not started |
@@ -225,7 +226,8 @@ on the table is to continue with the changes listed below.
 
 ### Changes proposed after milestone 1
 
-These come from the results above. They are proposals, not yet agreed.
+These come from the results above. The task breakdown's decisions table says where each one
+lands; that table is still under review.
 
 1. **Harder rows before more rows.** 150 questions as easy as these 25 would say nothing new.
    The set needs paraphrases that avoid the document's wording, the same job on a second
