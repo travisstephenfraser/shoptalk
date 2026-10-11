@@ -14,10 +14,14 @@ classifier passes a validator before anything reads it, and a reply that fails i
 error, never as a hit or a miss. Switching that validator off fails 7 tests
 ([Tests](#tests)).
 
-**Status: milestones 0 and 1 are done (2026-10-08). Milestone 2 is planned and under review
-(2026-10-09); none of milestones 2 through 7 is built. There is no demo, no server and no audio
-yet.** What runs today is a test suite and one small paid measurement.
-[Next: milestone 2](#next-milestone-2) says what comes next and what is still undecided.
+**Status: milestones 0 and 1 are done (2026-10-08). Milestone 2 is being built on the
+`milestone-2` branch and is not finished (2026-10-11); `main` holds milestone 1 and the milestone 2
+plan. There is no demo, no server and no audio yet.** What runs today is a test suite and one small
+paid measurement.
+
+**Picking this up? Read [`docs/HANDOFF.md`](docs/HANDOFF.md) first.** It says where the work
+stopped, what to run, and what happens next.
+[Next: milestone 2](#next-milestone-2) describes what the milestone sets out to build.
 
 The code was written with Claude Code, an AI coding assistant, under Travis's direction; the
 commit trailers say so. `CLAUDE.md` holds the working rules for AI coding sessions in this repo.
@@ -193,14 +197,15 @@ rebuild the summary from the rows for free, with no keys:
 The plan paused after milestone 1 for a go or no-go decision by Travis, the repo's author. On
 2026-10-09 he chose to continue. Milestone 2 now has a task breakdown,
 [`docs/superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md`](docs/superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md).
-**It is under his review and nothing in it is built yet.** The numbers in this section are what
-the plan sets out to build, not results.
+**The build started on 2026-10-11 on the `milestone-2` branch and is not finished;
+[`docs/HANDOFF.md`](docs/HANDOFF.md) says how far it has got.** The numbers in this section are
+what the plan sets out to build, not results.
 
 | # | Milestone | Status |
 |---|---|---|
 | 0 | Scaffold | Done |
 | 1 | First signal: continue or stop | Done 2026-10-08 |
-| 2 | Full corpus and question sets | Planned, under review |
+| 2 | Full corpus and question sets | In progress on the `milestone-2` branch |
 | 3 | Settle the pick on the dev set; measure type filtering offline; baselines | Not started |
 | 4 | Answer step, code checks and verifier, tested against planted bad answers | Not started |
 | 5 | Freeze the settings, then one scoring session on the test set | Not started |
@@ -262,9 +267,10 @@ These guards catch mistakes. They do not stop a determined author: the lock file
 rewritten, and the author has read every question it protects. What makes a change visible is
 git history, which is why the lock's hash goes in its commit message.
 
-### Decisions still open
+### Decisions, and what the plan recommended
 
-These are Travis's to make before the build starts. The plan carries a recommendation for each.
+These were Travis's to make. The build went ahead on 2026-10-11 with the plan's recommendation
+for each, and any of them can still be reopened before the split is locked.
 
 | Decision | The plan's recommendation | The alternative |
 |---|---|---|

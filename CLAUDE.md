@@ -28,4 +28,5 @@ The venv is built from `/opt/homebrew/bin/python3`. Everything so far is stdlib;
 - **Jev's model is pinned** (`jev-1.13.0`); the validator rejects a reply from any other version.
 - **Chunk ids are positional** (`<file stem>#<n>`). Adding or moving a section renumbers the ones after it, and `evals/first_signal.jsonl` names gold chunks by id. `tests/test_db.py` fails if a gold id goes missing.
 - **Keys are in `.env`** (mode 0600, ignored by git). Never print it.
+- **`docs/HANDOFF.md` is the one handoff, and it is replaced, never appended to.** Whenever the state of the work changes (a task done, a decision made, a branch merged), rewrite the whole file for someone cloning the repo cold, with today's date at the top. Do not add a second handoff file or a dated copy.
 - **Eval results carry their limits.** One author wrote the corpus and the questions, so say so wherever a number is quoted.
