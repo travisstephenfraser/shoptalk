@@ -102,6 +102,16 @@ class Ingest(unittest.TestCase):
                 ).fetchall()
                 self.assertTrue(hits, word)
 
+    def test_read_corpus_returns_every_chunk_and_skips_subfolders(self):
+        (self.corpus / "sources").mkdir()
+        (self.corpus / "sources" / "raw.md").write_text(
+            "not a document", encoding="utf-8"
+        )
+        self.assertEqual(
+            [c["id"] for c in db.read_corpus(self.corpus)],
+            ["front-brake-pads#1", "front-brake-pads#2", "front-brake-pads#3"],
+        )
+
 
 class RealCorpus(unittest.TestCase):
     def test_every_gold_chunk_named_by_the_first_signal_questions_exists(self):
