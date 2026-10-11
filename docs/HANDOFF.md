@@ -1,113 +1,130 @@
-# Handoff
+# Delightfully.ai voice Q&A spike: milestone 2 built up to the split, waiting on people
 
-**Written 2026-10-11. This file is replaced whole each time the state changes; it is never appended to.** If the date above is old, check `git log` before trusting it.
+_Last updated: 2026-10-11 09:50 PDT on Travis's laptop. Supersedes: none.
+Audience: a teammate, or anyone cloning or forking the repo. Pick-up notes._
 
-## Where things stand
+_This file keeps one name and is rewritten in place whenever the state changes. It is never appended to and never copied to a dated file._
 
-Milestone 2 is about four fifths built and has stopped at a point that needs people, not code.
+## Pick up here
 
-- **`main`** holds milestone 1 (done), the README, and the milestone 2 plan.
-- **`milestone-2`** holds the milestone 2 work on top of `main`, with all tests passing. This is the branch to pick up.
+- **First action:** `git switch milestone-2 && .venv/bin/python -m evals.m2_check` (after the setup under Run). It should print `corpus: 131 chunks`, two tables, and four unticked boxes. Those four boxes are the work that is left.
+- **Human-only steps,** all needed before milestone 2 can close:
+  - Someone supplies a word that picks 20 answer labels, and reads those 20.
+  - Someone supplies a second word that locks the test set.
+  - Someone checks 8 answers against the OSHA PDF.
+  - Someone records 10 spoken questions.
 
-The plan is [`superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md`](superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md). It has 11 tasks. Read its first two pages before changing anything; the README's [Next: milestone 2](../README.md#next-milestone-2) section is the short version.
+  The plan names Travis for all four. Teammates can take any of them; [`how-to-help.md`](how-to-help.md) is the one-page brief.
 
-| Task | What | State |
-|---|---|---|
-| 1 | Ten more invented documents, a second vehicle | Done |
-| 2 | One real document (an OSHA bulletin), checked word for word against its source | Done |
-| 3 | Question rows and their checker | Done |
-| 4 | The paraphrase rule and its exempt word list | Done |
-| 5 | The split and its lock (code only) | Done |
-| 6 | The blind question writer; three batches run | Done |
-| 7 | The question pool: 175 rows | Done |
-| 8 | Difficulty check, label check, then the lock | **Stopped here.** The check tool is built and has been run on the pool. The label check and the lock have not happened |
-| 9 | Eight anchor questions on the OSHA bulletin | Rows written. **No person has checked them against the PDF yet** |
-| 10 | Ten spoken questions | Title sheet written. **Nothing recorded yet** |
-| 11 | Write-up in the README and `CLAUDE.md` | Not started. The README still describes milestone 2 as a plan |
+## What this is
 
-## Pick it up
+A side experiment for CS 160 Team 20. A worker with busy hands asks a question aloud and gets a short answer drawn only from a shop's own documents. Milestone 1 showed the plumbing works on 25 easy questions. Milestone 2 builds a harder, larger test: 131 passages and 175 questions, with 100 questions held back so that later tuning cannot fit the answers.
+
+**Scope:** this covers the `group-backend` repo only. The README has the background and milestone 1's results. The team's idea-selection documents live elsewhere and are not affected by any of this.
+
+## Status
+
+- **Git:** two branches, both level with GitHub when this was written. `main` holds milestone 1 and the milestone 2 plan. `milestone-2` holds the milestone 2 work, 14 commits ahead of where it left `main`; its HEAD was `e451372` before this update. Uncommitted: clean.
+- **This file:** tracked, on both branches, in a private repo. Anyone with access sees it.
+- **Tests:** `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -t .` on `milestone-2`: 160 tests, OK, 1 skipped (2026-10-11). The skipped test checks the lock, which does not exist yet. On `main`: 79 tests, OK.
+- **Live surface:** none. Nothing is deployed.
+- **Environment:** macOS, Python 3.14 in `.venv` (3.12 also works). Secrets live in `.env`, which git ignores; milestone 2 needs none. Data not in git: `data/` (rebuilt on every run) and the build log under `.superpowers/` (its decisions are repeated below).
+
+## Verify on pick-up
 
 ```bash
-git clone git@github.com:travisstephenfraser/cs160-delightfully-ai.git
-cd cs160-delightfully-ai
-git switch milestone-2
-python3 --version                 # 3.12 or newer
-python3 -m venv .venv
-
-.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -t .
-.venv/bin/python -m evals.m2_check
+git switch milestone-2 && git log --oneline -1          # expect: a commit about the handoff or later
+shasum -a 256 corpus/sources/osha-shib-072606.pdf       # expect: e1d617cf6a59... (the file OSHA published)
+.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -t . 2>&1 | tail -1
+                                                        # expect: OK (skipped=1)
+wc -l < evals/pool.jsonl                                # expect: 175, until the split is locked
+.venv/bin/python -m evals.m2_check | sed -n '3p'        # expect: top 1 56/140 = 40%
 ```
 
-The first command should end `Ran 160 tests` and `OK (skipped=1)`. The one skipped test checks the lock, which does not exist yet. The second is free (no model, no keys): it prints how hard the question pool is for keyword search alone, then four unticked boxes, and exits 1 because those boxes are still open.
+All five are read-only except `m2_check`, which rewrites `data/m2.db`. If `evals/pool.jsonl` is gone and `evals/split.lock.json` exists, the split has been locked since this was written: trust that, and fix this file.
 
-Milestone 2 needs no API keys and spends nothing. You do not need LM Studio, `pdftotext` or the OSHA website: the blind questions, the extracted text and the PDF are already in the repo.
+## Dates and deadlines
 
-## What happens next, in order
+- **About 2026-10-21:** the team picks its final idea (inferred from the course schedule; confirm). Whether the spike continues depends on it.
+- **Waiting since 2026-10-11:** the two words, the label check, the anchor check and the recordings.
 
-These are Task 8 Steps 7 to 9, then Tasks 9 to 11. The plan has the detail.
+## Shipped
 
-1. **Someone gives a word. Any word.** It picks 20 new questions by hash, so nobody chooses which labels get checked.
-   ```bash
-   .venv/bin/python -m evals.m2_check --sample <word>
-   ```
-   Read each question and the passages printed under it. A row is wrong if a passage does not answer the question, or if another passage obviously should be there. Record the verdicts as given, before any fix, in `evals/label_check.json` (the plan shows the shape), fix the wrong labels in `evals/pool.jsonl`, and commit both. The person who checked makes that commit.
-2. **Someone gives a second, different word.** It decides which 100 questions are held back as the test set. Give it only after step 1 is committed.
-   ```bash
-   .venv/bin/python -m evals.split <second word>
-   ```
-   This writes `evals/questions.dev.jsonl`, `evals/questions.test.jsonl` and `evals/split.lock.json`, and removes `evals/pool.jsonl`. It runs once. Put the `lock sha256` it prints in the commit message.
-3. **Check the eight anchor answers** in `evals/anchor.jsonl` against `corpus/sources/osha-shib-072606.pdf`: go to the row's page, find the quote, confirm the answer is what the bulletin says. Add `"checked_by"` and `"checked"` to each row that holds.
-4. **Record ten spoken questions** after reading only `evals/spoken/TITLES.md`. Audio stays on the recorder's machine; git ignores it.
-5. **Task 11:** rewrite the README's milestone 2 section with what was built, and update `CLAUDE.md`.
+On `milestone-2`:
 
-The plan names Travis for steps 1 to 4. A second person on any of them is better than one: it turns one opinion into a measured agreement.
+- 131 passages in 16 documents: 15 invented, across two fictional vehicles, plus one real OSHA bulletin held equal to its source word for word by a test.
+- A 175-question pool: 25 from milestone 1 and 150 new. 79 of the new ones were written blind by a local model that saw only titles and headings.
+- A rule that decides whether a question is a true paraphrase, a split that nobody can predict, and a lock for the test set. The split and lock are code only; they have not been run.
+- A free check, `evals/m2_check.py`: how hard the questions are for keyword search, a hash-picked label sample, and what is still owed.
+- 8 anchor questions on the OSHA bulletin, each with a quote and a page.
 
-## What the pool shows so far
+## Findings of record
 
-Keyword search alone, on the 140 questions in the pool that have an answer, with the vehicle word taken out of each question:
+Keyword search alone, on questions that have an answer, vehicle word removed:
 
 | | Milestone 1 (20 questions, 41 passages) | Pool (140 questions, 131 passages) |
 |---|---|---|
-| Right passage is the top keyword hit | 17 of 20 (85%) | 56 of 140 (40%) |
+| Right passage is the top hit | 17 of 20 (85%) | 56 of 140 (40%) |
 | Right passage is in the top 12 | 20 of 20 | 116 of 140 (83%) |
+| Same, paraphrases only | | 43 of 63 (68%) in the top 12 |
 
-- **The set is much harder than milestone 1's,** which was the point.
-- **The keyword shortlist is now the weak link.** For paraphrases the right passage reaches the top 12 only 68% of the time (43 of 63), and Jev can only pick from that shortlist. A single Claude prompt over the whole corpus has no such limit. That comparison opens milestone 3.
-- **The paraphrase rule is strict.** Of 207 blind questions that have an answer, 38 share no plain word with their answer passage. It also reclassified 7 of milestone 1's 10 paraphrases as direct questions.
+- The classifier can only pick from the top 12, so about a third of paraphrases are lost before it runs. A single Claude prompt over the whole corpus has no such limit.
+- The paraphrase rule is strict: 38 of 207 answerable blind questions pass it, and 7 of milestone 1's 10 paraphrases fail it.
+- Milestone 1 (2026-10-08, 25 questions): the classifier picked right 19 of 20, and one Claude prompt over all 41 passages did as well. Details in the README.
+- No model has been run on the new questions yet.
 
-These are keyword numbers, not pipeline results. No model has been run on the new set.
+## Key decisions (do not relitigate)
 
-## Rules that are easy to break
+- **The split is salted with a word given after the questions are final,** because a split by question id alone lets the author work out the test set while writing.
+- **Every question about one vehicle's document names the vehicle,** because nothing in the pipeline knows which car is in the bay. Unanswerable questions name one just as often, or the word itself would give the answer away.
+- **The exempt word list is kept by hand and has no verbs,** because most part names appear only in passage text, and a word that is both a part and an action (`lift`, `bleed`) would let copied questions pass.
+- **A question two jobs both answer has both passages as right** ("how do I check the level on the Larch": oil or transmission). About a dozen rows; if too generous, they are easier than they should be.
+- **A blind question that repeats an earlier one in other words is a duplicate,** because near-copies on both sides of the split would leak.
+- **The OSHA PDF is the copy fetched on 2026-10-09,** because the site refused a scripted download on 2026-10-11. Its hash is pinned in a test.
+- **Planted bad answers wait for milestone 4,** because their shape depends on the answer step.
 
-- **Do not edit a blind question's text.** Rows marked `"by": "blind"` are the local model's words, with at most ` on the tarn` or ` on the larch` added. A test fails if one changes.
-- **Do not run `python -m evals.blind` again.** Three batches are written and the plan allows no more. It refuses anyway.
-- **Do not change `evals/exempt.txt` to make a row pass.** The lock will hash it.
-- **Do not change the five milestone 1 corpus files.** A test pins them by hash. After the lock, no corpus file may change at all.
-- **After the lock, do not open, print or search** `evals/questions.test.jsonl`, `evals/blind_raw.jsonl` or `evals/blind_labels.jsonl`. Get questions only through `split.load("dev")`.
-- **Every value in the invented documents is invented.** Do not quote a torque from them as real. The OSHA bulletin is real.
-- **Fix the `.md`, never the `.txt`,** if the real-document test fails.
+## Dead ends (do not retry)
 
-## Decisions made while building
+- **More blind batches.** Three were run; the second and third mostly repeated the first (234 duplicates in 576 lines). The writer refuses a fourth.
+- **Loosening the paraphrase rule or the exempt list to get more paraphrases.** That tunes the instrument to the result.
+- **Plain `pdftotext` on the bulletin.** It interleaves the two columns. The stored text was extracted one column at a time.
+- **`curl` against osha.gov.** HTTP 403.
 
-The build log that recorded these lives in a folder git ignores, so they are repeated here.
+## Next steps
 
-- **The OSHA site refused a scripted download on 2026-10-11** (HTTP 403). The PDF in the repo is the copy fetched on 2026-10-09; its hash matches the one every line number was checked against.
-- **A question two jobs both answer has both passages as right.** "How do I check the level on the larch" fits the oil change and the transmission service. About a dozen blind rows are labelled this way. If that is too generous, those rows are easier than they should be.
-- **A blind question that repeats an earlier one in other words was dropped as a duplicate:** 234 of 576 lines, mostly from the second and third batches.
-- **20 blind questions were dropped as impossible to label** ("is this stuff dangerous on my skin", with no way to tell which fluid), and 1 as not a question.
-- **Four of 26 hand-written paraphrases were cut** to reach the quota of 22. Which four was the author's choice.
-- **The anchor rows were written before the lock,** out of the plan's order, because they do not depend on the split.
+1. **Label check.** `.venv/bin/python -m evals.m2_check --sample <word>`; record verdicts in `evals/label_check.json`, fix wrong labels in `evals/pool.jsonl`, commit. Done when `m2_check` ticks the first box.
+2. **Lock.** `.venv/bin/python -m evals.split <second word>`, only after step 1 is committed. Done when it prints `locked: 75 dev rows, 100 test rows` and the suite shows no skips.
+3. **Anchor check.** Compare each row of `evals/anchor.jsonl` with `corpus/sources/osha-shib-072606.pdf`; add `checked_by` and `checked`. Done at `8 of 8`.
+4. **Recordings.** Ten questions from `evals/spoken/TITLES.md`, plus `evals/spoken/manifest.jsonl`. Done at `10 of 10`.
+5. **Write-up.** Task 11 of the plan: README and `CLAUDE.md`. Done when `m2_check` exits 0 and the README no longer calls milestone 2 a plan.
+6. **Parked: teammate-written questions.** They need one more writer label in `evals/questions.py` and must go in before step 2.
 
-All labels were written by the same model family that wrote the corpus. The 20-row check in step 1 is the only outside look at them, and 20 rows give a wide interval.
+## Open questions
 
-## Still open for the team
+- Does the spike get more time before the final idea is chosen?
+- Will teammates write questions, check labels or record audio? The one-page brief for them is [`how-to-help.md`](how-to-help.md).
+- Should milestone 3 favour the classifier pipeline, which cannot invent a number, or a single prompt over all the documents if it proves as accurate?
 
-- Whether this spike gets more time before the team's final idea is chosen.
-- Whether teammates write questions blind, from the title sheet, before the split is locked. A person's questions are better than a model's, and the plan would need one more writer label to count them apart.
-- What milestone 3 should favour: the pipeline with a classifier that cannot invent a number, or a single prompt over all the documents if it turns out simpler and as accurate.
+## Related records
 
-## If you fork this
+- Plan: [`superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md`](superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md). Tasks 1 to 7 are done, 8 is half done, 9 and 10 wait on people, 11 is not started.
+- Design: [`design.md`](design.md). Background and milestone 1: [`../README.md`](../README.md).
+- Brief for teammates: [`how-to-help.md`](how-to-help.md).
+- Rules for AI coding sessions: `CLAUDE.md`.
+- The build log is in `.superpowers/`, which git ignores. It exists only on Travis's laptop.
 
-- The repo is private, so you need access from Travis. The code is MIT licensed.
-- Keys for the paid runs (TypeSafe and Anthropic) are not in the repo. Copy `.env.example` to `.env` and add your own. Nothing in milestone 2 needs them.
-- `CLAUDE.md` holds the working rules for AI coding sessions here, including this one: replace this handoff whenever the state changes.
+## Run / test / deploy
+
+```bash
+git clone git@github.com:travisstephenfraser/cs160-delightfully-ai.git
+cd cs160-delightfully-ai && git switch milestone-2
+python3 -m venv .venv                                   # Python 3.12 or newer; nothing to install
+.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -t .
+.venv/bin/python -m evals.m2_check                      # free: no model, no keys
+```
+
+Do not run `python -m evals.blind`, edit a blind question's text, change a milestone 1 corpus file, or change `evals/exempt.txt` to make a row pass. After the lock, do not open `evals/questions.test.jsonl`, `evals/blind_raw.jsonl` or `evals/blind_labels.jsonl`. No deploy exists.
+
+## Changelog
+
+- 2026-10-11 09:50: rewritten to the handoff template; added verification commands, dead ends and the teammate brief.
