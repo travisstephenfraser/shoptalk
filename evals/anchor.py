@@ -35,3 +35,33 @@ def missing(lines, source, omitted=OMITTED):
     """The lines that are not in the source word for word."""
     whole = squash(body_text(source, omitted))
     return [line for line in lines if squash(line) not in whole]
+
+
+FIELDS = ("id", "text", "gold", "answer", "quote", "page")
+
+
+def problems(rows, chunks, source, omitted=OMITTED):
+    """Every way an anchor row fails to be checkable against the source."""
+    bodies = {c["id"]: squash(c["body"]) for c in chunks if c["doc"] == DOC}
+    whole = squash(body_text(source, omitted))
+    found = []
+    for row in rows:
+        name = row.get("id", "?")
+        absent = [f for f in FIELDS if f not in row]
+        if absent:
+            found.append(f"{name}: missing fields {absent}")
+            continue
+        quote = squash(row["quote"])
+        if not row["gold"] or any(g not in bodies for g in row["gold"]):
+            found.append(f"{name}: gold must name chunks of the real document")
+        elif not any(quote in bodies[g] for g in row["gold"]):
+            found.append(f"{name}: the quote is not in a gold chunk")
+        if quote not in whole:
+            found.append(f"{name}: the quote is not in the source word for word")
+        if squash(row["answer"]).lower() not in quote.lower():
+            found.append(f"{name}: the answer is not in the quote")
+        if row["page"] not in range(1, 6):
+            found.append(f"{name}: page must be 1 to 5")
+        if bool(row.get("checked_by")) != bool(row.get("checked")):
+            found.append(f"{name}: checked_by and checked go together")
+    return found

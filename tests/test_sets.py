@@ -4,7 +4,7 @@ from collections import Counter
 from pathlib import Path
 
 from app import db
-from evals import paraphrase, questions, split
+from evals import anchor, paraphrase, questions, split
 
 ROOT = Path(__file__).resolve().parent.parent
 NEW_ROWS = {"paraphrase": 60, "direct": 30, "confuser": 30, "unanswerable": 30}
@@ -103,6 +103,18 @@ class QuestionSet(unittest.TestCase):
         if not split.paths(ROOT)["lock"].exists():
             self.skipTest("the split is not locked yet (Task 8)")
         split.verify(ROOT)
+
+
+class AnchorSet(unittest.TestCase):
+    def test_all_eight_rows_can_be_checked_against_the_source(self):
+        rows = questions.read(ROOT / "evals" / "anchor.jsonl")
+        source = (ROOT / "corpus" / "sources" / "osha-shib-072606.txt").read_text(
+            encoding="utf-8"
+        )
+        self.assertEqual(len(rows), 8)
+        self.assertEqual(
+            anchor.problems(rows, db.read_corpus(ROOT / "corpus"), source), []
+        )
 
 
 if __name__ == "__main__":
