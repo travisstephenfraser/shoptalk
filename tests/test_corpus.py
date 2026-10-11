@@ -4,6 +4,7 @@ from collections import Counter
 from pathlib import Path
 
 from app import db
+from evals import anchor
 
 ROOT = Path(__file__).resolve().parent.parent
 CORPUS = ROOT / "corpus"
@@ -33,6 +34,7 @@ CHUNKS = {
     "rear-brake-shoes": 10,
     "shop-waste": 7,
     "lift-operation": 7,
+    "osha-brake-clutch-asbestos": 9,
 }
 # Confusers that were designed in. If one of these goes, the questions built on it mean nothing.
 DESIGNED = [
@@ -83,6 +85,57 @@ class Corpus(unittest.TestCase):
         bodies = {c["id"]: c["body"] for c in self.chunks}
         for chunk_id, words in DESIGNED:
             self.assertIn(words, bodies.get(chunk_id, ""), chunk_id)
+
+
+SOURCES = {
+    "osha-shib-072606.pdf": "e1d617cf6a591f8ea33e98ac05d503fcc47ddc2aed5560953092ff320cb25fc2",
+    "osha-shib-072606.txt": "1cc1268ff4f96d1f094367ac0d698ee5e85e1c3f1b0f4966f2cd2374b16825e9",
+}
+
+
+class RealDocument(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = (CORPUS / "sources" / "osha-shib-072606.txt").read_text(
+            encoding="utf-8"
+        )
+        cls.chunks = [c for c in db.read_corpus(CORPUS) if c["doc"] == anchor.DOC]
+        cls.lines = [c["section"] for c in cls.chunks]
+        cls.lines += [
+            line for c in cls.chunks for line in c["body"].splitlines() if line.strip()
+        ]
+
+    def test_the_stored_files_are_the_ones_that_were_checked(self):
+        for name, digest in SOURCES.items():
+            data = (CORPUS / "sources" / name).read_bytes()
+            self.assertEqual(hashlib.sha256(data).hexdigest(), digest, name)
+
+    def test_it_names_its_source_and_the_day_it_was_fetched(self):
+        text = (CORPUS / f"{anchor.DOC}.md").read_text(encoding="utf-8")
+        self.assertIn(
+            "\nsource_url: https://www.osha.gov/sites/default/files/publications/SHIB072606.pdf\n",
+            text,
+        )
+        self.assertRegex(text, r"\nretrieved: 2026-10-\d\d\n")
+
+    def test_every_line_of_every_chunk_is_in_the_source_word_for_word(self):
+        self.assertGreater(len(self.lines), 40)  # a check over no lines would pass
+        self.assertEqual(anchor.missing(self.lines, self.source), [])
+
+    def test_the_chunks_are_the_whole_body_in_order_with_nothing_left_out(self):
+        chunks = "\n".join(f"{c['section']}\n{c['body']}" for c in self.chunks)
+        self.assertEqual(
+            anchor.squash(chunks), anchor.squash(anchor.body_text(self.source))
+        )
+
+    def test_the_check_catches_a_changed_word(self):
+        changed = [
+            line.replace("prohibited", "allowed")
+            for line in self.lines
+            if "prohibited" in line
+        ]
+        self.assertTrue(changed)
+        self.assertEqual(anchor.missing(changed, self.source), changed)
 
 
 if __name__ == "__main__":
