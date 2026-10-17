@@ -1,5 +1,7 @@
 # Voice Q&A spike: how to help in 15 minutes
 
+> **Travis is away from 2026-10-16.** Wherever this says "me", a teammate takes his part: see [While Travis is away](HANDOFF.md#while-travis-is-away) in the handoff.
+
 No code and no setup. Pick one of the three jobs below, or more than one.
 
 ## What this is
