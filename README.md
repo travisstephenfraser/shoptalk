@@ -317,8 +317,9 @@ One independent reviewer read it and its findings are built in, including the sa
 larger tuning set and the vehicle-word guard. The reviewer was the same model family as the
 plan's author, so it is a second read and not an independent one. The plan's module and test
 code was extracted into a scratch copy of this repo and run: the 59 new tests that can run
-without the corpus and question files pass. The call to the local Gemma model has not been
-tried.
+without the corpus and question files pass. The call to the local Gemma model was not tried at
+review time. It has run since: three batches on 2026-10-11, 576 lines in `evals/blind_raw.jsonl`,
+and no more are to be run.
 
 ### Where teammates could help most
 
