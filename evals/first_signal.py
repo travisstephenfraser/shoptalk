@@ -10,14 +10,17 @@ The corpus and the questions have one author, so these numbers are directional o
 """
 
 import json
+import os
 import sqlite3
 import statistics
 import sys
 import time
 from contextlib import closing
 from pathlib import Path
+from typing import Any
 
 from app import claude, db, jev, retrieve
+from app.config import load_settings, make_clients
 from evals import score
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -36,7 +39,7 @@ def summarise(results):
     if not answerable:
         raise ValueError("no answerable rows, so there is nothing to score")
     found = [r for r in answerable if set(r["shortlist"]) & set(r["gold"])]
-    s = {
+    s: dict[str, Any] = {
         "rows": len(results),
         "answerable": len(answerable),
         "unanswerable": len(unanswerable),
@@ -135,9 +138,11 @@ def report(s):
             f"3. Whole corpus in one Claude prompt           {pair(s['claude_pick'])}",
             "",
             "Unanswerable rows that got an answer anyway:",
-            f"   Jev, option text {count(s['answered_unanswerable']['options'])}"
-            f" | Jev, in the state {count(s['answered_unanswerable']['state'])}"
-            f" | Claude {count(s['answered_unanswerable']['claude'])}",
+            (
+                f"   Jev, option text {count(s['answered_unanswerable']['options'])}"
+                f" | Jev, in the state {count(s['answered_unanswerable']['state'])}"
+                f" | Claude {count(s['answered_unanswerable']['claude'])}"
+            ),
             "",
             '"Does any passage answer this?" (state shape), each row\'s value, sorted:',
             f"   answerable rows    {numbers(s['answerable_signal']['answerable'])}",
@@ -150,23 +155,14 @@ def report(s):
     )
 
 
-def load_env(path):
-    env = {}
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
-        key, sep, value = line.partition("=")
-        if sep and not key.lstrip().startswith("#"):
-            env[key.strip()] = value.strip().strip("\"'")
-    return env
-
-
 def ask_jev(client, question, shortlist, prompt, shape):
     if not shortlist:
         return {"pick": None, "type": None, "skipped": True}
-    request, tags = jev.build_ask(question, shortlist, prompt, shape=shape)
+    request, tags = jev.build_ask(question, shortlist, prompt, shape=shape, model=getattr(client, "model", jev.MODEL))
     started = time.perf_counter()
     try:
         reply = client.call(request)
-        jev.validate(request, reply.answers, reply.model)
+        jev.validate(request, reply.answers, reply.model, expected_model=getattr(client, "expected_model", None))
     except (
         jev.Temporary,
         jev.Rejected,
@@ -234,7 +230,8 @@ def run(rows, conn, jev_client, claude_client, prompt, system):
 
 
 def main():
-    env = load_env(ROOT / ".env")
+    settings = load_settings(environ=os.environ, dotenv_path=ROOT / ".env")
+    jev_client, claude_client = make_clients(settings)
     rows = [
         json.loads(line)
         for line in (ROOT / "evals" / "first_signal.jsonl")
@@ -251,8 +248,8 @@ def main():
         results = run(
             rows,
             conn,
-            jev.Client(env.get("TYPESAFE_API_KEY")),
-            claude.Client(env.get("ANTHROPIC_API_KEY"), timeout=30),
+            jev_client,
+            claude_client,
             json.loads((ROOT / "prompts" / "ask-v1.json").read_text(encoding="utf-8")),
             (ROOT / "prompts" / "baseline-v1.txt").read_text(encoding="utf-8").strip(),
         )

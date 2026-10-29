@@ -1,0 +1,374 @@
+import json
+import sqlite3
+import tempfile
+import threading
+import time
+import unittest
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import patch
+from uuid import uuid4
+
+from app import claude, jev
+from app.config import load_settings
+from app.pipeline import Pipeline
+
+DOC = """---
+title: Rear brake pad replacement
+vehicle: Tarn sedan
+---
+SYNTHETIC TEST DOCUMENT. All values are invented.
+## [task] Overview
+Replace the rear brake pads.
+## [step] 1. Lift
+Lift the rear safely.
+## [step] 2. Torque
+Tighten rear bracket bolts to 58 ft-lb.
+## [hazard] Warning
+Keep front wheels chocked.
+"""
+
+
+class FakeJev:
+    provider = "typesafe"
+    model = expected_model = jev.MODEL
+
+    def __init__(self):
+        self.calls = []
+        self.support = 0.99
+        self.responsive = 0.99
+        self.invalid = False
+        self.pick = "2. Torque"
+        self.kind = "step"
+
+    def call(self, request, *, budget=None):
+        self.calls.append(request)
+        answers = {}
+        for name, q in request["questions"].items():
+            if q["type"] == "noul":
+                answers[name] = {
+                    "noul": self.responsive if name == "responsive" else self.support
+                }
+            else:
+                keys = list(q["criteria"])
+                choice = (
+                    self.kind
+                    if name == "type"
+                    else next(
+                        (
+                            k
+                            for k, t in request["state"]["passages"].items()
+                            if self.pick in t and "Rear brake" in t
+                        ),
+                        "none",
+                    )
+                )
+                answers[name] = {
+                    "choice": choice,
+                    "probabilities": {k: float(k == choice) for k in keys},
+                }
+        return jev.Reply(
+            answers, "wrong-model" if self.invalid else self.model, 10, 0, 0.001
+        )
+
+
+class FakeClaude:
+    provider = "anthropic"
+    model = expected_model = claude.MODEL
+
+    def __init__(self):
+        self.calls = []
+        self.bad = 0
+        self.on_call = None
+
+    def complete(self, body, *, budget=None):
+        self.calls.append(body)
+        if self.on_call:
+            self.on_call()
+        text = body["messages"][0]["content"][0]["source"]["data"]
+        answer = "Tighten rear bracket bolts to 58 ft-lb."
+        if len(self.calls) <= self.bad:
+            answer = "Tighten rear bracket bolts to 99 ft-lb."
+        return claude.Completion(
+            [
+                {
+                    "type": "text",
+                    "text": answer,
+                    "citations": [
+                        {
+                            "type": "char_location",
+                            "document_index": 0,
+                            "start_char_index": 0,
+                            "end_char_index": len(text),
+                            "cited_text": text,
+                        }
+                    ],
+                }
+            ],
+            self.model,
+            20,
+            10,
+            0.002,
+        )
+
+
+class PipelineTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.corpus = self.root / "corpus"
+        self.corpus.mkdir()
+        (self.corpus / "rear.md").write_text(DOC)
+        (self.corpus / "front.md").write_text(
+            DOC.replace("Rear", "Front").replace("rear", "front").replace("58", "44")
+        )
+        self.j, self.c = FakeJev(), FakeClaude()
+        self.settings = load_settings(environ={})
+        self.pipeline = Pipeline(
+            self.settings,
+            self.root / "data",
+            corpus_dir=self.corpus,
+            clients=lambda: (self.j, self.c),
+        )
+        self.event = threading.Event()
+
+    def ask(self, text="what is the rear bracket bolt torque on the Tarn sedan"):
+        return self.pipeline.ask(text, request_id=str(uuid4()), cancel=self.event)
+
+    def test_hazard_does_not_require_unused_generation_credentials(self):
+        self.pipeline.clients = None
+        self.j.kind = "hazard"
+        self.j.pick = "Warning"
+        with (
+            patch("app.pipeline.make_jev_client", return_value=self.j),
+            patch(
+                "app.pipeline.make_claude_client",
+                side_effect=AssertionError("unused generator"),
+            ),
+        ):
+            result = self.ask("rear brake warning on the Tarn sedan")
+        self.assertEqual(result.verdict, "QUOTED")
+        self.assertEqual(self.c.calls, [])
+
+    def test_no_candidates_zero_calls_and_one_sanitized_log_row(self):
+        result = self.ask("weather zeppelin")
+        self.assertEqual(result.verdict, "NONE")
+        self.assertEqual(self.j.calls + self.c.calls, [])
+        with closing(sqlite3.connect(self.pipeline.paths.logs)) as conn:
+            records = conn.execute("select metadata from requests").fetchall()
+        self.assertEqual(len(records), 1)
+        self.assertNotIn("zeppelin", records[0][0])
+        self.assertNotIn("answer", json.loads(records[0][0]))
+
+    def test_clean_two_stage_verification_pass_with_sources_warnings_usage(self):
+        result = self.ask()
+        self.assertEqual(result.verdict, "PASS")
+        self.assertEqual(result.warnings, ["Keep front wheels chocked."])
+        self.assertTrue(all(s.synthetic for s in result.sources))
+        self.assertEqual(result.citations[0].source_id, "rear#3")
+        self.assertEqual(len(self.j.calls), 2)
+        self.assertEqual(len(result.usage), 3)
+
+    def test_hazard_and_whole_job_are_exact_quotes_without_generation(self):
+        self.j.pick = "Warning"
+        self.j.kind = "hazard"
+        result = self.ask("rear brake warning for Tarn sedan")
+        self.assertEqual(
+            (result.verdict, result.answer), ("QUOTED", "Keep front wheels chocked.")
+        )
+        self.assertEqual(self.c.calls, [])
+        self.j.pick = "Overview"
+        self.j.kind = "task"
+        result = self.ask("how do I replace rear brake pads on the Tarn sedan")
+        self.assertEqual(result.verdict, "QUOTED")
+        self.assertEqual(
+            result.answer,
+            "Lift the rear safely.\n\nTighten rear bracket bolts to 58 ft-lb.",
+        )
+        self.assertEqual([s.chunk_id for s in result.sources], ["rear#2", "rear#3"])
+        self.assertEqual(self.c.calls, [])
+
+    def test_whole_job_refuses_unrecognized_components_and_vehicles(self):
+        self.j.pick = "Overview"
+        self.j.kind = "task"
+        for question in (
+            "how do I replace rear brake hose on the Tarn sedan",
+            "how do I replace rear brake pads on the Toyota Corolla",
+            "how do I replace rear brake lines on the Tarn sedan",
+            "how do I replace rear brake master cylinder on the Tarn sedan",
+            "how do I replace rear brake pads and hose on the Tarn sedan",
+            "walk me through rear brake cable replacement on the Tarn sedan",
+            "how do I replace rear brake pads on the Honda Civic",
+        ):
+            with self.subTest(question=question):
+                result = self.ask(question)
+                self.assertEqual(result.verdict, "NONE")
+                self.assertEqual(result.answer, "")
+                self.assertEqual(result.sources, [])
+        self.assertEqual(self.c.calls, [])
+
+    def test_whole_job_requires_positive_selected_job_binding(self):
+        self.j.pick = "Overview"
+        self.j.kind = "task"
+        self.assertEqual(
+            self.ask(
+                "walk me through rear brake replacement on the Tarn sedan"
+            ).verdict,
+            "NONE",
+        )
+        for question in (
+            "how do I replace rear brake pads on the Tarn sedan",
+            "walk me through the rear brake pad replacement procedure on the Tarn sedan",
+            "what are the steps for rear brake pads",
+        ):
+            with self.subTest(question=question):
+                result = self.ask(question)
+                self.assertEqual(result.verdict, "QUOTED")
+                self.assertEqual(
+                    [s.chunk_id for s in result.sources], ["rear#2", "rear#3"]
+                )
+        self.assertEqual(self.c.calls, [])
+
+    def test_detail_question_misclassified_task_does_not_expand_into_whole_job(self):
+        self.j.kind = "task"
+        result = self.ask("how do I torque rear bracket bolts on the Tarn sedan")
+        self.assertNotEqual(result.verdict, "QUOTED")
+        self.assertEqual(len(self.c.calls), 1)
+
+    def test_wrong_side_vehicle_and_ambiguous_job_refuse(self):
+        for text in (
+            "front bracket torque on Tarn sedan",
+            "rear bracket torque on Larch pickup",
+            "how do I replace brake pads on Tarn sedan",
+        ):
+            self.assertEqual(self.ask(text).verdict, "NONE", text)
+        self.assertEqual(self.c.calls, [])
+
+    def test_ambiguous_detail_without_side_and_wrong_part_refuse(self):
+        for text in (
+            "bracket bolt torque on the Tarn sedan",
+            "rear battery terminal torque on the Tarn sedan",
+        ):
+            self.assertEqual(self.ask(text).verdict, "NONE")
+        self.assertEqual(self.c.calls, [])
+
+    def test_spelled_teen_drafts_block_before_verification(self):
+        original = self.c.complete
+        for teen in (
+            "thirteen",
+            "fourteen",
+            "fifteen",
+            "sixteen",
+            "seventeen",
+            "eighteen",
+            "nineteen",
+        ):
+            with self.subTest(teen=teen):
+                self.j.calls.clear()
+                self.c.calls.clear()
+
+                def teen_draft(body, *, budget=None, teen=teen):
+                    completion = original(body, budget=budget)
+                    completion.content[0]["text"] = (
+                        f"Tighten rear bracket bolts to {teen} ft-lb."
+                    )
+                    return completion
+
+                with patch.object(self.c, "complete", side_effect=teen_draft):
+                    result = self.ask()
+                self.assertEqual(result.verdict, "FAIL")
+                self.assertEqual(len(self.j.calls), 1)
+                self.assertEqual(len(self.c.calls), 2)
+                self.assertNotIn(teen, result.answer)
+
+    def test_support_below_boundary_falls_back_to_unconfirmed_quote(self):
+        self.j.support = 0.8999
+        self.assertEqual(self.ask().verdict, "FAIL")
+        self.assertEqual(len(self.c.calls), 2)
+
+    def test_failed_submitted_stage_keeps_unknown_cost_not_empty_zero(self):
+        def fail(_request, *, budget=None):
+            raise jev.Fatal("sanitized")
+
+        with patch.object(self.j, "call", side_effect=fail):
+            result = self.ask()
+        self.assertEqual(result.verdict, "ERROR")
+        self.assertEqual(len(result.usage), 1)
+        self.assertIsNone(result.usage[0].cost_usd)
+
+    def test_required_generation_failure_preserves_known_billing_and_is_error_not_fallback(
+        self,
+    ):
+        def fail(body, *, budget=None):
+            raise claude.Failed(
+                "sanitized",
+                completion=claude.Completion([], claude.MODEL, 33, 4, 0.004),
+            )
+
+        with patch.object(self.c, "complete", side_effect=fail):
+            result = self.ask()
+        self.assertEqual(result.verdict, "ERROR")
+        self.assertEqual(result.answer, "")
+        self.assertEqual(result.usage[-1].cost_usd, 0.004)
+
+    def test_one_regeneration_and_second_failure_fallback(self):
+        self.c.bad = 1
+        self.assertEqual(self.ask().verdict, "RERUN_PASS")
+        self.c.calls = []
+        self.c.bad = 2
+        result = self.ask()
+        self.assertEqual(result.verdict, "FAIL")
+        self.assertEqual(result.answer, "Tighten rear bracket bolts to 58 ft-lb.")
+        self.assertNotIn("99", result.answer)
+        self.c.calls = []
+        self.c.bad = 0
+        self.j.responsive = 0.89
+        self.assertEqual(self.ask().verdict, "NONE")
+
+    def test_second_failure_does_not_reuse_prior_drafts_responsiveness(self):
+        self.j.responsive = 0.8
+
+        def second_invalid():
+            if len(self.c.calls) == 2:
+                self.c.bad = 2
+
+        self.c.on_call = second_invalid
+        result = self.ask()
+        self.assertEqual(result.verdict, "FAIL")
+        self.assertEqual(result.answer, "Tighten rear bracket bolts to 58 ft-lb.")
+
+    def test_probability_boundary_invalid_reply_and_timeout_are_not_success(self):
+        self.j.support = 0.9
+        self.j.responsive = 0.9
+        self.assertEqual(self.ask().verdict, "PASS")
+        self.j.support = float("nan")
+        self.assertEqual(self.ask().verdict, "ERROR")
+        self.j.support = 0.99
+        self.j.invalid = True
+        self.assertEqual(self.ask().verdict, "ERROR")
+        self.assertEqual(len(self.c.calls), 1)
+
+    def test_cancel_before_and_during_response_suppresses_next_stage_preserves_known_usage(
+        self,
+    ):
+        self.event.set()
+        result = self.ask()
+        self.assertTrue(result.cancelled)
+        self.assertEqual(self.j.calls + self.c.calls, [])
+        self.event.clear()
+        self.c.on_call = self.event.set
+        result = self.ask()
+        self.assertEqual(result.verdict, "ERROR")
+        self.assertTrue(result.cancelled)
+        self.assertEqual(len(self.j.calls), 1)
+        self.assertEqual(result.usage[-1].cost_usd, 0.002)
+
+    def test_deadline_caps_delayed_call_and_never_runs_verifier(self):
+        self.settings.defaults["budgets_seconds"]["text_total"] = 0.04
+        self.c.on_call = lambda: time.sleep(0.15)
+        started = time.monotonic()
+        result = self.ask()
+        self.assertLess(time.monotonic() - started, 0.12)
+        self.assertEqual(result.verdict, "ERROR")
+        self.assertEqual(len(self.j.calls), 1)

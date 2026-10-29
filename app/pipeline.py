@@ -1,0 +1,526 @@
+"""FTS shortlist → validated pick → quote or cited generation → blocking checks."""
+
+import hashlib
+import json
+import re
+import sqlite3
+import threading
+import time
+from contextlib import closing
+from pathlib import Path
+
+from app import checks, claude, db, jev, retrieve
+from app.config import (
+    ConfigurationRequired,
+    Settings,
+    make_claude_client,
+    make_jev_client,
+)
+from app.operations import Budget, Stopped
+from app.paths import DataPaths, resource_path
+from app.request_log import record
+from app.schemas import AskResponse, Citation, ErrorDetail, Source, UsageEntry
+
+PARTS = frozenset(
+    [
+        "brake",
+        "oil",
+        "battery",
+        "filter",
+        "pad",
+        "pads",
+        "piston",
+        "caliper",
+        "rotor",
+        "lug",
+        "plug",
+        "terminal",
+        "bracket",
+    ]
+)
+SIDES = frozenset(["front", "rear", "left", "right"])
+# Whole-document quotation bypasses generation, so accept only positively named
+# title components plus this small request vocabulary, not arbitrary body words.
+WHOLE_JOB_WORDS = frozenset(
+    [
+        "walk",
+        "through",
+        "start",
+        "finish",
+        "end",
+        "steps",
+        "procedure",
+        "replace",
+        "replacement",
+        "change",
+        "install",
+        "installation",
+        "job",
+        "please",
+        "explain",
+        "all",
+        "entire",
+        "full",
+        "complete",
+    ]
+)
+
+
+class Pipeline:
+    def __init__(
+        self,
+        settings: Settings,
+        data_dir: Path,
+        *,
+        corpus_dir: Path | None = None,
+        clients=None,
+    ):
+        self.settings = settings
+        self.paths = DataPaths.create(data_dir)
+        self.corpus = corpus_dir or resource_path("corpus")
+        self.clients = clients
+        files = sorted(self.corpus.glob("*.md"))
+        digest = hashlib.sha256()
+        self.synthetic = {}
+        for path in files:
+            data = path.read_bytes()
+            digest.update(path.name.encode() + b"\0" + data)
+            self.synthetic[path.stem] = "SYNTHETIC TEST DOCUMENT" in data.decode(
+                "utf-8"
+            )
+        self.corpus_hash = digest.hexdigest()
+        # Rebuild only the explicitly application-owned index, never the log DB.
+        # Build and close a disposable sibling before atomically replacing it.
+        current = None
+        if self.paths.index.exists():
+            try:
+                with closing(sqlite3.connect(self.paths.index)) as conn:
+                    current = conn.execute(
+                        "select hash from corpus_identity"
+                    ).fetchone()[0]
+            except sqlite3.Error:
+                pass
+        if current != self.corpus_hash:
+            temporary = self.paths.root / "index-building.sqlite3"
+            try:
+                temporary.unlink(missing_ok=True)
+                db.ingest(self.corpus, temporary)
+                with closing(sqlite3.connect(temporary)) as conn, conn:
+                    conn.execute("create table corpus_identity (hash text)")
+                    conn.execute(
+                        "insert into corpus_identity values (?)", (self.corpus_hash,)
+                    )
+                temporary.replace(self.paths.index)
+            finally:
+                temporary.unlink(missing_ok=True)
+        with closing(sqlite3.connect(self.paths.index)) as conn:
+            conn.row_factory = sqlite3.Row
+            self.chunks = [dict(r) for r in conn.execute("select * from chunks")]
+        self.pick_prompt = json.loads(resource_path("prompts/ask-v1.json").read_text())
+        self.answer_prompt = resource_path("prompts/answer-v1.txt").read_text()
+        self.verify_prompt = json.loads(
+            resource_path("prompts/verify-v1.json").read_text()
+        )
+        self.prompt_hash = hashlib.sha256(
+            (
+                json.dumps(self.pick_prompt, sort_keys=True)
+                + self.answer_prompt
+                + json.dumps(self.verify_prompt, sort_keys=True)
+            ).encode()
+        ).hexdigest()
+        self.budget: Budget | None = None
+
+    def _context(self, text: str, chunk: dict) -> bool:
+        words = set(retrieve.terms(text))
+        context = set(retrieve.terms(jev.passage_text(chunk)))
+        if not (words & (PARTS | SIDES)) <= context:
+            return False
+        vehicle = chunk["vehicle"].lower()
+        # Full explicit vehicle patterns, including unknown vehicles, fail closed.
+        named = re.findall(
+            r"\b([a-z]+\s+(?:sedan|pickup|truck|van|suv))\b", text.lower()
+        )
+        if named and any(v != vehicle for v in named):
+            return False
+        for other in self.chunks:
+            for name in other["vehicle"].lower().split():
+                if (
+                    name not in {"sedan", "pickup", "truck", "van", "suv"}
+                    and name in words
+                    and name not in vehicle.split()
+                ):
+                    return False
+        return True
+
+    def _unambiguous(self, text: str, chunk: dict) -> bool:
+        words = set(retrieve.terms(text))
+        targets = words & PARTS
+        docs = {
+            c["doc"]
+            for c in self.chunks
+            if c["type"] != "hazard"
+            and self._context(text, c)
+            and targets <= set(retrieve.terms(jev.passage_text(c)))
+        }
+        return len(docs) <= 1 and (not docs or chunk["doc"] in docs)
+
+    def _whole_job_matches(self, text: str, chunk: dict) -> bool:
+        def words(value):
+            plurals = {
+                "pads": "pad",
+                "brakes": "brake",
+                "filters": "filter",
+                "batteries": "battery",
+            }
+            return {plurals.get(word, word) for word in retrieve.terms(value)}
+
+        requested = words(text)
+        title = words(chunk["title"])
+        required = title & (PARTS | SIDES)
+        return (
+            bool(required)
+            and required <= requested
+            and requested <= (title | words(chunk["vehicle"]) | WHOLE_JOB_WORDS)
+        )
+
+    def _source(self, chunk: dict) -> Source:
+        return Source(
+            chunk_id=chunk["id"],
+            document=chunk["doc"],
+            section=chunk["section"],
+            type=chunk["type"],
+            text=claude.document(chunk)["source"]["data"],
+            synthetic=self.synthetic[chunk["doc"]],
+            provenance=None
+            if self.synthetic[chunk["doc"]]
+            else "Unverified local document",
+        )
+
+    def ask(
+        self, text: str, *, request_id: str, cancel: threading.Event
+    ) -> AskResponse:
+        started = time.monotonic()
+        budget = Budget(cancel, self.settings.defaults["budgets_seconds"]["text_total"])
+        self.budget = budget
+        response = AskResponse(
+            request_id=request_id,
+            heard=text,
+            type=None,
+            verdict="NONE",
+            answer="",
+            warnings=[],
+            sources=[],
+            citations=[],
+            timings_ms={},
+            usage=[],
+        )
+        selected = []
+        reasons = []
+        draft_checks = []
+        generation_index = None
+
+        def timed(stage, function, ceiling):
+            t = time.monotonic()
+            try:
+                return budget.call(function, ceiling)
+            finally:
+                response.timings_ms[stage] = (
+                    response.timings_ms.get(stage, 0) + (time.monotonic() - t) * 1000
+                )
+
+        def usage(stage, client, reply, index=None):
+            entry = UsageEntry(
+                stage=stage,
+                provider=client.provider,
+                requested_model=client.model,
+                served_model=reply.model
+                if reply is not None and reply.model == client.expected_model
+                else None,
+                input_tokens=reply.input_tokens if reply is not None else None,
+                output_tokens=reply.output_tokens if reply is not None else None,
+                cost_usd=reply.cost_usd if reply is not None else None,
+            )
+            if index is None:
+                response.usage.append(entry)
+            else:
+                response.usage[index] = entry
+            return len(response.usage) - 1
+
+        def pick_call(client, request, stage):
+            budget.check()
+            index = usage(stage, client, None)
+            try:
+                reply = timed(
+                    stage,
+                    lambda: client.call(request, budget=budget),
+                    budget.remaining(
+                        self.settings.defaults["budgets_seconds"]["jev_attempt"] * 2
+                    ),
+                )
+            except (jev.Temporary, jev.Fatal, jev.Rejected) as error:
+                if error.attempts > 1:
+                    usage(
+                        stage + "_prior_attempt",
+                        client,
+                        None,
+                    )
+                raise
+            try:
+                jev.validate(
+                    request,
+                    reply.answers,
+                    reply.model,
+                    expected_model=client.expected_model,
+                )
+            finally:
+                # Retain billing even for an invalid reply, but interpret no
+                # answer until the exact-model/probability validator passes.
+                usage(stage, client, reply, index)
+                for _ in range(reply.prior_attempts):
+                    usage(stage + "_prior_attempt", client, None)
+            budget.check()
+            return reply.answers
+
+        def quote(chunks, verdict):
+            response.verdict = verdict
+            response.sources = [self._source(c) for c in chunks]
+            response.answer = "\n\n".join(c["body"] for c in chunks)
+            response.citations = []
+            for i, (c, s) in enumerate(zip(chunks, response.sources)):
+                offset = s.text.index(c["body"])
+                response.citations.append(
+                    Citation(
+                        source_id=c["id"],
+                        document_index=i,
+                        document_title=c["id"],
+                        start_char_index=offset,
+                        end_char_index=offset + len(c["body"]),
+                        cited_text=c["body"],
+                    )
+                )
+
+        try:
+            budget.check()
+            with closing(sqlite3.connect(self.paths.index)) as conn:
+                candidates = retrieve.shortlist(
+                    conn, text, k=self.settings.defaults["retrieval"]["top_k"]
+                )
+            if not candidates:
+                return response
+            if self.clients is not None:
+                jc, cc = self.clients()
+            else:
+                jc, cc = make_jev_client(self.settings), None
+            request, tags = jev.build_ask(
+                text, candidates, self.pick_prompt, shape="state", model=jc.model
+            )
+            answers = pick_call(jc, request, "pick")
+            response.type = answers["type"]["choice"]
+            chosen = answers["passage"]["choice"]
+            if (
+                response.type == "other"
+                or chosen == "none"
+                or answers["answerable"]["noul"]
+                < self.settings.defaults["thresholds"]["answerable"]
+            ):
+                reasons.append("no_answerable_source")
+                return response
+            chunk = next(c for c in candidates if c["id"] == tags[chosen])
+            selected = [chunk["id"]]
+            if not self._context(text, chunk):
+                reasons.append("context_mismatch")
+                return response
+            document = [c for c in self.chunks if c["doc"] == chunk["doc"]]
+            warnings = [c["body"] for c in document if c["type"] == "hazard"]
+            if response.type == "hazard" or chunk["type"] == "hazard":
+                quote([chunk], "QUOTED")
+                response.warnings = warnings
+                return response
+            if not self._unambiguous(text, chunk):
+                reasons.append("ambiguous_job")
+                return response
+            if (
+                response.type == "task"
+                and re.search(
+                    r"walk\s+me\s+through|from\s+start|steps|procedure|how\b.*\b(?:replace|change|install)\b",
+                    text,
+                    re.IGNORECASE,
+                )
+                and not (
+                    set(retrieve.terms(text))
+                    & {
+                        "piston",
+                        "caliper",
+                        "bracket",
+                        "rotor",
+                        "lug",
+                        "plug",
+                        "terminal",
+                    }
+                )
+            ):
+                if not self._whole_job_matches(text, chunk):
+                    reasons.append("whole_job_context_mismatch")
+                    return response
+                steps = sorted(
+                    (c for c in document if c["type"] == "step"),
+                    key=lambda c: int(c["id"].rsplit("#", 1)[1]),
+                )
+                if not steps:
+                    reasons.append("no_ordered_steps")
+                    return response
+                selected = [c["id"] for c in steps]
+                quote(steps, "QUOTED")
+                response.warnings = warnings
+                return response
+            if cc is None:
+                cc = make_claude_client(self.settings)
+            source = self._source(chunk)
+            evidence = [{"id": chunk["id"], "text": source.text}]
+            failure = []
+            nonresponsive = False
+            for attempt in range(2):
+                budget.check()
+                system = self.answer_prompt + (
+                    "\nPrevious draft blocked: " + ", ".join(failure) if attempt else ""
+                )
+                body = claude.whole_corpus_body(
+                    text,
+                    [chunk],
+                    system,
+                    max_tokens=self.settings.defaults["max_output_tokens"],
+                )
+                generation_index = usage("generate", cc, None)
+                completion = timed(
+                    "generate",
+                    lambda body=body: cc.complete(body, budget=budget),
+                    budget.remaining(
+                        self.settings.defaults["budgets_seconds"]["claude"]
+                    ),
+                )
+                usage("generate", cc, completion, generation_index)
+                if completion.model != cc.expected_model:
+                    raise claude.Failed("Unexpected exact served model.")
+                budget.check()
+                nonresponsive = False
+                failure = checks.check_answer(completion.content, evidence)
+                if not failure:
+                    claims = checks.answer_claims(completion.content, evidence)
+                    questions = {
+                        f"supported_{i}": {
+                            "type": "noul",
+                            "instructions": self.verify_prompt["supported"]
+                            + f" Judge claims[{i}] only.",
+                        }
+                        for i in range(len(claims))
+                    }
+                    questions["responsive"] = {
+                        "type": "noul",
+                        "instructions": self.verify_prompt["responsive"],
+                    }
+                    verification = {
+                        "model": jc.model,
+                        "state": {"question": text, "claims": claims},
+                        "questions": questions,
+                    }
+                    verified = pick_call(jc, verification, "verify")
+                    nonresponsive = (
+                        verified["responsive"]["noul"]
+                        < self.settings.defaults["thresholds"]["responsive"]
+                    )
+                    if nonresponsive:
+                        failure.append("not_responsive")
+                    if any(
+                        verified[f"supported_{i}"]["noul"]
+                        < self.settings.defaults["thresholds"]["supported"]
+                        for i in range(len(claims))
+                    ):
+                        failure.append("unsupported_claim")
+                draft_checks.append(
+                    {
+                        "attempt": attempt + 1,
+                        "text_blocks": len(completion.content),
+                        "reasons": list(failure),
+                    }
+                )
+                if not failure:
+                    response.verdict = "RERUN_PASS" if attempt else "PASS"
+                    response.answer = "".join(b["text"] for b in completion.content)
+                    response.sources = [source]
+                    response.warnings = warnings
+                    for block in completion.content:
+                        for c, _ in checks.citation_spans(block, evidence):
+                            response.citations.append(
+                                Citation.model_validate({**c, "source_id": chunk["id"]})
+                            )
+                    return response
+                reasons.extend(failure)
+            if nonresponsive:
+                return response
+            quote([chunk], "FAIL")
+            response.warnings = warnings
+            return response
+        except ConfigurationRequired:
+            response.verdict = "ERROR"
+            response.error = ErrorDetail(
+                code="configuration_required",
+                message="Selected exact provider profile or credentials require configuration.",
+            )
+            reasons.append("configuration_required")
+            return response
+        except Stopped as error:
+            response.verdict = "ERROR"
+            response.cancelled = error.cancelled
+            response.error = ErrorDetail(
+                code="cancelled" if error.cancelled else "internal_error",
+                message=str(error),
+            )
+            reasons.append("cancelled" if error.cancelled else "deadline")
+            return response
+        except (
+            jev.Invalid,
+            jev.Temporary,
+            jev.Fatal,
+            jev.Rejected,
+            claude.Failed,
+        ) as error:
+            response.verdict = "ERROR"
+            response.error = ErrorDetail(
+                code="internal_error",
+                message="Required model reply failed validation or transport.",
+            )
+            if isinstance(error, claude.Failed) and error.completion is not None:
+                usage("generate", cc, error.completion, generation_index)
+            reasons.append("model_error")
+            return response
+        except Exception:  # noqa: BLE001 - fail closed and record sanitized unexpected failures
+            response.verdict = "ERROR"
+            response.answer = ""
+            response.sources = []
+            response.citations = []
+            response.warnings = []
+            response.error = ErrorDetail(
+                code="internal_error", message="Backend pipeline failed."
+            )
+            reasons.append("internal_error")
+            return response
+        finally:
+            response.timings_ms["total"] = (time.monotonic() - started) * 1000
+            record(
+                self.paths.logs,
+                request_id,
+                {
+                    "operation": "ask",
+                    "verdict": response.verdict,
+                    "reasons": reasons,
+                    "draft_checks": draft_checks,
+                    "selected_ids": selected,
+                    "timings_ms": response.timings_ms,
+                    "usage": [u.model_dump() for u in response.usage],
+                    "jev_provider": self.settings.jev_provider,
+                    "claude_provider": self.settings.claude_provider,
+                    "config_hash": self.settings.config_hash,
+                    "prompt_hash": self.prompt_hash,
+                    "corpus_hash": self.corpus_hash,
+                },
+            )

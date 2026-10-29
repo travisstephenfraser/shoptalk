@@ -1,0 +1,363 @@
+# Backend application verification — resumed 2026-10-28 PDT
+
+Scope: saved desktop plan Tasks 3–6 plus backend packaging/setup from Task 8,
+after the Tasks 1–2 foundation. Verification began on `uv-fastapi` at
+`6895d0d9596c35bed87908fe38277d814f005609`; the user subsequently requested local
+POC commits in both repositories. This document is included in the backend commit
+whose parent is that checkpoint. Earlier uncommitted/index/HEAD statements record
+verification-time state, not an instruction to undo the later commits. Worker
+reports describe their own lack of subdelegation; supervisor bounded delegation is
+recorded in HANDOFF. No push/deploy/branch switch/history rewrite, milestone
+integration, extra model downloads, paid research evaluations, held-out inspection
+or workplace/audio upload.
+
+Latest user authorization allowed USD 1 TOTAL synthetic-only application smoke
+spending, backend worker only after offline green. **Six HTTP attempts, provider-
+reported known USD 0.000413734 total; conservative cumulative reservation USD 0.06.**
+Paid calls are stopped after the approved distinct-alias rerun did not pass checks.
+Unspent authorization is not permission for desktop/reviewer calls. Local commits
+are authorized but remain supervisor-owned after final acceptance.
+
+## User-requested local commits — 2026-10-28 PDT
+
+User explicitly requested the two drafted local commits after bounded acceptance.
+Desktop initial `poc` commit: `60108f9ee4b261cab11bf90650183f2c1077544d`.
+The backend commit containing this document tracks the source/tests/setup/packaging
+and updated single HANDOFF; credentials/models/recordings/databases/builds stay
+ignored. No push, deployment, new review, paid call or download accompanies this.
+
+Fresh pre-commit full suite: **169 tests / 20.091 s / OK**, no skips, with
+`uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t .`.
+Desktop `pnpm check`, `pnpm test` (**31 Vitest + 4 staging**), `pnpm test:native`
+(**26 Rust**), `pnpm test:host`, and existing-Chromium `pnpm test:e2e` (**4 browser/
+mock tests**) all passed again. Full commands and unresolved limits remain below.
+Temporary repeat logs: `/tmp/delightfully-poc-commit-20261028/`.
+
+Full staged `git diff --cached --check` reports only copied upstream-license
+whitespace: three space-only lines in `packaging/licenses/PyInstaller.txt` and a
+final blank line in `GCC-Runtime-Exception-3.1.txt`. These license texts are preserved
+verbatim, not silently normalized. The same staged check excluding
+`packaging/licenses/*` is clean; staged file/secret-pattern audit excludes actual
+credentials, models, recordings, databases, builds and research dataset changes.
+
+## Supervisor final verification / bounded acceptance — 2026-10-28 PDT
+
+The supervisor accepted **offline implementation and Linux headless r7 package
+integration only**, after the fresh source-only review and regression-first fix
+pass below. No second review or paid loop was launched. Both trees were
+unstaged/uncommitted at this verification checkpoint; later user-requested local
+commits are recorded above. No push/install/deployment or research integration.
+
+Fresh supervisor commands (worker build/native-inference evidence remains
+separately attributed below):
+
+| Command/check | Actual result |
+| --- | --- |
+| `uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t .` | **169 tests / 19.742 s / OK**, no skips |
+| `uv run --locked python -W error::ResourceWarning scripts/verify_packaged_backend.py /home/ktsg/.local/share/delightfully-poc/artifacts/backend-application-linux-x86_64-r7/dist/delightfully-backend/delightfully-backend` | PASS: read-only/unrelated cwd/no Python on PATH, auth/index/NONE, missing setup, pending cancel survives registration with no usage, metadata-only logs, EOF/closed port |
+| Desktop `pnpm check`, `pnpm test`, `pnpm test:native`, `pnpm test:host` | PASS: 0 Svelte errors/warnings, **31 Vitest + 4 staging + 26 Rust tests**, real compiled Rust host/lifecycle checks |
+| `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/home/ktsg/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome pnpm test:e2e` in desktop | PASS: **4 browser/mock E2Es**, no download; screenshot inspected with explicit DEMO/synthetic/incomplete-cost notices |
+| Fresh deb extraction, read-only chmod, `python3 -W error::ResourceWarning ../delightfully-desktop/scripts/verify_native_host.py ../delightfully-desktop/src-tauri/target/debug/examples/backend_probe /tmp/delightfully-poc-resume-20261028/supervisor-final/deb-root/usr/lib/Delightfully\ POC/backend` | PASS: normal stop/reap and parent SIGKILL/backend EOF exit 0; real pending-cancel Ask/transcribe, empty usage, five metadata-only rows, unrelated DB preserved |
+| Independent source/staged/extracted r7 and notice rehash, build artifact/input identity | PASS: **240 backend paths + manifest**, **878 notice files**, exact path sets/read-only resources; desktop ELF differs only by exact Tauri UNK→DEB package marker; corpus/prompts/config match checkout |
+| Configured `lsp_diagnostics` on eight changed Python files | Ruff 0 diagnostics; Ty 0 errors/warnings, 12 hints (unused interface/test locals/parameters) |
+| Source preservation / empty-index assertions / `git diff --check` | All original backend and 51 desktop source paths retained, exactly one new backend test file, intended changes only; both indexes empty |
+
+Supervisor evidence is temporary at
+`/tmp/delightfully-poc-resume-20261028/supervisor-final/`; this document and HANDOFF
+retain the durable summary. No supervisor native-inference rerun, physical mic,
+GUI, macOS, vendor request or human research was performed. Worker-recorded Linux
+builds, 169-test RED/GREEN and native synthetic-PCM evidence below were checked
+against current source/artifact hashes, not relabelled supervisor-run builds.
+
+The reviewer P1s were independently reproduced before fixes; their regressions and
+full suites now pass. The minor provider-centric recovery message for missing
+local models is deferred: it is safely failing but can misdirect setup. Strict
+whole-job vocabulary can refuse valid paraphrases; generated-detail context checks
+remain limited, not general vehicle/component recognition or safety certification.
+
+## Authorized P1 review fix pass — final application r7
+
+Fresh read-only review identified three P1s; the supervisor independently
+reproduced them and authorized only these corrections. No extra review loop,
+paid call, credential access, model download, desktop edit or HANDOFF edit.
+
+- **Whole-job binding:** broad replacement wording plus the limited context words
+  could quote pad steps for an unsupported brake hose or Toyota Corolla. Before
+  expanding any whole-job quote, the selected title's component/side terms must
+  be positively present, and other content words must belong to that title,
+  its vehicle, or a small fixed request vocabulary. Unknown hose/line/cylinder/
+  cable/vehicle terms now return NONE, including a valid pad request with an
+  extra hose. Valid pad whole-job quotes and ordinary detail behavior remain.
+  This conservative fixed-corpus guard can refuse valid paraphrases; it is not
+  a general component/vehicle NLP system or a new retrieval experiment.
+- **Cancel-before-registration:** previously `/cancel` forgot an ID if `_begin`
+  had not yet registered it, allowing all model stages to run after cancellation.
+  `RealServices` now retains up to **1024 unmatched cancellation UUIDs** in memory,
+  without expiry/eviction. Registration atomically consumes its slot and sets
+  that UUID's event before model stages. Accepted cancellation stays idempotent;
+  different IDs cannot cancel each other. A completed uncancelled ID, capacity
+  exhaustion, or shutdown rejects a new reservation (`false`). Active cancellation
+  and previously accepted IDs still return true. Reservations/history are
+  process-session-only; cancel alone creates no operation log row. Fields stay
+  protocol v1, but unknown-ID acknowledgement **changed from false to accepted
+  true** within these limits; `poc-contract.md` specifies the exact semantics.
+- **Spelled teen quantities:** thirteen through nineteen were absent from
+  `SPELLED` and bypassed both spelled and digit checks. All seven now block as
+  `spelled_number` before verification; valid digit/citation checking is retained.
+
+Evidence directory for this pass:
+`/tmp/delightfully-poc-resume-20261028/backend/worker-p1-fix/` (temporary only).
+
+| Command/check | Actual result |
+| --- | --- |
+| New whole-job tests before fix | RED: 2 tests / 8 subtest failures; unknown/insufficient bindings returned QUOTED. GREEN with all pipeline tests: 17 tests / 0.147 s. |
+| New teen table/check and pipeline tests before fix | RED: 2 tests / 14 subtest failures; all seven bypassed checks and reached PASS. GREEN checks/pipeline: 27 tests / 0.162 s. |
+| New Ask/transcribe pre-`_begin` barrier and capacity tests before fix | RED: 3 failures, early cancellation acknowledged false. GREEN services/operations: 11 tests / 0.245 s; both barriers now invoke zero fake model stages/native load or inference, one log record, no success. |
+| `uv run --locked python -W error::ResourceWarning -m unittest tests.test_pipeline tests.test_checks tests.test_services tests.test_operations tests.test_pipeline_native_citations tests.test_server tests.test_transcribe tests.test_sidecar` | **69 tests / 6.375 s / OK**, no skips; ordinary busy lease, cancellation isolation, deadlines and known usage remain covered. |
+| `uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t .` | Final **169 tests / 18.906 s / OK**, no skips; earlier full run 19.309 s. Seven added tests versus r6's 162. |
+| Ruff/Ty CLI + formatting on `app/checks.py app/pipeline.py app/services.py tests/test_checks.py tests/test_pipeline.py tests/test_services.py scripts/verify_packaged_backend.py` | Passed. Initial request-vocabulary literal, loop closure and nested-with lint diagnostics corrected. |
+| `uv run --locked python -W error::ResourceWarning /tmp/delightfully-poc-resume-20261028/backend/worker-p1-fix/check_lsp.py` | Actual Ruff/Ty LSP: 7 changed files each, zero errors/warnings; Ty 12 severity-4 unused-parameter hints, exit 0. |
+| Unique r7 build, all-path rehash and default/optional native packaged smokes | Passed; 240 paths, corpus/prompts/config unchanged from r6; r5/r6 untouched. Updated smoke proves accepted early cancellation survives registration with ERROR/cancelled/no usage, and completed uncancelled UUID remains false. |
+| `git diff --check`; empty index; source-hash preservation | Passed. Only three runtime modules, three test files, smoke script, contract and three current POC docs changed; all other pre-existing work and HANDOFF preserved. |
+
+Historical live draft cause remains **unknown**. This P1 fix pass and the earlier
+native-segmentation correction do not establish live generated/verifier success.
+Historical spend remains USD 0.000413734, six calls, USD 0.06 reservation; zero
+new calls. Final r7 desktop reconciliation and supervisor bounded acceptance are
+recorded above; this section retains the backend worker's fix-pass evidence.
+
+## Earlier bounded resume: offline native-citation diagnosis
+
+The user explicitly resumed the paused checkpoint; this is a continuation, not a
+foundation rebuild. Backend-only edits; `docs/HANDOFF.md` remains supervisor-owned.
+All pre-existing tracked/untracked files were preserved; nothing staged/committed.
+**Zero new paid calls**: cumulative historical spend/reservation above is unchanged.
+
+**Demonstrated offline bug, not the unknown historical live cause:** native Messages
+can place uncited whitespace or terminal punctuation in separate text blocks after
+cited text. Previously `check_answer` rejected a whitespace block as
+`invalid_content` and punctuation as `uncited_claim`, so valid fixtures exhausted
+both drafts without reaching verification. The verifier also split claims at native
+block boundaries rather than complete answer sentences. Provider transport already
+preserves native content/ranges correctly; both generation document data and
+`Source.text` already use the same vehicle/title/section/body formatter. No provider
+identity, citation-range/text rule, prompt, config, threshold or corpus was changed.
+Raw historical drafts/reasons are lost; these regressions **do not establish why
+the earlier live drafts failed or turn the historical live FAIL into PASS**.
+
+`checks.answer_claims` now assembles complete sentences while preserving the exact
+answer text and each native citation. Only whitespace and `.?!`-only blocks may
+omit citations; words/numbers still require their own valid citations. Numbers and
+units are checked as complete quantities across block boundaries, against every
+contributing block's **own** evidence, preserving within-block order: an adjacent
+block cannot lend a number. Jev validates each complete claim against its associated
+source spans, plus responsiveness; exact models and >=0.9 thresholds remain intact.
+Only per-attempt blocker codes, attempt number and native block count were added to
+metadata (`draft_checks`); no draft/question/answer/key/audio is logged.
+
+Fresh evidence is in the worker-specific temporary directory
+`/tmp/delightfully-poc-resume-20261028/backend/worker-diagnosis/` (not durable authority):
+
+| Fresh command/check | Actual result |
+| --- | --- |
+| `uv run --locked python -W error::ResourceWarning -m unittest tests.test_checks tests.test_pipeline_native_citations` before runtime fixes | RED: 5 failures / 7 subtest errors; valid segmented drafts returned FAIL, verifier not reached, per-attempt metadata absent. Corrected an initial test citation-length typo before the authoritative RED. |
+| `uv run --locked python -W error::ResourceWarning -m unittest tests.test_checks.AnswerChecksTests.test_quantity_cannot_borrow_citation_from_another_native_claim_fragment` during implementation | RED: exposed overly broad evidence union; corrected before packaging, preserving per-block numeric isolation. |
+| `uv run --locked python -W error::ResourceWarning -m unittest tests.test_checks tests.test_pipeline_native_citations tests.test_pipeline` | GREEN: **30 tests, 4.169 s**, no skips. Production Jev/Claude HTTP clients use explicit loopback fixtures, real FTS/pipeline/logs; direct and exact OpenRouter profiles reach PASS/RERUN_PASS offline. |
+| `uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t .` | **162 tests, 18.290 s, OK**, no skips; earlier fresh run 162 / 18.400 s. 11 new tests versus the 151-test application checkpoint. |
+| `ruff check app/checks.py app/pipeline.py tests/test_checks.py tests/test_pipeline_native_citations.py` | Passed. |
+| `ty check app/checks.py app/pipeline.py tests/test_checks.py tests/test_pipeline_native_citations.py --python .venv/bin/python` | Passed. Initial fixture method-reassignment type errors were corrected without changing production behavior. |
+| `uv run --locked python -W error::ResourceWarning /tmp/delightfully-poc-resume-20261028/backend/worker-diagnosis/check_lsp.py` | Actual Ruff/Ty LSP initialize/open/pull-diagnostic/shutdown: four changed files each, zero diagnostics, both exit 0. Harness initially requested diagnostics before didOpen settled; server cancellation was corrected by waiting for document processing. |
+| Git-visible application/test/script source compilation; prompt/config JSON parse | **38 Python sources / 3 JSON files** valid; no interrupted/truncated write found. |
+| Existing packaged smoke script against immutable r5 | Passed fresh, read-only/outside checkout/no Python on PATH/empty credentials; no r5 mutation. |
+| r6 build, all-path rehash, default and optional synthetic-native packaged smokes | Passed; exact artifact/commands below. |
+| `git diff --check`; `git diff --cached --name-only` | Passed; index empty. Worker source snapshots confirm HANDOFF, corpus, prompts and all unrelated pre-existing files unchanged. |
+
+Planted wrong numbers/units, spelled numbers, wrong document/index/text/ranges,
+uncited substantive text and a third sentence still block. Support/responsiveness
+below threshold, invalid exact verifier model and explicit vehicle mismatch still
+fail closed. Per-attempt metadata retains only safe codes/counts, regression-checked
+against raw fixture question/draft/credential markers. These synthetic tests are not
+research accuracy measurements or a live-provider compatibility test.
+
+## Implemented / contract
+
+`app/schemas.py` is unchanged from the protocol-v1 freeze. `poc-contract.md`
+updates implementation/status explanations, not wire fields. Real services now
+wire explicit providers, FTS top 12, exact validated pick, context guards, verbatim
+hazard/job quoting, two-sentence generation, strict citations/quantities, Jev
+support/responsiveness, one regeneration, serial cancellation/deadlines and lazy
+CPU base.en PCM WAV voice. No runtime fake provider/fallback. Missing setup remains
+usable; no-candidate NONE calls no vendor; quotes do not require a generation key.
+Late configuration failure after a billed pick remains an ERROR result with usage;
+pre-vendor configuration failure is a 503 envelope. Unknown cost is never zero.
+
+App-owned index rebuild is atomic and separate from request logs/unrelated DBs.
+One metadata-only row per valid operation UUID, including busy/shutdown rejection;
+replay IDs do not overwrite their original record. No question, answer, filename,
+credentials or audio is persisted. Known metadata survives failure/cancellation.
+Late blocking workers retain the busy lease until done; EOF cancels and has a
+three-second process-exit watchdog. Cancellation cannot refund/undo a vendor call.
+Auth precedes bounded streamed receipt; multipart stays in memory and closes even
+incomplete parts. Docs/debug/CORS/proxy headers/access logs and native FastAPI
+telemetry/automatic exporters are disabled. Provider redirects/proxies are disabled.
+
+## Historical 2026-10-27 offline checkpoint
+
+The following table records the previous application stage, not the latest resume
+counts (see above). Commands ran in this checkout unless stated otherwise:
+
+| Command | Actual result |
+| --- | --- |
+| `uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t .` before application edits | 107 tests, 5.369 s, OK; foundation baseline |
+| Same full command, final | **151 tests, 14.374 s, OK, no skips** (original 79 + foundation 28 + application 44) |
+| `uv run --locked python -W error::ResourceWarning -m unittest tests.test_provider_profiles tests.test_jev tests.test_claude tests.test_config tests.test_first_signal tests.test_checks tests.test_pipeline tests.test_transcribe tests.test_services tests.test_operations tests.test_server tests.test_sidecar` | **112 tests, 14.389 s, OK, no skips** |
+| `ruff check` on changed application/scripts/tests; `ty check` on changed production modules and `scripts/ --python .venv/bin/python` | Passed, Ruff 0.17.3 / Ty 0.0.92 |
+| `python3 /tmp/delightfully-poc-supervisor/backend-application/lsp_check.py` | Actual Ruff/Ty LSP initialize/didOpen/diagnostic/shutdown on **25 changed Python files** each: no errors/warnings; Ruff 0 diagnostics, Ty 29 severity-4 unused-parameter hints in interface/test methods |
+| `git diff --check`; `git diff --cached --name-only` | Passed; no staged files |
+| Manifest rehash / known-key scan | Every final manifest path checked; no `.env`, models, eval/test datasets, audio or known key values in Git-visible source or bundled resources |
+
+TDD REDs preceded implementation for missing provider/pipeline/voice/services
+behavior and consequential cases: exact alias selection, invalid distributions,
+redirect credential forwarding, malformed Jev reply being retried into success,
+whole-job expansion of a detail question, missing failed-stage cost, busy-log
+cardinality, native non-speech markers, stale per-draft responsiveness, late config
+failure dropping known usage, inherited telemetry, and worker queue-error handling.
+Fake only model HTTP/native audio boundaries; real FTS, orchestration, logs,
+serialization, concurrency and subprocess lifecycle are exercised.
+
+All new lint/type issues were fixed. An initial full-directory Ty invocation also
+reported the pre-existing heterogeneous-builder inference issue in unchanged
+`app/db.py`; authoritative runtime tests and changed-file diagnostics pass. One
+secret-scan command used system Python without project Pydantic; corrected to the
+locked interpreter and passed (not counted as a behavioral RED). A shared temporary
+LSP harness was overwritten by the desktop lane; preserved it and reran under the
+unique backend path above. Do not use the unrelated three-desktop-file LSP JSON.
+
+## Final Linux onedir (use application r7; r5/r6 and earlier remain immutable)
+
+```bash
+uv sync --locked --python /home/ktsg/.local/share/uv/python/cpython-3.13-linux-x86_64-gnu/bin/python3.13 --group build
+uv run --locked --group build python scripts/package_backend.py \
+  --output /home/ktsg/.local/share/delightfully-poc/artifacts/backend-application-linux-x86_64-r7
+chmod -R a-w /home/ktsg/.local/share/delightfully-poc/artifacts/backend-application-linux-x86_64-r7
+uv run --locked python -W error::ResourceWarning scripts/verify_packaged_backend.py \
+  /home/ktsg/.local/share/delightfully-poc/artifacts/backend-application-linux-x86_64-r7/dist/delightfully-backend/delightfully-backend
+# Optional real native adapter proof, synthetic non-speech only; no vendor calls:
+uv run --locked python -W error::ResourceWarning scripts/verify_packaged_backend.py \
+  /home/ktsg/.local/share/delightfully-poc/artifacts/backend-application-linux-x86_64-r7/dist/delightfully-backend/delightfully-backend \
+  --model-path /home/ktsg/.local/share/delightfully-poc/models/ggml-base.en.bin
+```
+
+- **Whole bundle:** `/home/ktsg/.local/share/delightfully-poc/artifacts/backend-application-linux-x86_64-r7/dist/delightfully-backend/`.
+  **Manifest:** adjacent build-root `manifest.json` (two directories above bundle).
+- **240 file paths**, approximately **94 MiB**. Executable SHA256:
+  `4ef15d4e6b892d1db9d70056846782f26716a99bdf87e770151b2043c0759eb4`.
+  Manifest SHA256: `9a5389b22f55bc25669c4ceb20283b24810bbf433f4dbd573a2f176481b5e0aa`.
+  All 240 paths rehashed; corpus/prompts/config bytes match r6. Approximately
+  94 MiB on disk (128,156,420 bytes summed over manifest paths, including linked
+  library aliases). Entire r7 build root is read-only.
+  Copy executable **and complete `_internal/` layout**; never overwrite a running
+  host's bundle. Earlier immutable artifacts are superseded, not modified.
+- Linux x86-64 / Fedora kernel 7.2.13-200.fc44 / glibc 2.43 only. uv CPython **3.13.15**,
+  PyInstaller **6.22.3**, SQLite **3.53.1** FTS5, OpenSSL **3.5.7**, zlib **1.3.2**.
+  Dependencies pinned in `uv.lock`; wheel/native/library/resource paths and hashes
+  in manifest. No global install/cmake needed. Models/builds stay outside Git.
+- Both final smokes passed: read-only install, unrelated temp cwd with trap dotenv,
+  no PYTHONPATH, `PATH=/nonexistent`, `PYTHONHOME=/nonexistent`, external writable
+  app-data, exact ready-only stdout, auth/401, real index, zero-call NONE, missing
+  keys/model errors, cancel idempotence, EOF exit 0/closed socket, separate
+  metadata-only DB and unrelated DB preservation. This removes Python from PATH,
+  not physical system uninstallation. `ldd` reports no missing native dependency.
+- Native optional run loaded approved model through **real packaged API/adapter**:
+  cold/warm synthetic DC PCM produced no-speech-marker rejections (422, no usable
+  transcript), **1202.8/872.4 ms** (fresh r7). Voice remained usable; typing
+  unaffected. This is not human speech or accuracy evidence. Earlier r1 exposed the marker as text;
+  regression now blocks it. No additional model, recording or vendor audio calls.
+- Expanded runtime/transitive metadata and principal native license texts are
+  bundled (`packaging/THIRD_PARTY_NOTICES.md`, `packaging/licenses`). This is an
+  unsigned local proof, not exhaustive standalone-CPython legal/release clearance.
+
+Approved base.en remains outside bundle/Git at the path above: **147,964,211 bytes**,
+upstream revision `5359861c739e955e79d9a303bcbc70fb988958b1`, upstream/actual SHA256
+`a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002`.
+Source: `https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en.bin`.
+Hash is rechecked before lazy construction; no alias/implicit model downloads.
+Binding **pywhispercpp 1.5.1**, whisper.cpp 1.8.5 / ggml 0.13.1. Foundation's real
+source/frozen float32-silence/abort proof remains valid: callback invoked once,
+zero aborted segments; source/packaged abort **859.4/866.1 ms**, not instantaneous.
+
+## Historical 2026-10-27 profiles / bounded live results
+
+No profile/catalog lookup or vendor call was repeated during the offline-only
+resume. The earlier checkpoint recorded these free sources as rechecked: OpenRouter `guides/community/typesafe-sdk.md`, `jev.md`,
+`api/api-reference/systemone/submit-a-system-one-request.md`,
+`api/api-reference/anthropic-messages/create-a-message.md`; public `/api/v1/models`
+and per-model `/endpoints`; Anthropic `about-claude/models/overview.md` and
+`build-with-claude/citations.md`. The old Messages URL returned 404; used the
+current official `create-a-message` route. General model catalog omits Jev 1.13,
+but its per-model endpoint metadata and official guide establish availability,
+exact served identity and USD 0.000000042/input-token pricing.
+
+| Stage/provider | Requested | Exact expected served |
+| --- | --- | --- |
+| Jev/direct | `jev-1.13.0` | `jev-1.13.0` |
+| Jev/OpenRouter | `typesafe/jev-1.13` | `typesafe/jev-1.13-20260917` |
+| Claude/direct | `claude-haiku-5-5` | `claude-haiku-5-5` |
+| Claude/OpenRouter | `anthropic/claude-haiku-5.5` | `anthropic/claude-haiku-5.5` |
+
+Direct pins preserved; mixed selection tested offline. OpenRouter Haiku is a
+**distinct mutable alias configuration**, approved by supervisor after dated
+identity rejection, not the dated snapshot or automatic fallback. The initial
+requested/expected `anthropic/claude-haiku-5.5-20261007` returned the alias and
+correctly failed exact validation. Never strip namespaces/dates or set expectation
+from the reply. Native document/citation/refusal/truncation transport is tested
+with fake HTTP; live generated citation/verification parity remains unverified.
+
+| Predeclared synthetic case | Outcome | HTTP calls / known USD |
+| --- | --- | --- |
+| Normal rear bracket torque, initial dated profile | ERROR, mismatched Claude identity rejected; no generated text delivered | 2 / 0.000153892 |
+| Off-topic `weather zeppelin tomorrow` | NONE, no candidates | 0 / 0 |
+| Fictional rear-brake rolling hazard | QUOTED, exact `rear-brake-pads#8` with one code-built citation, no generation | 1 / 0.000064050 |
+| ONE separately configured alias normal rerun | FAIL: two drafts blocked by deterministic checks, verbatim `rear-brake-pads#6`/one code-built citation, unconfirmed; verifier **not reached** | 3 / 0.000195792 |
+
+**Total provider-reported USD 0.000413734, six requests; reserve USD 0.06 < cap USD 1.**
+Normal cases are not live PASS. Do not infer that generated citation semantics
+worked from code-built quote citations. No further paid calls, model substitution,
+cancellation smoke or research eval. Temporary smoke metadata DBs were disposable;
+summary retained verdicts/IDs/usage, not raw drafts or individual blocker reasons.
+That limits root-cause attribution; it is not evidence of which exact checker failed.
+
+The earlier checkpoint recorded full evidence/logs/LSP/ledger under
+`/tmp/delightfully-poc-supervisor/backend-application/`; that temporary directory
+is absent on resume. The historical `live_smoke.py` / `live_smoke_alias.py` references
+are **not permission to recreate/rerun paid calls**. Fresh offline evidence is in
+the worker-specific resume directory listed above.
+After smoke spending stopped, a regression caught vehicle metadata omitted from
+generation/verification evidence. Both now reuse the vehicle-aware source formatter;
+config records `source_context=vehicle-title-section-body-v1`. No additional paid
+call was made, and this is not claimed to explain/fix the earlier draft blockers.
+Unchanged config SHA256: `1b68a88d867a643040381c03de035911d9eddff5a72242e26ff1f641dba73f78`.
+
+## Four categories / remaining gates
+
+1. **Offline implementation:** 169 backend tests passed, native packaging/lifecycle
+   and conservative failure paths verified. Context/quantity/sentence parsing is
+   intentionally limited; same-family model checks/sources do not certify safety.
+2. **Desktop/audio:** complete r7 is staged and packaged in the Linux deb; supervisor
+   reran actual Rust-host/read-only extracted-resource integration. Backend local
+   native API evidence is synthetic only. This is not GUI/microphone proof.
+   DISPLAY/WAYLAND_DISPLAY empty;
+   capture/control nodes exist but are inaccessible to this user. No human audio,
+   macOS/Metal or cross-Linux portability evidence.
+3. **Live providers:** exact OR Jev, NONE and hazard quote verified; normal
+   generated PASS/verifier and direct/mixed live parity **not** verified. Dummy
+   keys are not fake mode; desktop/reviewer must not POST to vendors in native tests.
+4. **Original research:** no closure fabricated. Preserve the consolidated HANDOFF
+   human labels/split/freeze/anchor/recording/grading/paid-scoring gates. No shared
+   milestone integration or held-out tuning.
+
+Fresh read-only review identified the three P1s corrected in the authorized pass;
+no additional review loop was launched. Desktop r7 reconciliation and supervisor
+bounded offline/headless acceptance are complete (evidence above). Both repositories'
+local POC commits were subsequently requested by the user (recorded above).
+GUI/audio/live-provider/research/release gates remain open.

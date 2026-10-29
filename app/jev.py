@@ -14,17 +14,20 @@ import math
 import re
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+
+from app.http_transport import open_request
 
 MODEL = "jev-1.13.0"  # pinned; jev-latest is an alias that moves
 URL = "https://api.typesafe.ai/v1/systemone"
 SHAPES = ("options", "state")
-BEARER = re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]+")
+BEARER = re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]+", re.IGNORECASE)
 
 
 class _ClientError(Exception):
     def __init__(self, message, status=None):
         super().__init__(message)
+        self.attempts = 1
         self.status = status  # the HTTP status, or None when no response came back
 
 
@@ -50,6 +53,8 @@ class Reply:
     model: object
     input_tokens: int | None
     output_tokens: int | None
+    cost_usd: float | None = None
+    prior_attempts: int = 0
 
 
 def _digest(*parts):
@@ -62,7 +67,7 @@ def _shuffled(options, text, salt):
 
 
 def passage_text(chunk):
-    return f"{chunk['title']} | {chunk['section']}\n{chunk['body']}"
+    return f"{chunk.get('vehicle', '')} | {chunk['title']} | {chunk['section']}\n{chunk['body']}"
 
 
 def build_ask(question, chunks, prompt, *, shape, salt="", model=MODEL):
@@ -115,12 +120,14 @@ def _probability(value):
     return type(value) in (int, float) and math.isfinite(value) and 0 <= value <= 1
 
 
-def validate(request, answers, model):
+def validate(request, answers, model, *, expected_model=None):
     """Raise Invalid unless `answers` is a complete, well-formed reply to `request` from the pinned model."""
-    if model != request["model"]:
-        raise Invalid(f"the reply names model {model!r}, not {request['model']}")
+    if model != (expected_model if expected_model is not None else request["model"]):
+        raise Invalid("the reply model does not match the exact configured identity")
     if not isinstance(answers, dict) or not answers:
         raise Invalid("the reply holds no answers")
+    if set(answers) != set(request["questions"]):
+        raise Invalid("the reply questions do not match the request")
     for name, question in request["questions"].items():
         answer = answers.get(name)
         if not isinstance(answer, dict):
@@ -131,17 +138,27 @@ def validate(request, answers, model):
                 answer.get("probabilities"),
             )
             if answer.get("choice") not in options:
-                raise Invalid(
-                    f"{name}: the choice {answer.get('choice')!r} is not one of the options"
-                )
+                raise Invalid(f"{name}: the choice is not one of the options")
             if not isinstance(probabilities, dict) or set(probabilities) != options:
                 raise Invalid(
                     f"{name}: the probabilities do not cover exactly the options"
                 )
             if not all(_probability(p) for p in probabilities.values()):
                 raise Invalid(f"{name}: a probability is not a number from 0 to 1")
+            if abs(sum(probabilities.values()) - 1) > 0.01:
+                raise Invalid(f"{name}: probabilities do not sum to one")
+            if probabilities[answer["choice"]] < max(probabilities.values()):
+                raise Invalid(f"{name}: chosen option is not maximal")
         elif not _probability(answer.get("noul")):
             raise Invalid(f"{name}: the yes/no answer is not a number from 0 to 1")
+
+
+def finite_cost(value):
+    return (
+        value
+        if type(value) in (int, float) and math.isfinite(value) and value >= 0
+        else None
+    )
 
 
 def scrub(text, api_key):
@@ -154,21 +171,45 @@ def scrub(text, api_key):
 class Client:
     """One HTTPS request per question to TypeSafe, tried a second time after a temporary failure."""
 
-    def __init__(self, api_key, *, url=URL, timeout=3):
+    def __init__(
+        self,
+        api_key,
+        *,
+        url=URL,
+        timeout=3,
+        provider="typesafe",
+        model=MODEL,
+        expected_model=None,
+    ):
         if not api_key:
             raise ValueError("no TypeSafe key: set TYPESAFE_API_KEY")
         self._key, self.url, self.timeout = api_key, url, timeout
+        self.provider, self.model = provider, model
+        self.expected_model = expected_model or model
 
     def __repr__(self):
-        return f"jev.Client(url={self.url!r}, timeout={self.timeout})"
+        return f"jev.Client(provider={self.provider!r}, timeout={self.timeout})"
 
-    def call(self, request):
-        try:
-            return self._once(request)
-        except Temporary:
-            return self._once(request)
+    def call(self, request, *, budget=None):
+        for attempt in range(2):
+            if budget is not None:
+                budget.check()
+            try:
+                if budget is None:
+                    reply = self._once(request)
+                    return replace(reply, prior_attempts=attempt)
+                timeout = budget.remaining(self.timeout)
+                reply = budget.call(
+                    lambda timeout=timeout: self._once(request, timeout=timeout),
+                    timeout,
+                )
+                return replace(reply, prior_attempts=attempt)
+            except _ClientError as error:
+                error.attempts = attempt + 1
+                if not isinstance(error, Temporary) or attempt:
+                    raise
 
-    def _once(self, request):
+    def _once(self, request, *, timeout=None):
         http_request = urllib.request.Request(
             self.url,
             data=json.dumps(request, ensure_ascii=False).encode("utf-8"),
@@ -178,13 +219,16 @@ class Client:
             },
         )
         try:
-            with urllib.request.urlopen(http_request, timeout=self.timeout) as response:
-                raw = response.read()
+            with open_request(
+                http_request, timeout=timeout or self.timeout
+            ) as response:
+                raw = response.read(1048577)
+                if len(raw) > 1048576:
+                    raise Invalid("response exceeds limit")
         except urllib.error.HTTPError as e:
             with e:  # the error carries the response body; close it once read
-                detail = scrub(e.read().decode("utf-8", "replace"), self._key)[
-                    :300
-                ]  # scrub first, then cut
+                e.read(1024)
+                detail = "provider request failed"
             kind = (
                 Temporary
                 if e.code == 429 or e.code >= 500
@@ -197,18 +241,22 @@ class Client:
             urllib.error.URLError,
             http.client.HTTPException,
             OSError,
-        ) as e:  # timeouts and network trouble
-            raise Temporary(
-                scrub(f"{type(e).__name__}: {e}", self._key)[:500]
-            ) from None
+        ):  # timeouts and network trouble
+            raise Temporary("Provider network error.") from None
         try:
             body = json.loads(raw)
-        except ValueError as e:
-            raise Temporary(f"unreadable response: {e}") from None
+        except ValueError:
+            raise Invalid("unreadable JSON response") from None
         if not isinstance(body, dict):
-            raise Temporary("the response is not a JSON object")
+            raise Invalid("the response is not a JSON object")
         usage = body.get("usage")
         usage = usage if isinstance(usage, dict) else {}
         tokens = [usage.get("input_tokens"), usage.get("output_tokens")]
         tin, tout = (t if type(t) is int and t >= 0 else None for t in tokens)
-        return Reply(body.get("answers"), body.get("model"), tin, tout)
+        return Reply(
+            body.get("answers"),
+            body.get("model"),
+            tin,
+            tout,
+            finite_cost(usage.get("cost")),
+        )

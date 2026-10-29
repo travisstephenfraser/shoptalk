@@ -1,5 +1,106 @@
 # Delightfully.ai: voice Q&A backend spike
 
+## Current local desktop POC backend (verified 2026-10-28, `uv-fastapi`)
+
+Tasks 1–6 backend services are implemented: locked uv dependencies, protocol-v1
+loopback sidecar, real SQLite FTS5 retrieval/pick/generation/checks/verification,
+verbatim hazard and whole-job quoting, local lazy base.en WAV transcription,
+single-operation cancellation/deadlines, and sanitized metadata-only logs.
+**No fake live transport or fallback. All existing corpus values are invented.**
+Sources/verification are not real maintenance guidance or safety certification.
+
+- Frozen wire/bootstrap/config contract: [`docs/poc-contract.md`](docs/poc-contract.md),
+  authoritative types: `app/schemas.py` (unchanged).
+- Exact test/build/native/live-spend evidence and final immutable onedir:
+  [`docs/verification.md`](docs/verification.md).
+- Resume state and original consolidated human/research gates:
+  [`docs/HANDOFF.md`](docs/HANDOFF.md).
+
+```bash
+uv sync --locked --python /home/ktsg/.local/share/uv/python/cpython-3.13-linux-x86_64-gnu/bin/python3.13 --group build
+uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t .
+uv run --locked --group build python scripts/package_backend.py --output /absolute/path/outside-checkout
+```
+
+Launch via the desktop host, or implement the private stdin bootstrap/liveness
+contract before invoking `uv run --locked delightfully-backend --data-dir
+/absolute/writable/app-data [--model-path /absolute/ggml-base.en.bin]`. Copy the
+**entire** PyInstaller onedir, not just its executable. Resources are cwd-independent;
+application index/log databases are separate and never stored in read-only install
+resources. Models remain outside Git/bundle. Missing voice setup does not disable
+typed questions. Transcription never automatically asks: review/edit, then Ask.
+
+### Provider configuration and limits
+
+Session credentials override environment, optional explicit `--dotenv
+/absolute/development.env`, then defaults. No implicit `.env` search, key persistence
+in the frontend, or secret argv/logs. `.env.example` lists names; keep development
+`.env` mode 0600. Explicit independent choices:
+
+| Stage | Provider | Request model | Expected served model |
+| --- | --- | --- | --- |
+| Pick/verify | `typesafe` (default) | `jev-1.13.0` | `jev-1.13.0` |
+| Pick/verify | `openrouter` | `typesafe/jev-1.13` | `typesafe/jev-1.13-20260917` |
+| Generate | `anthropic` (default) | `claude-haiku-5-5` | `claude-haiku-5-5` |
+| Generate | `openrouter` | `anthropic/claude-haiku-5.5` | `anthropic/claude-haiku-5.5` |
+
+Set `JEV_PROVIDER=typesafe|openrouter`, `CLAUDE_PROVIDER=anthropic|openrouter`,
+and the selected `TYPESAFE_API_KEY`, `ANTHROPIC_API_KEY`, or shared
+`OPENROUTER_API_KEY`. A key alone never changes providers. Mixed choices are
+supported offline. Missing generation credentials do not block a Jev-only quote.
+Every Jev reply passes strict exact-model/probability validation. OpenRouter uses
+native Messages document/citation blocks, Anthropic-only routing and no provider
+fallback. No returned ID is stripped or normalized to pass validation.
+
+The OpenRouter Haiku selection is an explicitly approved **mutable alias profile**,
+not a dated snapshot claim. The dated `...haiku-5.5-20261007` request/expected
+profile was tested and rejected when it returned the alias. Its mismatch remains
+unsupported; the alias was separately configured and regression-tested, not an
+automatic fallback. The bounded synthetic-only live smoke spent **USD 0.000413734**
+across six HTTP attempts (USD 0.06 conservatively reserved, USD 1 authorized cap).
+Exact Jev identity, zero-call NONE and hazard QUOTED worked. Both alias generation
+drafts were blocked by deterministic checks, returning **FAIL/verbatim unconfirmed**,
+not PASS; the live verifier was not reached. No further paid calls were made.
+Offline tests cover PASS/RERUN_PASS and verifier gates; these are not live proof.
+On resume, consequential loopback-HTTP fixtures demonstrated a native citation
+segmentation bug: uncited whitespace/terminal punctuation blocked otherwise valid
+drafts, and block boundaries split verifier claims. Complete sentences now retain
+associated exact source spans; substantive text still requires citations, and full
+quantities must match each contributing block's own evidence. Safe per-attempt
+blocker codes/counts are logged, never raw drafts. **169 offline tests pass**; the
+new immutable **application r7** whole onedir and exact hashes are in verification.md.
+The historical live cause is unknown (raw drafts were not retained); no new paid
+call was made and the earlier live FAIL/verifier gap remains unresolved.
+
+An authorized follow-up fixed three review P1s: whole-job quotation now requires
+positive selected-title component/side binding and rejects unrecognized request
+component/vehicle terms; thirteen–nineteen are deterministically blocked; and
+cancellation received before operation registration is retained by UUID. Unknown
+IDs may now be accepted as pending cancellations (up to 1024 unmatched, session-only,
+no expiry/eviction), rather than always returning false. Registration consumes the
+slot and stops the operation before model stages. Completed uncancelled IDs, full
+capacity and shutdown reject new reservations. See the contract for exact semantics;
+wire fields remain protocol v1. R5/r6 artifacts were not modified.
+
+The fresh cross-repository source review and consequential test-first fix pass are
+done. The supervisor independently reran all **169 backend tests**, desktop suites
+and the actual Rust-host/read-only extracted-r7 integration, and verified all 240
+backend resource hashes. The user subsequently requested local commits in both
+repositories; the implementation is tracked, while keys/models/builds stay ignored.
+This is acceptance of bounded offline/headless integration, not live-model or release
+acceptance. Local native tests use synthetic PCM only; human speech/microphone,
+desktop GUI and macOS/Metal remain unverified. The historical live FAIL/verifier gap
+and original research gates remain open. The paid research evaluator is not a
+setup/smoke command; no paid evaluation was run or historical result revised.
+
+### Historical milestone-1 README (retained below)
+
+**The remainder is the original milestone-1/2 record, not a current implementation
+inventory or current setup guide.** Its “no server/audio” wording, 79-test result,
+stdlib-only/requirements.txt setup and milestone statuses describe the earlier
+spike. Historical results and their synthetic/small/single-author limitations are
+preserved, not rerun or revised by the POC foundation work.
+
 **A worker with busy hands asks a question aloud and gets a short answer drawn only from the shop's own documents.**
 
 This repo is an engineering spike for CS 160 Team 20 (Delightfully.ai). It tests whether the

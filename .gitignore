@@ -7,3 +7,9 @@ evals/out/
 evals/spoken/*.wav
 evals/spoken/*.webm
 .DS_Store
+.ruff_cache/
+build/
+dist/
+models/
+artifacts/
+.uv-cache/
