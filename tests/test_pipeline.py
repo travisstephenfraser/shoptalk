@@ -372,3 +372,199 @@ class PipelineTests(unittest.TestCase):
         self.assertLess(time.monotonic() - started, 0.12)
         self.assertEqual(result.verdict, "ERROR")
         self.assertEqual(len(self.j.calls), 1)
+
+    def test_decimal_fragments_block_before_verification(self):
+        (self.corpus / "rear.md").write_text(DOC.replace("58 ft-lb", "7.9 ft-lb"))
+        self.pipeline = Pipeline(
+            self.settings,
+            self.root / "decimal-data",
+            corpus_dir=self.corpus,
+            clients=lambda: (self.j, self.c),
+        )
+        original = self.c.complete
+
+        def draft(body, *, budget=None):
+            completion = original(body, budget=budget)
+            completion.content[0]["text"] = "Tighten rear bracket bolts to 9 ft-lb."
+            return completion
+
+        with patch.object(self.c, "complete", side_effect=draft):
+            result = self.ask()
+        self.assertEqual(result.verdict, "FAIL")
+        self.assertEqual(len(self.j.calls), 1)
+
+    def test_additive_citation_metadata_is_not_a_wire_field(self):
+        original = self.c.complete
+
+        def draft(body, *, budget=None):
+            completion = original(body, budget=budget)
+            completion.content[0]["citations"][0]["file_id"] = None
+            return completion
+
+        with patch.object(self.c, "complete", side_effect=draft):
+            result = self.ask()
+        self.assertEqual(result.verdict, "PASS")
+        self.assertNotIn("file_id", result.citations[0].model_dump())
+
+    def test_hazard_classification_does_not_bypass_side_ambiguity(self):
+        self.j.kind = "hazard"
+        result = self.ask(
+            "Is it dangerous to overtighten bracket bolts on the Tarn sedan?"
+        )
+        self.assertEqual(result.verdict, "NONE")
+        self.assertEqual(result.sources, [])
+        self.assertEqual(self.c.calls, [])
+
+    def test_generic_vehicle_words_do_not_override_actual_context(self):
+        self.pipeline.chunks.append(
+            {**self.pipeline.chunks[0], "vehicle": "all vehicles"}
+        )
+        self.j.kind, self.j.pick = "task", "Overview"
+        self.assertEqual(
+            self.ask(
+                "Walk me through all the steps to replace rear brake pads"
+            ).verdict,
+            "QUOTED",
+        )
+        self.j.kind, self.j.pick = "step", "2. Torque"
+        for vehicle in ("the sedan", "my sedan", "Tarn sedan"):
+            self.assertEqual(
+                self.ask("rear bracket torque on " + vehicle).verdict, "PASS"
+            )
+        chunk = {**self.pipeline.chunks[0], "vehicle": "all vehicles", "type": "hazard"}
+        self.assertTrue(
+            self.pipeline._context("brake warning on the Tarn sedan", chunk)
+        )
+        self.assertFalse(
+            self.pipeline._context(
+                "rear bracket torque on Larch pickup", self.pipeline.chunks[-2]
+            )
+        )
+
+    def test_literal_valid_generation_none_is_not_failed_quote(self):
+        with patch.object(
+            self.c,
+            "complete",
+            return_value=claude.Completion(
+                [{"type": "text", "text": "NONE"}], claude.MODEL, 20, 4, 0.002
+            ),
+        ):
+            result = self.ask()
+        self.assertEqual(result.verdict, "NONE")
+        self.assertEqual(result.sources, [])
+        self.assertEqual(len(self.j.calls), 1)
+        self.assertEqual(result.usage[-1].cost_usd, 0.002)
+        for content in (
+            [{"type": "text", "text": "NONE"}, {"type": "tool_use", "text": ""}],
+            [{"type": "text", "text": "NONE", "citations": [{"type": "invalid"}]}],
+        ):
+            with patch.object(
+                self.c,
+                "complete",
+                return_value=claude.Completion(content, claude.MODEL),
+            ):
+                self.assertNotEqual(self.ask().verdict, "NONE")
+
+    def test_all_jev_attempts_retained_on_invalid_or_stopped_second_attempt(self):
+        for failure in ("invalid", "stopped"):
+            with self.subTest(failure=failure):
+                client = jev.Client("local-fixture-only")
+                count = []
+
+                def once(_request, *, timeout=None, count=count, failure=failure):
+                    count.append(1)
+                    if len(count) == 1:
+                        raise jev.Temporary("temporary fixture")
+                    if failure == "invalid":
+                        raise jev.Invalid("invalid fixture")
+                    self.event.set()
+                    from app.operations import Stopped
+
+                    raise Stopped(True)
+
+                with patch.object(client, "_once", side_effect=once):
+                    self.pipeline.clients = lambda client=client: (client, self.c)
+                    result = self.ask()
+                self.event.clear()
+                self.assertEqual(result.verdict, "ERROR")
+                self.assertEqual(len(count), 2)
+                self.assertEqual(len(result.usage), 2)
+                self.assertTrue(all(u.cost_usd is None for u in result.usage))
+
+    def test_parser_schema_identity_invalidates_only_owned_index(self):
+        from app import db
+
+        self.ask("weather zeppelin")
+        logs = self.pipeline.paths.logs.read_bytes()
+        unrelated = self.pipeline.paths.root / "unrelated.db"
+        unrelated.write_bytes(b"preserve unrelated database")
+        chunk_ids = [c["id"] for c in self.pipeline.chunks]
+
+        def reopen():
+            return Pipeline(
+                self.settings,
+                self.pipeline.paths.root,
+                corpus_dir=self.corpus,
+                clients=lambda: (self.j, self.c),
+            )
+
+        with patch.object(db, "ingest", wraps=db.ingest) as ingest:
+            reopen()
+            self.assertEqual(ingest.call_count, 0)
+        for version in (None, "stale-parser-schema"):
+            with closing(sqlite3.connect(self.pipeline.paths.index)) as conn, conn:
+                conn.execute("drop table corpus_identity")
+                if version is None:
+                    conn.execute("create table corpus_identity (hash text)")
+                    conn.execute(
+                        "insert into corpus_identity values (?)",
+                        (self.pipeline.corpus_hash,),
+                    )
+                else:
+                    conn.execute(
+                        "create table corpus_identity (hash text, version text)"
+                    )
+                    conn.execute(
+                        "insert into corpus_identity values (?, ?)",
+                        (self.pipeline.corpus_hash, version),
+                    )
+            with patch.object(db, "ingest", wraps=db.ingest) as ingest:
+                rebuilt = reopen()
+                self.assertEqual(ingest.call_count, 1)
+            self.assertEqual([c["id"] for c in rebuilt.chunks], chunk_ids)
+            self.assertEqual(self.pipeline.paths.logs.read_bytes(), logs)
+            self.assertEqual(unrelated.read_bytes(), b"preserve unrelated database")
+            with closing(sqlite3.connect(self.pipeline.paths.index)) as conn:
+                identity = conn.execute(
+                    "select hash, version from corpus_identity"
+                ).fetchone()
+            self.assertEqual(identity, (self.pipeline.corpus_hash, db.INDEX_VERSION))
+        with (
+            patch.object(db, "INDEX_VERSION", "parser-2/schema-1", create=True),
+            patch.object(db, "ingest", wraps=db.ingest) as ingest,
+        ):
+            self.assertEqual([c["id"] for c in reopen().chunks], chunk_ids)
+            self.assertEqual(ingest.call_count, 1)
+
+    def test_loopback_temporary_then_malformed_reply_retains_both_attempts(self):
+        from tests.test_jev import FixtureServer, Handler
+
+        server = FixtureServer(("127.0.0.1", 0), Handler)
+        server.seen, server.replies, server.delays = [], ((503, {}), (200, [])), {}
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(thread.join)
+        self.addCleanup(server.shutdown)
+        client = jev.Client(
+            "loopback-only", url=f"http://127.0.0.1:{server.server_port}"
+        )
+        self.pipeline.clients = lambda: (client, self.c)
+        result = self.ask()
+        self.assertEqual(result.verdict, "ERROR")
+        self.assertEqual(len(server.seen), 2)
+        self.assertEqual(
+            [u.stage for u in result.usage], ["pick", "pick_prior_attempt"]
+        )
+        self.assertTrue(all(u.cost_usd is None for u in result.usage))
+        self.assertEqual(self.c.calls, [])

@@ -311,3 +311,178 @@ class LiveBoundaryOfflineTests(unittest.TestCase):
         self.assertEqual(json.loads(record)["operation"], "transcribe")
         self.assertNotIn("private", record)
         self.assertNotIn("audio-content", response.text)
+
+    def test_cancel_and_final_log_have_one_linearization_boundary(self):
+        from app.request_log import record
+
+        for operation in ("ask", "transcribe"):
+            with self.subTest(operation=operation):
+                request_id = str(uuid4())
+                entered, release, cancelling = (
+                    threading.Event(),
+                    threading.Event(),
+                    threading.Event(),
+                )
+
+                def blocked_record(*args, entered=entered, release=release):
+                    entered.set()
+                    if not release.wait(2):
+                        raise AssertionError("log barrier timed out")
+                    return record(*args)
+
+                def cancel(cancelling=cancelling, request_id=request_id):
+                    cancelling.set()
+                    return self.services.cancel(request_id)
+
+                def run(operation=operation, request_id=request_id):
+                    if operation == "ask":
+                        return self.ask(request_id)
+                    from app.schemas import TranscriptionResponse
+
+                    with patch.object(
+                        self.services.voice,
+                        "transcribe",
+                        return_value=TranscriptionResponse(
+                            request_id=request_id,
+                            heard="editable fixture",
+                            timings_ms={},
+                        ),
+                    ):
+                        return self.client.post(
+                            "/transcribe",
+                            headers=AUTH,
+                            data={"request_id": request_id},
+                            files={"file": ("q.wav", wav(), "audio/wav")},
+                        )
+
+                target = (
+                    "app.pipeline.record"
+                    if operation == "ask"
+                    else "app.services.record"
+                )
+                with (
+                    patch(target, side_effect=blocked_record),
+                    ThreadPoolExecutor(max_workers=2) as executor,
+                ):
+                    response_future = executor.submit(run)
+                    self.assertTrue(entered.wait(1))
+                    cancelled_future = executor.submit(cancel)
+                    self.assertTrue(cancelling.wait(1))
+                    time.sleep(0.03)
+                    blocked = not cancelled_future.done()
+                    release.set()
+                    response = response_future.result(timeout=2)
+                    accepted = cancelled_future.result(timeout=2)
+                self.assertTrue(
+                    blocked, "cancel must not acknowledge during final log commit"
+                )
+                self.assertFalse(accepted)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(self.ask(request_id).status_code, 409)
+                with closing(sqlite3.connect(self.pipeline.paths.logs)) as conn:
+                    rows = conn.execute(
+                        "select metadata from requests where request_id=?",
+                        (request_id,),
+                    ).fetchall()
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(
+                    json.loads(rows[0][0])["verdict"],
+                    "PASS" if operation == "ask" else "TRANSCRIBED",
+                )
+
+    def test_cancel_accepted_after_verifier_before_finalization_clears_pass_and_logs_error(
+        self,
+    ):
+        request_id = str(uuid4())
+        original = self.j.call
+
+        def call(request, *, budget=None):
+            reply = original(request, budget=budget)
+            if "responsive" in request["questions"]:
+                # Last successful model reply is retained even when cancelled.
+                self.assertTrue(self.services.cancel(request_id))
+            return reply
+
+        with patch.object(self.j, "call", side_effect=call):
+            response = self.ask(request_id).json()
+        self.assertTrue(response["cancelled"])
+        self.assertEqual(response["verdict"], "ERROR")
+        self.assertEqual(response["answer"], "")
+        self.assertEqual(len(response["usage"]), 3)
+        self.assertEqual(response["usage"][-1]["cost_usd"], 0.001)
+        with closing(sqlite3.connect(self.pipeline.paths.logs)) as conn:
+            row = json.loads(
+                conn.execute(
+                    "select metadata from requests where request_id=?", (request_id,)
+                ).fetchone()[0]
+            )
+        self.assertEqual(row["verdict"], "ERROR")
+
+    def test_late_cancel_during_final_citation_build_cannot_log_or_deliver_pass(self):
+        from app.schemas import Citation
+
+        request_id = str(uuid4())
+        validate = Citation.model_validate
+        accepted = []
+
+        def cancel_then_validate(value, **kwargs):
+            accepted.append(self.services.cancel(request_id))
+            return validate(value, **kwargs)
+
+        with patch.object(Citation, "model_validate", side_effect=cancel_then_validate):
+            response = self.ask(request_id).json()
+        self.assertEqual(accepted, [True])
+        self.assertEqual(response["verdict"], "ERROR")
+        self.assertTrue(response["cancelled"])
+        self.assertEqual(response["answer"], "")
+        self.assertEqual(response["citations"], [])
+        self.assertEqual(response["usage"][-1]["cost_usd"], 0.001)
+        with closing(sqlite3.connect(self.pipeline.paths.logs)) as conn:
+            metadata = json.loads(
+                conn.execute(
+                    "select metadata from requests where request_id=?", (request_id,)
+                ).fetchone()[0]
+            )
+        self.assertEqual(metadata["verdict"], "ERROR")
+
+    def test_transcription_checks_cancel_and_deadline_at_finalization(self):
+        from app.operations import Budget
+        from app.schemas import TranscriptionResponse
+
+        for stop in ("cancel", "deadline"):
+            with self.subTest(stop=stop):
+                request_id = str(uuid4())
+
+                def transcribe(_wav, *, request_id, cancel, stop=stop):
+                    self.services.voice.budget = Budget(
+                        cancel, 0 if stop == "deadline" else 1
+                    )
+                    if stop == "cancel":
+                        self.assertTrue(self.services.cancel(request_id))
+                    return TranscriptionResponse(
+                        request_id=request_id, heard="do not deliver", timings_ms={}
+                    )
+
+                with patch.object(
+                    self.services.voice, "transcribe", side_effect=transcribe
+                ):
+                    response = self.client.post(
+                        "/transcribe",
+                        headers=AUTH,
+                        data={"request_id": request_id},
+                        files={"file": ("q.wav", wav(), "audio/wav")},
+                    )
+                self.assertEqual(response.status_code, 409 if stop == "cancel" else 500)
+                self.assertNotIn("do not deliver", response.text)
+                with closing(sqlite3.connect(self.pipeline.paths.logs)) as conn:
+                    metadata = json.loads(
+                        conn.execute(
+                            "select metadata from requests where request_id=?",
+                            (request_id,),
+                        ).fetchone()[0]
+                    )
+                self.assertEqual(metadata["verdict"], "ERROR")
+                self.assertEqual(
+                    metadata["reasons"],
+                    ["cancelled" if stop == "cancel" else "deadline"],
+                )

@@ -17,6 +17,7 @@ import urllib.request
 from dataclasses import dataclass, replace
 
 from app.http_transport import open_request
+from app.operations import CeilingExceeded, Stopped
 
 MODEL = "jev-1.13.0"  # pinned; jev-latest is an alias that moves
 URL = "https://api.typesafe.ai/v1/systemone"
@@ -45,6 +46,8 @@ class Rejected(_ClientError):
 
 class Invalid(Exception):
     """A reply that cannot be trusted as an answer to the request. Nothing downstream may read it."""
+
+    attempts = 1
 
 
 @dataclass(frozen=True)
@@ -191,23 +194,38 @@ class Client:
         return f"jev.Client(provider={self.provider!r}, timeout={self.timeout})"
 
     def call(self, request, *, budget=None):
-        for attempt in range(2):
-            if budget is not None:
-                budget.check()
-            try:
-                if budget is None:
-                    reply = self._once(request)
-                    return replace(reply, prior_attempts=attempt)
-                timeout = budget.remaining(self.timeout)
-                reply = budget.call(
-                    lambda timeout=timeout: self._once(request, timeout=timeout),
-                    timeout,
-                )
-                return replace(reply, prior_attempts=attempt)
-            except _ClientError as error:
-                error.attempts = attempt + 1
-                if not isinstance(error, Temporary) or attempt:
-                    raise
+        attempts = 0
+
+        def once(timeout=None):
+            nonlocal attempts
+            attempts += 1
+            return self._once(request, timeout=timeout)
+
+        try:
+            for attempt in range(2):
+                if budget is not None:
+                    budget.check()
+                try:
+                    if budget is None:
+                        reply = once()
+                    else:
+                        timeout = budget.remaining(self.timeout)
+                        try:
+                            reply = budget.call(
+                                lambda timeout=timeout: once(timeout), timeout
+                            )
+                        except CeilingExceeded:
+                            # Only the attempt expired. Total deadline/cancel wins,
+                            # otherwise use exactly the one temporary retry.
+                            budget.check()
+                            raise Temporary("Provider attempt timed out.") from None
+                    return replace(reply, prior_attempts=attempts - 1)
+                except Temporary:
+                    if attempt:
+                        raise
+        except (_ClientError, Invalid, Stopped) as error:
+            error.attempts = attempts
+            raise
 
     def _once(self, request, *, timeout=None):
         http_request = urllib.request.Request(

@@ -9,6 +9,9 @@ import sqlite3
 from collections import Counter
 from pathlib import Path
 
+# Bump whenever parse_doc or the index schema/tokenizer changes semantics.
+INDEX_VERSION = "parser-1/schema-1"
+
 TYPES = ("train", "task", "step", "hazard")
 HEADING = re.compile(r"^## (.*)$")
 TYPED = re.compile(r"^\[([a-z]+)\]\s+(\S.*)$")
@@ -43,7 +46,7 @@ def _front_matter(text, stem):
 def parse_doc(text, stem):
     """The chunks of one document, numbered from 1 in the order they appear."""
     meta, lines = _front_matter(text, stem)
-    chunks = []
+    chunks: list[dict] = []
     for line in lines:
         heading = HEADING.match(line)
         if heading:

@@ -336,3 +336,13 @@ class ServerFoundationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 413)
         self.assertEqual(response.json()["error"]["code"], "invalid_input")
         self.assertEqual(self.services.seen, [])
+
+    def test_authenticated_unknown_route_and_method_use_sanitized_envelope(self):
+        for path, status in (("/private-secret-path", 404), ("/ask", 405)):
+            response = self.client.get(path, headers=AUTH)
+            self.assertEqual(response.status_code, status)
+            self.assertEqual(set(response.json()), {"error"})
+            self.assertEqual(response.json()["error"]["code"], "invalid_input")
+            self.assertNotIn("secret", response.text)
+            self.assertNotIn("detail", response.json())
+            self.assertEqual(self.client.get(path).status_code, 401)

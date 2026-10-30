@@ -84,10 +84,14 @@ def make_clients(settings: Settings):
 
 
 def _explicit_dotenv(path: Path | None) -> dict[str, str]:
-    if path is None or not path.exists():
+    if path is None:
         return {}
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        raise ValueError("Cannot read explicit dotenv file.") from None
     values = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in lines:
         line = line.strip()
         if not line or line.startswith("#"):
             continue

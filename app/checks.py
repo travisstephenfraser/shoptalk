@@ -1,18 +1,25 @@
 """Conservative blocking checks, not a semantic or prompt-injection proof."""
 
 import re
+import unicodedata
 
 SPELLED = re.compile(
-    r"\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|half|quarter)\b",
+    r"\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|half|quarter|once|twice|thrice|dozen|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|zeroth|thirtieth|fortieth|fiftieth|sixtieth|seventieth|eightieth|ninetieth|hundredth|thousandth|million|millionth|billion|billionth|double|triple|quadruple|single)\b",
     re.IGNORECASE,
 )
+# Numeric atoms include identifiers (M12, 5W-30); fragments cannot lend digits.
 NUMBER = re.compile(
-    r"(?<!\w)[+-]?\d+(?:\.\d+)?(?:\s*(?:[A-Za-z°][A-Za-z0-9/°%−-]*|%))?"
+    r"(?<![\w.,−+-])(?P<atom>[+-]?(?=[A-Za-z0-9./−-]*[0-9])[A-Za-z0-9]+(?:[./−-][A-Za-z0-9]+)*)(?!\w|[./−-][A-Za-z0-9])"
+    r"(?P<unit>\s*(?:[A-Za-z°][A-Za-z0-9/°%−-]*|%))?"
 )
 
 
 def sentences(text: str) -> list[str]:
-    return [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s.strip()]
+    return [
+        s.strip()
+        for s in re.split(r"(?<=[.!?])\s+|[\r\n]+|(?<=;)\s*", text.strip())
+        if s.strip()
+    ]
 
 
 def citation_spans(block: dict, sources: list[dict]) -> list[tuple[dict, str]]:
@@ -91,7 +98,16 @@ def check_answer(content: list[dict], sources: list[dict]) -> list[str]:
         reasons.append("too_many_sentences")
     if SPELLED.search(text):
         reasons.append("spelled_number")
+    if any(
+        unicodedata.category(c).startswith("N") and c not in "0123456789" for c in text
+    ) or re.search(r"[0-9][/,⁄∕][0-9]|[−＋－][0-9]", text):
+        reasons.append("unsupported_number")
     quantities = list(NUMBER.finditer(text))
+    if any(
+        c in "0123456789" and not any(q.start() <= i < q.end() for q in quantities)
+        for i, c in enumerate(text)
+    ):
+        reasons.append("unsupported_number")
     offset = 0
     for block in content:
         end = offset + len(block["text"])
@@ -99,6 +115,7 @@ def check_answer(content: list[dict], sources: list[dict]) -> list[str]:
         # Match complete quantities across native block boundaries, but require
         # each contributing block's own citations to support the whole quantity.
         # Preserve within-block quantity order; other claims cannot lend numbers.
+        cited_quantities = list(NUMBER.finditer(quoted))
         cursor = 0
         for quantity in quantities:
             if not (
@@ -110,12 +127,15 @@ def check_answer(content: list[dict], sources: list[dict]) -> list[str]:
                 )
             ):
                 continue
-            match = re.search(
-                r"(?<!\w)" + re.escape(quantity.group()) + r"(?!\w)", quoted[cursor:]
-            )
-            if match is None:
+            for i in range(cursor, len(cited_quantities)):
+                cited = cited_quantities[i]
+                if quantity.group("atom") == cited.group("atom") and (
+                    not quantity.group("unit") or quantity.group() == cited.group()
+                ):
+                    cursor = i + 1
+                    break
+            else:
                 reasons.append("number_or_unit_mismatch")
                 break
-            cursor += match.end()
         offset = end
     return list(dict.fromkeys(reasons))

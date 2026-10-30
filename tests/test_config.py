@@ -1,14 +1,17 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from app.config import load_settings
 
 
 class LoadSettingsTests(unittest.TestCase):
-    def test_missing_explicit_dotenv_is_allowed_and_no_implicit_cwd_search(self):
-        with tempfile.TemporaryDirectory() as d:
-            settings = load_settings(environ={}, dotenv_path=Path(d) / "missing")
+    def test_no_selected_dotenv_is_optional_and_no_implicit_cwd_search(self):
+        with patch(
+            "pathlib.Path.read_text", side_effect=AssertionError("no cwd search")
+        ):
+            settings = load_settings(environ={})
         self.assertEqual(settings.jev_provider, "typesafe")
         self.assertFalse(settings.typesafe_api_key)
         self.assertEqual(settings.defaults["retrieval"]["top_k"], 12)
@@ -50,9 +53,7 @@ class LoadSettingsTests(unittest.TestCase):
             },
         )
         self.assertEqual(settings.jev_provider, "openrouter")
-        self.assertTrue(
-            settings.defaults["profiles"]["jev"]["openrouter"]["supported"]
-        )
+        self.assertTrue(settings.defaults["profiles"]["jev"]["openrouter"]["supported"])
         self.assertEqual(
             settings.defaults["profiles"]["jev"]["typesafe"]["expected_model"],
             "jev-1.13.0",
@@ -63,3 +64,21 @@ class LoadSettingsTests(unittest.TestCase):
             with self.assertRaises(ValueError) as caught:
                 load_settings(environ={}, overrides=overrides)
             self.assertNotIn("secret", str(caught.exception))
+
+    def test_explicit_missing_unreadable_or_invalid_encoding_dotenv_errors_safely(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "private-secret-path"
+            with self.assertRaisesRegex(
+                ValueError, "Cannot read explicit dotenv file"
+            ) as caught:
+                load_settings(environ={}, dotenv_path=path)
+            self.assertNotIn(str(path), str(caught.exception))
+            for error in (PermissionError("secret"), UnicodeError("secret")):
+                with (
+                    patch("pathlib.Path.read_text", side_effect=error),
+                    self.assertRaisesRegex(
+                        ValueError, "Cannot read explicit dotenv file"
+                    ) as caught,
+                ):
+                    load_settings(environ={}, dotenv_path=path)
+                self.assertNotIn("secret", str(caught.exception))

@@ -20,7 +20,10 @@ Launch arguments (no secrets):
 delightfully-backend --data-dir /absolute/writable/app-data [--model-path /absolute/ggml-base.en.bin] [--dotenv /absolute/development.env]
 ```
 
-No cwd resources or implicit `.env` search. The optional model may be absent;
+No cwd resources or implicit `.env` search. Leaving dotenv unselected (`None`) is allowed;
+an explicitly selected missing, unreadable or non-UTF-8 dotenv is a sanitized
+configuration/startup error (no readiness event or path/value echo). This deliberately
+replaces the earlier missing-explicit-file-is-optional behavior. The optional model may be absent;
 startup/health still work. No model aliases, implicit downloads, or keys in argv.
 The host creates a fresh unpredictable 256-bit token (`64` lowercase hex digits)
 and writes **one UTF-8 JSON line** to the private child stdin within ten seconds:
@@ -86,7 +89,10 @@ and a failure changes voice status without disabling typed input. `reason` enum
 remains `not_implemented|model_missing|load_failed|ready`. `operations` indicates
 implemented capabilities, not credentials or current idleness. The app-owned FTS
 index is built atomically at startup; unrelated databases and request logs are
-not rebuilt. Missing credentials still allow no-candidate NONE without vendor calls.
+not rebuilt. Index identity includes corpus bytes and the explicit
+`app.db.INDEX_VERSION` parser/schema version; missing/stale versions atomically
+rebuild only the index, retaining chunk IDs for unchanged parsing. Bump that version
+when parser/schema/tokenizer semantics change. Missing credentials still allow no-candidate NONE without vendor calls.
 
 ### `POST /ask`
 
@@ -110,6 +116,15 @@ words must be in that title, its explicit vehicle, or a small fixed request
 vocabulary. Unknown components or explicit vehicles return NONE, not a quoted
 procedure for a related job. This fixed-corpus gate can reject valid paraphrases;
 detail questions retain their ordinary fixed-source generation/check path.
+A hazard classification cannot bypass side/job ambiguity when the selected chunk
+is procedural rather than itself hazard-tagged. Actual hazard chunks retain verbatim
+quotation and warnings. Generic "all vehicles" metadata is shop-wide, not a foreign
+vehicle, and "the/my sedan" is not an explicit named vehicle; actual foreign names
+and side/component guards remain enforced.
+
+An exact valid text-only, uncited generated `NONE` returns NONE with billed usage,
+not FAIL/verbatim fallback; malformed/non-text/citation-bearing replies do not
+qualify for that sentinel. Exact served-model validation still runs first.
 
 Required fields: `request_id`, `heard`, `type`, `verdict`, `answer`, `warnings`,
 `sources`, `citations`, `timings_ms`, `usage`. `cancelled` defaults false, `error`
@@ -137,7 +152,15 @@ Citation shape (offsets into exact supplied source text; end exclusive):
 chosen by the UI. `source_id` links to `sources[].chunk_id`. `document_title` may be
 null. Preserve all offset/text fields. The pipeline checks exact supplied-text
 ranges and numbers/units, then per-claim support/responsiveness. These checks are
-conservative, may reject safe paraphrases, and do not certify safety or defend
+conservative: numeric atoms/identifiers (e.g. `4.4`, `5W-30`, `M12`) must match
+complete tokens in each contributing block's own cited evidence, in order. A decimal
+or identifier fragment cannot lend a number. Supplied units must match exactly;
+unsupported Unicode numeric/fraction/sign forms, uncovered digits and a fixed
+spelled quantity/multiplier/ordinal denylist block before semantic verification.
+Sentence, newline/list and semicolon boundaries count toward the two-claim cap;
+native block boundaries alone do not split claims. Validated citation fields alone
+are projected to wire citations; additive provider metadata is ignored, not trusted.
+These checks may reject safe paraphrases or formatting and do not certify safety or defend
 against all source steering. `FAIL` delivers only verbatim source, unconfirmed.
 
 Usage shape:
@@ -147,7 +170,13 @@ Usage shape:
 ```
 
 Unknown model/usage/cost is **null**, never zero. Counts are nonnegative integers;
-cost is finite nonnegative USD. Session totals must remain labelled incomplete if
+cost is finite nonnegative USD. Every submitted vendor attempt has a usage record,
+known or null, including prior temporary attempts followed by invalid/cancelled/
+deadline failures. An HTTP-200 `usage: []` is known zero vendor attempts for **any**
+verdict, including ERROR/cancelled or configuration errors. It is not unknown cost.
+Jev has a 3-second per-attempt ceiling and at most one retry for temporary failures;
+that ceiling is distinct from the shared 12-second total deadline. Total expiration,
+cancellation and invalid replies never retry into a later stage. Session totals must remain labelled incomplete if
 any cost is unknown. `cost_estimated` explicitly distinguishes estimates.
 
 ### `POST /transcribe`
@@ -202,7 +231,12 @@ unrelated UUID may reserve only that UUID; it never cancels the active/different
 operation. Callers must not treat a false response as accepted cancellation.
 One ask/transcription shares a single busy lease. Cancelled/deadline-expired
 output cannot run subsequent stages or become PASS. A late blocking worker may remain billable; its lease remains busy
-until it finishes. Known usage is preserved, unknown cost remains null. A used
+until it finishes. Result finalization and its metadata row share the cancellation
+lock. A cancellation accepted before that boundary suppresses success/content;
+a new cancellation after final commit returns false, even if a late worker keeps
+the busy lease. Previously accepted cancellations remain idempotently true. Ask
+and transcription apply the same boundary; final checks preserve known usage.
+Known usage is preserved, unknown cost remains null. A used
 request UUID is rejected rather than replayed or writing a second metadata row.
 
 ### Stable error envelope
@@ -211,7 +245,8 @@ request UUID is rejected rather than replayed or writing a second metadata row.
 {"error":{"code":"configuration_required","message":"Selected exact provider profile or credentials require configuration."}}
 ```
 
-Codes/statuses: `unauthorized` 401; `invalid_input` 422 (schema/audio), 413 (size), or
+Codes/statuses: `unauthorized` 401; `invalid_input` 404/405 (unknown route/method),
+422 (schema/audio), 413 (size), or
 409 (used UUID);
 `busy` 409; `configuration_required` 503; `not_available` 503; `internal_error`
 500; `cancelled` 409 for transcription. Ask cancellation is an ERROR result with

@@ -1,12 +1,16 @@
 import json
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any, cast
+from unittest.mock import patch
 
 from app import jev
+from app.operations import Budget, Stopped
 
 KEY = "fake-key-for-tests-0123456789"
-PROMPT = {
+PROMPT: dict[str, Any] = {
     "version": "ask-test",
     "type": {
         "instructions": "What kind of question is it?",
@@ -193,9 +197,15 @@ class Validate(unittest.TestCase):
                 self.check()
 
 
+class FixtureServer(ThreadingHTTPServer):
+    seen: list[dict]
+    replies: tuple
+    delays: dict[int, float]
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
-        server = self.server
+        server = cast(FixtureServer, self.server)
         length = int(self.headers.get("Content-Length", 0))
         server.seen.append(
             {
@@ -209,16 +219,20 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
-        self.wfile.write(data)
+        time.sleep(getattr(server, "delays", {}).get(len(server.seen), 0))
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
-    def log_message(self, *args):
+    def log_message(self, format, *args):
         pass
 
 
 class ClientCalls(unittest.TestCase):
     def serve(self, *replies):
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        server.seen, server.replies = [], replies
+        server = FixtureServer(("127.0.0.1", 0), Handler)
+        server.seen, server.replies, server.delays = [], replies, {}
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
@@ -263,6 +277,64 @@ class ClientCalls(unittest.TestCase):
             client.call(self.request)
         self.assertEqual(len(server.seen), 1)
         self.assertNotIn(KEY, str(caught.exception))
+
+    def test_attempt_timeout_retries_once_within_total_budget(self):
+        server, client = self.serve((200, self.ok), (200, self.ok))
+        server.delays = {1: 0.15}
+        client.timeout = 0.05
+        budget = Budget(threading.Event(), 1)
+        reply = client.call(self.request, budget=budget)
+        self.assertEqual(reply.prior_attempts, 1)
+        self.assertEqual(len(server.seen), 2)
+        self.assertEqual(reply.input_tokens, 900)
+        for done in budget.pending:
+            self.assertTrue(done.wait(1))
+
+    def test_total_deadline_cancel_and_invalid_never_retry_into_success(self):
+        for failure in (Stopped(False), Stopped(True), jev.Invalid("invalid fixture")):
+            with self.subTest(failure=type(failure).__name__):
+                client = jev.Client(KEY)
+                with (
+                    patch.object(client, "_once", side_effect=failure) as once,
+                    self.assertRaises(type(failure)),
+                ):
+                    client.call(self.request, budget=Budget(threading.Event(), 1))
+                self.assertEqual(once.call_count, 1)
+
+    def test_budget_total_expiration_and_cancellation_forbid_retry(self):
+        for cancelled in (False, True):
+            with self.subTest(cancelled=cancelled):
+                event = threading.Event()
+                budget = Budget(event, 0.03 if not cancelled else 1)
+                client = jev.Client(KEY, timeout=0.2)
+                entered, release = threading.Event(), threading.Event()
+
+                def slow(
+                    _request,
+                    *,
+                    timeout=None,
+                    cancelled=cancelled,
+                    entered=entered,
+                    release=release,
+                    event=event,
+                ):
+                    entered.set()
+                    if cancelled:
+                        event.set()
+                    release.wait(0.1)
+                    raise jev.Temporary("temporary fixture")
+
+                with patch.object(client, "_once", side_effect=slow) as once:
+                    try:
+                        with self.assertRaises(Stopped) as stopped:
+                            client.call(self.request, budget=budget)
+                        self.assertEqual(stopped.exception.cancelled, cancelled)
+                        self.assertEqual(stopped.exception.attempts, 1)
+                        self.assertEqual(once.call_count, 1)
+                    finally:
+                        release.set()
+                        for done in budget.pending:
+                            self.assertTrue(done.wait(1))
 
     def test_a_client_without_a_key_cannot_be_made(self):
         with self.assertRaises(ValueError):

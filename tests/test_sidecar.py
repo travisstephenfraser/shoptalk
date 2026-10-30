@@ -43,7 +43,7 @@ class ResourcePathsTests(unittest.TestCase):
 
 
 class SidecarLifecycleTests(unittest.TestCase):
-    def launch(self, directory, bootstrap):
+    def launch(self, directory, bootstrap, extra_args=()):
         env = {
             k: v
             for k, v in os.environ.items()
@@ -58,7 +58,14 @@ class SidecarLifecycleTests(unittest.TestCase):
         }
         env["PYTHONPATH"] = str(ROOT)
         process = subprocess.Popen(
-            [sys.executable, "-m", "app", "--data-dir", str(Path(directory) / "data")],
+            [
+                sys.executable,
+                "-m",
+                "app",
+                "--data-dir",
+                str(Path(directory) / "data"),
+                *extra_args,
+            ],
             cwd=directory,
             env=env,
             stdin=subprocess.PIPE,
@@ -127,3 +134,22 @@ class SidecarLifecycleTests(unittest.TestCase):
             process.stdin.close()
             self.assertNotEqual(process.wait(timeout=8), 0)
             self.assertEqual(process.stdout.read(), "")
+
+    def test_explicit_missing_dotenv_never_emits_ready_or_private_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            process = self.launch(
+                d,
+                {"protocol_version": 1, "token": TOKEN},
+                ("--dotenv", str(Path(d) / "private-secret-path")),
+            )
+            # Before the fix startup remains live. Close its parent pipe so this
+            # regression remains bounded instead of leaking a child on RED.
+            line = ready_line(process, timeout=8)
+            if line:
+                process.stdin.close()
+            code = process.wait(timeout=8)
+            self.assertEqual(line, "")
+            self.assertEqual(code, 2)
+            stderr = process.stderr.read()
+            self.assertNotIn("private-secret-path", stderr)
+            self.assertNotIn(TOKEN, stderr)

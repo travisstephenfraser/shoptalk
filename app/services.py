@@ -39,7 +39,7 @@ class RealServices:
         self.voice = transcriber or LocalTranscriber(
             model_path, seconds=settings.defaults["budgets_seconds"]["transcription"]
         )
-        self._lock = threading.Lock()
+        self._lock = self.pipeline.finalization_lock
         self._active: tuple[str, threading.Event] | None = None
         self._cancelled: set[str] = set()
         self._pending_cancels: set[str] = set()
@@ -183,36 +183,54 @@ class RealServices:
             ) from None
         finally:
             try:
-                record(
-                    self.pipeline.paths.logs,
-                    request_id,
-                    {
-                        "operation": "transcribe",
-                        "verdict": verdict,
-                        "reasons": [reason] if reason else [],
-                        "timings_ms": {"total": (time.monotonic() - started) * 1000},
-                        "model": "base.en",
-                        "expected_model_sha256": MODEL_SHA256,
-                        "config_hash": self.settings.config_hash,
-                        "usage": [],
-                    },
-                )
+                with self._lock:
+                    if cancel.is_set():
+                        verdict, reason = "ERROR", "cancelled"
+                    elif (
+                        self.voice.budget is not None
+                        and time.monotonic() >= self.voice.budget.deadline
+                    ):
+                        verdict, reason = "ERROR", "deadline"
+                    record(
+                        self.pipeline.paths.logs,
+                        request_id,
+                        {
+                            "operation": "transcribe",
+                            "verdict": verdict,
+                            "reasons": [reason] if reason else [],
+                            "timings_ms": {
+                                "total": (time.monotonic() - started) * 1000
+                            },
+                            "model": "base.en",
+                            "expected_model_sha256": MODEL_SHA256,
+                            "config_hash": self.settings.config_hash,
+                            "usage": [],
+                        },
+                    )
+                    if reason in {"cancelled", "deadline"}:
+                        raise ServiceError(
+                            "cancelled" if reason == "cancelled" else "internal_error",
+                            409 if reason == "cancelled" else 500,
+                            "Operation cancelled."
+                            if reason == "cancelled"
+                            else "Operation deadline exceeded.",
+                        )
             finally:
                 self._finish(self.voice.budget)
 
     def cancel(self, request_id: str) -> bool:
         with self._lock:
+            if request_id in self._cancelled or request_id in self._pending_cancels:
+                return True
+            # A logged final result is immutable, even while a late worker keeps
+            # the busy lease. Never acknowledge a new cancellation after commit.
+            if self._used(request_id):
+                return False
             if self._active is not None and self._active[0] == request_id:
                 self._active[1].set()
                 self._cancelled.add(request_id)
                 return True
-            if request_id in self._cancelled or request_id in self._pending_cancels:
-                return True
-            if (
-                self._closed
-                or self._used(request_id)
-                or len(self._pending_cancels) >= MAX_PENDING_CANCELS
-            ):
+            if self._closed or len(self._pending_cancels) >= MAX_PENDING_CANCELS:
                 return False
             self._pending_cancels.add(request_id)
             return True

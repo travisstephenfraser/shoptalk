@@ -1,3 +1,200 @@
+# Backend Opus fixes — r9 supervisor verification (2026-10-29)
+
+## User-requested local fix commits — 2026-10-29
+
+After reviewing the two drafted messages, the user explicitly requested local
+commits. Desktop fix commit: **`f7aa167bf95bc733b49cedb931280c385f2d528a`**, parent
+`60108f9ee4b261cab11bf90650183f2c1077544d`. The backend fix commit containing this
+document has parent `fb8808a5c2580b05eebc2854970131fdd7146c18`; resolve its exact ID
+with `git log -1`. Source/tests/setup/docs/plan are tracked; keys/models/audio/DBs/
+build artifacts remain ignored. No push, deployment or independent acceptance.
+Earlier unstaged/uncommitted/index-empty statements below describe verification
+checkpoints, not a direction to undo the user-requested commits.
+
+Fresh pre-commit repeat: `uv run --locked python -W error::ResourceWarning -m unittest
+discover -s tests -t .` → **194 tests / 21.141 s / OK**, no skips. Desktop full
+`pnpm check`, `pnpm test` (**54 Vitest + 5 script**), `pnpm test:native` plus desktop-
+feature Rust tests (**35 unique**), `pnpm test:host`, and existing-Chromium
+`pnpm test:e2e` (**4 browser/mock tests**) passed again. No production code changed
+after those runs. Temporary repeat logs: `/tmp/delightfully-opus-commit-20261029/`.
+Final independent review and external gates remain outstanding after the commits.
+
+## Final supervisor checks / honest review limitation
+
+All original backend findings have the implementation/regression mapping below.
+The verification checkpoint was unstaged/uncommitted on `uv-fastapi` at `fb8808a`;
+subsequent user-requested local fix commits are recorded above. Both original
+commits and source paths are preserved. No application/eval calls, model/browser
+downloads, global installs, commits or pushes occurred.
+
+Fresh supervisor evidence on 2026-10-29:
+
+| Command/check | Result |
+| --- | --- |
+| `uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t .` | **194 tests / 21.871 s / OK**, no skips |
+| Configured Ruff/Ty LSP on 16 changed Python files | No errors/warnings; Ruff 0 diagnostics, Ty 21 hints |
+| `scripts/verify_packaged_backend.py` against immutable read-only r9 | PASS: empty keys, index/NONE/errors, early cancel, separate data/log privacy, no Python on child PATH, EOF/closed port |
+| Desktop `pnpm check`, `pnpm test`, `pnpm test:native`, desktop-feature `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --features desktop --lib`, `pnpm test:host` | PASS: **54 Vitest + 5 script tests; 31 default Rust + 4 additional feature-only = 35 unique Rust**, real compiled Rust host |
+| Existing-Chromium `pnpm test:e2e`; Rust fmt/Clippy | **4 browser/mock E2Es**, clean checks; screenshot inspected as DEMO, not native speech proof |
+| `CARGO_NET_OFFLINE=true pnpm tauri build -- --locked`; `pnpm manifest:build` | Rebuilt final Linux release/deb including complete r9; package identity below supersedes worker desktop hashes |
+| Fresh extraction/read-only install + `scripts/verify_native_host.py` default and `--model-path /home/ktsg/.local/share/delightfully-poc/models/ggml-base.en.bin` | Both normal stop and parent SIGKILL/EOF pass; default five/model seven metadata-only rows, synthetic cold/warm/silence rejected, ready-only stdout, unrelated DB preserved |
+| Independent complete source/staged/extracted resource and bytecode proof | All **240 backend paths + manifest**, **878 notices**, **50 public build inputs** match; all **16 app modules + __main__** code objects match current source; exact Tauri package-marker-only ELF difference |
+
+Final backend r9 manifest/entry remain `2afdb73a881908f5f97e0bd21c9b299bcb52f9877b0eed07a7924a4345d0e355`
+/ `19f94bef4d3b35a2144030a3f10bc9c2b11bc6f8b3a55b831046ea766a616a99`.
+Final desktop deb SHA256 **`afc31560b28955e037312ca6071d51d735c4c0ce05769ad5c95f49a7a787e76f`**;
+build manifest **`e062e7b98b16bd6d2ccfd1bf7aa13d293549d282f5ffc0f6f9a3c22f9bdb65e7`**.
+
+Supervisor source inspection found a follow-up desktop exit bug in the proposed
+cleanup fix: `AppHandle.exit(0)` triggers another ExitRequested, but the handler
+prevented that event too. A behavior-preserving policy extraction reproduced the
+problem: `completed_cleanup_allows_the_follow_up_exit_request` failed with
+WaitForCleanup instead of Allow. The correction uses an atomic cleanup-complete
+signal; duplicates wait during cleanup, then the follow-up exit is allowed. Focused
+RED→GREEN, all suites/Clippy, final rebuild and new extracted-resource/model proofs
+passed. This is source/unit/build evidence, not an executed GUI/window-close claim.
+
+**No final fresh independent review ran.** The attempted Opus HIGH gate failed
+HTTP402 (65,536 reserved output tokens versus 63,828 remaining allowance). The user
+approved a different reviewer, but the resumed tool set exposes no native subagent
+tool. No alternate CLI or billing/key change was attempted. Supervisor self-review
+and execution evidence are weaker than fresh-context review; that one gate remains
+open and is not silently marked complete. GUI/Tauri IPC/microphone/human speech,
+macOS/portability, historical live FAIL/verifier compatibility, legal notices and
+original research remain external gates.
+
+Configured Rust LSP was also attempted on the final `lib.rs`/`permissions.rs`:
+`rust-analyzer` exited before initialization (active toolchain component missing;
+mise fallback-shim recursion). Install the appropriate rust-analyzer component or
+update the server command in `pi-lsp.json` to a working binary. No installation/
+configuration change was made. Rust CLI build/test/Clippy results above are not
+relabelled as successful LSP diagnostics.
+
+Fresh supervisor logs/proofs are temporary under
+`/tmp/delightfully-opus-final-20261029/` (final extraction under `rebuilt/`), not
+completion authority. Older `/tmp` worker helpers were absent on this resume;
+current checks were reconstructed and rerun rather than trusting those files.
+
+## Worker implementation evidence — 2026-10-28 checkpoint
+
+User explicitly resumed the saved `2026-10-28-opus-adversarial-fixes.md` plan.
+This section supersedes historical r7/current/commit assertions below, not the
+research record. Sole backend writer: Tasks 1–3 and backend Task 5 packaging only.
+**New fixes are unstaged/uncommitted; independent reviewer/supervisor acceptance
+is pending.** Backend stays `uv-fastapi` at
+`fb8808a5c2580b05eebc2854970131fdd7146c18`. HANDOFF and the fix plan were not edited
+by this writer; neither was the desktop repository. No branch/history/staging/
+commit/push/deploy, extra download/framework/global install, model/profile/corpus/
+prompt/research tuning, credential/held-out/real-worker-material access or external
+application/vendor/eval calls. Historical USD 0.000413734 / six calls / USD 0.06
+reservation is unchanged; paid calls remain stopped.
+
+## Findings → corrected behavior / regression evidence
+
+| Backend review ID | Implementation and source-named tests |
+| --- | --- |
+| **B-P1-1** | `checks.NUMBER` parses complete numeric/identifier atoms, comparing token equality instead of substring boundaries. `test_exact_numeric_identifier_tokens_and_unsupported_forms` covers 4 vs 4.4, 9 vs 7.9, 30 vs 5W-30; pipeline/native HTTP decimal-fragment tests block before verifier. Exact numeric/code controls and split-block/no-evidence-borrowing controls pass. |
+| **B-P2-1** | Project only validated citation wire fields. `test_additive_citation_metadata_is_not_a_wire_field` and real Messages `test_real_messages_additive_citation_metadata_is_projected` reach PASS with `file_id:null`. Existing required title/index/range/text defect tests remain blocking. |
+| **B-P2-2** | `CeilingExceeded` distinguishes per-attempt ceiling from total budget expiration. Jev owns its bounded calls (removed racing outer timer); exactly one temporary retry, total/cancel/invalid never retry into success. `test_attempt_timeout_retries_once_within_total_budget` uses actual loopback delayed response, and `test_budget_total_expiration_and_cancellation_forbid_retry` exercises actual budget exhaustion/cancel. |
+| **B-P2-3** | Non-hazard procedural picks pass ambiguity before hazard-classification quotation. `test_hazard_classification_does_not_bypass_side_ambiguity`; existing actual-hazard quote/warning controls retained. |
+| **B-P2-4** | Complete M12/M-12/X.Y-58/5W-30 codes, Unicode numeric/fraction/sign and uncovered-digit refusal, finite multiplier/ordinal denylist. Exact/split-code controls and `test_every_ascii_digit_requires_a_supported_complete_token`, `test_hyphenated_identifier_cannot_be_seen_as_bare_quantity`, `test_unsupported_numeric_punctuation_does_not_hide_sign_or_fraction`. |
+| **B-P3-1** | Pipeline/services share the finalization lock; commit result and one metadata row together. Accepted pre-final cancel clears success/content, preserves usage; new post-final cancel returns false, even with a busy late-worker lease. `test_cancel_and_final_log_have_one_linearization_boundary` covers Ask/transcription; `test_late_cancel_during_final_citation_build_cannot_log_or_deliver_pass` reproduces cancel after last model/budget check. Final transcription cancel/deadline and existing one-row/replay/busy isolation tests pass. No generic workflow framework added. |
+| **B-P3-2** | Jev attaches actual submitted attempt counts to Invalid/Stopped as well as transport failures. Pipeline retains every prior null-cost placeholder and any known final usage. `test_all_jev_attempts_retained_on_invalid_or_stopped_second_attempt`, actual loopback `test_loopback_temporary_then_malformed_reply_retains_both_attempts`, existing/new known-cost cancellation controls. |
+| **B-P3-3** | Ignore generic all/vehicles metadata as foreign names, distinguish determiner+sedan from named vehicles, allow shop-wide vehicle context. `test_generic_vehicle_words_do_not_override_actual_context`; explicit foreign/side and positive whole-job guards remain covered. |
+| **B-P3-4** | Newline/list/semicolon boundaries count claims, native block boundaries alone do not. `test_newline_list_and_semicolon_bound_claims`; existing real native split-claim/evidence tests remain green. |
+| **B-P3-5: generated NONE** | Exact valid text-only uncited NONE returns NONE with usage, not FAIL quote. `test_literal_valid_generation_none_is_not_failed_quote` includes malformed/non-text/invalid-citation negative controls; exact model validation remains before sentinel handling. |
+| **B-P3-5: 404/405** | Authenticated route/method failures use existing sanitized `invalid_input` envelope, preserving HTTP status and protocol fields. `test_authenticated_unknown_route_and_method_use_sanitized_envelope`; unauthenticated requests still 401 before parsing. |
+| **B-P3-5: explicit dotenv** | Intentionally changed old test/contract: None remains optional/no cwd search, but explicit missing/unreadable/non-UTF-8 selection safely errors. `test_explicit_missing_unreadable_or_invalid_encoding_dotenv_errors_safely` and actual subprocess `test_explicit_missing_dotenv_never_emits_ready_or_private_path`. |
+| **B-P3-5: stale index** | `app.db.INDEX_VERSION` parser/schema identity plus corpus hash; missing/stale identity rebuilds only index. `test_parser_schema_identity_invalidates_only_owned_index` covers legacy schema, stale and bumped versions, logs/unrelated DB byte preservation, stable chunk IDs and valid-version reuse. |
+
+Intentional conservative limits: this is a finite numeric grammar/word denylist and
+fixed-corpus context guard, not arbitrary natural-language/vehicle recognition.
+Unsupported forms may refuse safe paraphrases. Semicolon/newline/list claims may
+increase false refusals. Existing model pin, probability thresholds, exact citation
+ranges/text, numeric per-block isolation, one regeneration and metadata privacy
+remain unchanged. Protocol-v1 `app/schemas.py` bytes are unchanged. Empty HTTP-200
+usage means **zero vendor attempts for any verdict**, not unknown cost; every
+submitted vendor attempt has known-or-null usage. Unknown-ID cancellation remains
+1024 unmatched/session-only/no expiry/eviction, no row merely for reservation.
+
+## Exact commands / actual outcomes
+
+Commands used the existing locked `.venv` CPython **3.13.15**, SQLite **3.53.1** FTS5;
+no dependency installation needed. Full offline tests have no skips. Evidence logs
+and temporary diagnostic/integrity scripts:
+`/tmp/delightfully-opus-fixes-20261028/backend/` (supporting evidence, not durable
+authority). The final report lists complete new test names and command outcomes.
+
+| Exact command/check | Result |
+| --- | --- |
+| `.venv/bin/python -W error::ResourceWarning -m unittest tests.test_checks tests.test_pipeline tests.test_pipeline_native_citations` before Task 1 fix | Intentional RED: 38 tests, 15 failures; GREEN same 38 / 4.041 s. |
+| `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -t .` after Task 1 | 173 / 20.297 s, OK. |
+| `.venv/bin/python -W error::ResourceWarning -m unittest tests.test_jev tests.test_pipeline tests.test_services tests.test_operations` before Task 2 | Intentional RED: 60 tests, 7 failures + 1 error; GREEN 60 / 3.030 s. |
+| Same full suite after Task 2 | 181 / 19.021 s, OK. |
+| `.venv/bin/python -W error::ResourceWarning -m unittest tests.test_config tests.test_server tests.test_pipeline tests.test_sidecar` before Task 3 | Intentional RED: 52 tests, 4 failures; GREEN 52 / 1.775 s. |
+| Same full suite after Task 3 | 185 / 18.237 s, OK. |
+| `.venv/bin/python -W error::ResourceWarning -m unittest tests.test_checks tests.test_services` additional same-scope edge RED/GREEN | RED: 24 tests, 3 failures (Unicode minus, decimal comma, final transcription deadline); GREEN 24 / 0.272 s. |
+| `.venv/bin/python -m unittest tests.test_checks` uncovered-digit/spelled-form RED; warnings-as-errors repeat GREEN | RED: 13 tests, 6 failures; GREEN 13 / 0.003 s. |
+| `.venv/bin/python -W error::ResourceWarning -m unittest tests.test_jev tests.test_pipeline tests.test_pipeline_native_citations` expanded actual-HTTP coverage | 59 / 8.301 s, OK. |
+| Same full suite before initial r8 build | 193 / 20.905 s, OK. |
+| `.venv/bin/python -W error::ResourceWarning -m unittest tests.test_checks` final source-review identifier edge | Intentional RED: 14 tests, 3 failures; M-58/X.Y-58 could borrow bare 58, bare 12 could borrow M-12. |
+| `.venv/bin/python -W error::ResourceWarning -m unittest tests.test_checks tests.test_pipeline tests.test_pipeline_native_citations` after complete identifier correction | 49 / 5.615 s, OK. |
+| `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -t .` final pre-r9 | **194 / 20.951 s, OK, no skips** (+25 net tests vs committed 169; one old dotenv test deliberately renamed/replaced). |
+| `ruff check` and `ruff format --check` on the 16 changed Python files | Final clean. Initial lint findings (import/loop binding/nested-with/unused temp var) corrected; no suppressed diagnostics. |
+| `ty check` on the 16 changed Python files `--python .venv/bin/python` | Final clean. Initial test-fixture inference errors corrected with explicit fixture types. Existing `db.parse_doc` heterogeneous builder error reproduced on pristine HEAD, then fixed with runtime-neutral `chunks: list[dict]` annotation in the already touched parser/version file. |
+| `.venv/bin/python -W error::ResourceWarning /tmp/delightfully-opus-fixes-20261028/backend/check_lsp.py` | Actual Ruff/Ty LSP initialize/didOpen/pull/shutdown, 16 files each: zero errors/warnings; Ruff 0 diagnostics, Ty 21 severity-4 hints. Initial run exposed the same pre-existing db type error; final run clean after annotation. CLI checks are not relabelled LSP evidence. |
+| `.venv/bin/python scripts/package_backend.py --output /home/ktsg/.local/share/delightfully-poc/artifacts/backend-application-linux-x86_64-r9` guarded by output nonexistence | PASS; complete new onedir. Prior r8 was built/smoked before finding the remaining hyphenated-code edge; it is read-only/superseded, never overwritten. |
+| `chmod -R a-w /home/ktsg/.local/share/delightfully-poc/artifacts/backend-application-linux-x86_64-r9` | PASS, whole build root read-only. |
+| `.venv/bin/python -W error::ResourceWarning scripts/verify_packaged_backend.py /home/ktsg/.local/share/delightfully-poc/artifacts/backend-application-linux-x86_64-r9/dist/delightfully-backend/delightfully-backend` | PASS, empty credentials/unrelated cwd/no Python on PATH/trap dotenv/auth/index/NONE/errors/cancel/log privacy/EOF/ready-only stdout. |
+| Same smoke command plus `--model-path /home/ktsg/.local/share/delightfully-poc/models/ggml-base.en.bin` | PASS, real approved local CPU model, synthetic DC PCM only: cold/warm **422/non-speech/no transcript, 1036.4/880.9 ms**; stdout remains ready-only. |
+| `.venv/bin/python -W error::ResourceWarning /tmp/delightfully-opus-fixes-20261028/backend/verify_r9.py` | PASS: all 240 manifest paths/hash/read-only states, exact bundled corpus/prompts, 16 app modules plus __main__ code-object identity vs current source; original source-path/HANDOFF/plan preservation. Research payloads not opened by this verifier. |
+| `ldd /home/ktsg/.local/share/delightfully-poc/artifacts/backend-application-linux-x86_64-r9/dist/delightfully-backend/delightfully-backend` | No missing dependencies on this host. |
+| `git diff --check`; `git diff --cached --name-only`; ref/status and initial hash snapshot checks | Clean whitespace; no staged files; HEAD/branch unchanged; original paths retained; HANDOFF/plan initial hashes unchanged by this writer. |
+
+Incidental inspection failure: `cat ruff.toml` returned not found (no such project
+file); actual Ruff configuration/discovery still worked. No runtime/tool launch
+failure or CLI fallback occurred. Every failed regression/diagnostic above was
+investigated, not reclassified as a pass. No paid/live compatibility call followed.
+
+## Final artifact — consume r9, not superseded r8/r7
+
+- Manifest:
+  `/home/ktsg/.local/share/delightfully-poc/artifacts/backend-application-linux-x86_64-r9/manifest.json`
+- Manifest SHA256: `2afdb73a881908f5f97e0bd21c9b299bcb52f9877b0eed07a7924a4345d0e355`.
+- Complete bundle: adjacent `dist/delightfully-backend/`, **240 paths**; `_internal/`
+  mandatory. Entry SHA256:
+  `19f94bef4d3b35a2144030a3f10bc9c2b11bc6f8b3a55b831046ea766a616a99`.
+- All paths/hashes/source bytecode verified; no model, credentials, private audio,
+  DB or evaluation datasets bundled. Entire r9 root read-only; no earlier artifact
+  mutated. r8 remains available only as superseded diagnostic history.
+- Packaged CPU synthetic-only smoke uses existing approved model, no copy/download.
+  No usable human speech transcript is claimed. Runtime/tool platform limits remain
+  Linux x86-64/Fedora/glibc 2.43; PyInstaller 6.22.3/pywhispercpp 1.5.1 as pinned.
+
+## Four evidence categories / residual gates
+
+1. **Offline implementation:** 194 tests and configured diagnostics pass. All backend
+   findings/sub-observations have code/test evidence above. Independent fresh review
+   and supervisor acceptance remain required; this writer is not the acceptance gate.
+2. **Packaged/audio:** current r9 backend read-only/outside-checkout/headless/real local
+   synthetic CPU inference verified. Desktop consumes/stages/packages independently.
+   No native GUI/Tauri IPC/window close, physical microphone/human speech, macOS/Metal
+   or other-Linux portability proof. Python is absent from tested child PATH, not
+   physically uninstalled. Seven upstream desktop notice-file/legal-release gaps
+   remain external and are not a backend code fix claim.
+3. **Live providers:** zero new calls. Historical exact OR Jev/NONE/hazard evidence,
+   six attempts/USD 0.000413734, blocked normal drafts and unreached verifier remain
+   historical. Additive citation and retry fixes are offline compatibility evidence,
+   not live success or proof of the unknown historical FAIL cause.
+4. **Original research:** corpus/prompts/profiles/results/held-out material unchanged;
+   no human labels, consent, recordings, split/freeze/grading/evaluation or shared
+   milestone integration fabricated. Synthetic single-author fixtures are engineering
+   evidence only, not field research or safety certification.
+
+---
+
+# Historical r7 and earlier verification (retained, not current fix acceptance)
+
 # Backend application verification — resumed 2026-10-28 PDT
 
 Scope: saved desktop plan Tasks 3–6 plus backend packaging/setup from Task 8,

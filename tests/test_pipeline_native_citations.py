@@ -9,6 +9,7 @@ import unittest
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 from uuid import uuid4
 
 from app import claude, jev
@@ -310,3 +311,35 @@ class NativeCitationPipelineTests(unittest.TestCase):
             self.ask(QUESTION.replace("Tarn sedan", "Larch pickup")).verdict, "NONE"
         )
         self.assertEqual(self.generated, [])
+
+    def test_real_messages_additive_citation_metadata_is_projected(self):
+        def extra(content):
+            for block in content:
+                for citation in block.get("citations", []):
+                    citation["file_id"] = None
+
+        self.defect = extra
+        result = self.ask()
+        self.assertEqual(result.verdict, "PASS")
+        self.assertTrue(all("file_id" not in c.model_dump() for c in result.citations))
+        self.assertEqual(len(self.verification_requests()), 1)
+
+    def test_real_messages_decimal_fragment_is_blocked_before_verifier(self):
+        first = FIRST.replace("58", "7.9")
+        corpus = self.root / "corpus"
+        path = corpus / "rear.md"
+        path.write_text(path.read_text().replace(FIRST, first))
+        self.pipeline = Pipeline(
+            self.pipeline.settings,
+            self.root / "data",
+            corpus_dir=corpus,
+            clients=lambda: (self.j, self.c),
+        )
+        self.defect = lambda content: content[0].update(
+            text=first.replace("7.9", "9")[:-1]
+        )
+        with patch(__name__ + ".FIRST", first):
+            result = self.ask()
+        self.assertEqual(result.verdict, "FAIL")
+        self.assertEqual(self.verification_requests(), [])
+        self.assertEqual(len(self.generated), 2)

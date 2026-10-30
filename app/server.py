@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from python_multipart.exceptions import MultipartParseError
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
+from starlette.exceptions import HTTPException
 from starlette.formparsers import MultiPartException, MultiPartParser
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -133,6 +134,14 @@ def create_app(settings: Settings, services: Services) -> FastAPI:
         },
     )
     app.add_middleware(PrivateBoundary, token=token)
+
+    @app.exception_handler(HTTPException)
+    async def route_error(_request: Request, exc: HTTPException):
+        return error_response(
+            exc.status_code,
+            "invalid_input",
+            "Route or method does not match protocol v1.",
+        )
 
     @app.exception_handler(RequestValidationError)
     async def invalid_input(_request: Request, _exc: RequestValidationError):

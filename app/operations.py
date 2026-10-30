@@ -15,6 +15,14 @@ class Stopped(Exception):
             "Operation cancelled." if cancelled else "Operation deadline exceeded."
         )
         self.cancelled = cancelled
+        self.attempts = 0
+
+
+class CeilingExceeded(Stopped):
+    """A stage/attempt ceiling, not expiration of the shared operation budget."""
+
+    def __init__(self):
+        super().__init__(False)
 
 
 class Budget:
@@ -60,7 +68,7 @@ class Budget:
             except queue.Empty:
                 self.check()
                 if time.monotonic() >= end:
-                    raise Stopped(False) from None
+                    raise CeilingExceeded() from None
                 continue
             if ok:
                 return value

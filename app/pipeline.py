@@ -75,6 +75,7 @@ class Pipeline:
         corpus_dir: Path | None = None,
         clients=None,
     ):
+        self.finalization_lock = threading.Lock()
         self.settings = settings
         self.paths = DataPaths.create(data_dir)
         self.corpus = corpus_dir or resource_path("corpus")
@@ -96,19 +97,22 @@ class Pipeline:
             try:
                 with closing(sqlite3.connect(self.paths.index)) as conn:
                     current = conn.execute(
-                        "select hash from corpus_identity"
-                    ).fetchone()[0]
+                        "select hash, version from corpus_identity"
+                    ).fetchone()
             except sqlite3.Error:
                 pass
-        if current != self.corpus_hash:
+        if current != (self.corpus_hash, db.INDEX_VERSION):
             temporary = self.paths.root / "index-building.sqlite3"
             try:
                 temporary.unlink(missing_ok=True)
                 db.ingest(self.corpus, temporary)
                 with closing(sqlite3.connect(temporary)) as conn, conn:
-                    conn.execute("create table corpus_identity (hash text)")
                     conn.execute(
-                        "insert into corpus_identity values (?)", (self.corpus_hash,)
+                        "create table corpus_identity (hash text, version text)"
+                    )
+                    conn.execute(
+                        "insert into corpus_identity values (?, ?)",
+                        (self.corpus_hash, db.INDEX_VERSION),
                     )
                 temporary.replace(self.paths.index)
             finally:
@@ -140,12 +144,16 @@ class Pipeline:
         named = re.findall(
             r"\b([a-z]+\s+(?:sedan|pickup|truck|van|suv))\b", text.lower()
         )
-        if named and any(v != vehicle for v in named):
+        generic_vehicle = vehicle == "all vehicles"
+        named = [v for v in named if v.split()[0] not in retrieve.STOPWORDS]
+        if not generic_vehicle and named and any(v != vehicle for v in named):
             return False
         for other in self.chunks:
             for name in other["vehicle"].lower().split():
                 if (
-                    name not in {"sedan", "pickup", "truck", "van", "suv"}
+                    not generic_vehicle
+                    and name
+                    not in {"sedan", "pickup", "truck", "van", "suv", "all", "vehicles"}
                     and name in words
                     and name not in vehicle.split()
                 ):
@@ -219,10 +227,10 @@ class Pipeline:
         draft_checks = []
         generation_index = None
 
-        def timed(stage, function, ceiling):
+        def timed(stage, function, ceiling=None):
             t = time.monotonic()
             try:
-                return budget.call(function, ceiling)
+                return function() if ceiling is None else budget.call(function, ceiling)
             finally:
                 response.timings_ms[stage] = (
                     response.timings_ms.get(stage, 0) + (time.monotonic() - t) * 1000
@@ -253,12 +261,15 @@ class Pipeline:
                 reply = timed(
                     stage,
                     lambda: client.call(request, budget=budget),
-                    budget.remaining(
-                        self.settings.defaults["budgets_seconds"]["jev_attempt"] * 2
-                    ),
                 )
-            except (jev.Temporary, jev.Fatal, jev.Rejected) as error:
-                if error.attempts > 1:
+            except (
+                jev.Temporary,
+                jev.Fatal,
+                jev.Rejected,
+                jev.Invalid,
+                Stopped,
+            ) as error:
+                for _ in range(max(0, error.attempts - 1)):
                     usage(
                         stage + "_prior_attempt",
                         client,
@@ -332,12 +343,12 @@ class Pipeline:
                 return response
             document = [c for c in self.chunks if c["doc"] == chunk["doc"]]
             warnings = [c["body"] for c in document if c["type"] == "hazard"]
+            if chunk["type"] != "hazard" and not self._unambiguous(text, chunk):
+                reasons.append("ambiguous_job")
+                return response
             if response.type == "hazard" or chunk["type"] == "hazard":
                 quote([chunk], "QUOTED")
                 response.warnings = warnings
-                return response
-            if not self._unambiguous(text, chunk):
-                reasons.append("ambiguous_job")
                 return response
             if (
                 response.type == "task"
@@ -403,6 +414,20 @@ class Pipeline:
                     raise claude.Failed("Unexpected exact served model.")
                 budget.check()
                 nonresponsive = False
+                if (
+                    completion.content
+                    and all(
+                        isinstance(b, dict)
+                        and b.get("type") == "text"
+                        and isinstance(b.get("text"), str)
+                        and b["text"]
+                        and b.get("citations") in (None, [])
+                        for b in completion.content
+                    )
+                    and "".join(b["text"] for b in completion.content).strip() == "NONE"
+                ):
+                    reasons.append("generated_none")
+                    return response
                 failure = checks.check_answer(completion.content, evidence)
                 if not failure:
                     claims = checks.answer_claims(completion.content, evidence)
@@ -451,7 +476,22 @@ class Pipeline:
                     for block in completion.content:
                         for c, _ in checks.citation_spans(block, evidence):
                             response.citations.append(
-                                Citation.model_validate({**c, "source_id": chunk["id"]})
+                                Citation.model_validate(
+                                    {
+                                        **{
+                                            k: c.get(k)
+                                            for k in (
+                                                "type",
+                                                "document_index",
+                                                "document_title",
+                                                "start_char_index",
+                                                "end_char_index",
+                                                "cited_text",
+                                            )
+                                        },
+                                        "source_id": chunk["id"],
+                                    }
+                                )
                             )
                     return response
                 reasons.extend(failure)
@@ -505,22 +545,41 @@ class Pipeline:
             reasons.append("internal_error")
             return response
         finally:
-            response.timings_ms["total"] = (time.monotonic() - started) * 1000
-            record(
-                self.paths.logs,
-                request_id,
-                {
-                    "operation": "ask",
-                    "verdict": response.verdict,
-                    "reasons": reasons,
-                    "draft_checks": draft_checks,
-                    "selected_ids": selected,
-                    "timings_ms": response.timings_ms,
-                    "usage": [u.model_dump() for u in response.usage],
-                    "jev_provider": self.settings.jev_provider,
-                    "claude_provider": self.settings.claude_provider,
-                    "config_hash": self.settings.config_hash,
-                    "prompt_hash": self.prompt_hash,
-                    "corpus_hash": self.corpus_hash,
-                },
-            )
+            # Shared with service cancellation: once this lock is held, final
+            # result and the one metadata row commit before cancel can acknowledge.
+            with self.finalization_lock:
+                if cancel.is_set() or time.monotonic() >= budget.deadline:
+                    response.verdict = "ERROR"
+                    response.answer = ""
+                    response.sources = []
+                    response.citations = []
+                    response.warnings = []
+                    response.cancelled = cancel.is_set()
+                    reason = "cancelled" if response.cancelled else "deadline"
+                    response.error = ErrorDetail(
+                        code="cancelled" if response.cancelled else "internal_error",
+                        message="Operation cancelled."
+                        if response.cancelled
+                        else "Operation deadline exceeded.",
+                    )
+                    if reason not in reasons:
+                        reasons.append(reason)
+                response.timings_ms["total"] = (time.monotonic() - started) * 1000
+                record(
+                    self.paths.logs,
+                    request_id,
+                    {
+                        "operation": "ask",
+                        "verdict": response.verdict,
+                        "reasons": reasons,
+                        "draft_checks": draft_checks,
+                        "selected_ids": selected,
+                        "timings_ms": response.timings_ms,
+                        "usage": [u.model_dump() for u in response.usage],
+                        "jev_provider": self.settings.jev_provider,
+                        "claude_provider": self.settings.claude_provider,
+                        "config_hash": self.settings.config_hash,
+                        "prompt_hash": self.prompt_hash,
+                        "corpus_hash": self.corpus_hash,
+                    },
+                )

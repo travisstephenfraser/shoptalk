@@ -6,53 +6,56 @@ An engineering spike for the CS 160 group project (Team 20/J): a backend that an
 
 It is a spike, not input to the team's idea selection. The remote is the private GitHub repo `travisstephenfraser/cs160-delightfully-ai` (branch `main`); the local folder keeps the name `group-backend`. Fetch right before any push, and push only when Travis asks.
 
-## Current POC checkout (`uv-fastapi`, resumed 2026-10-28)
+## Current POC checkout (`uv-fastapi`, Opus fixes verified 2026-10-29)
 
-Backend Tasks 1–6 and backend packaging now exist under the saved desktop plan.
-Read `docs/poc-contract.md` (wire unchanged) and `docs/verification.md` before
-integration. Real providers/pipeline/local WAV services are wired; no runtime
-fake fallback. Linux packaged/native evidence is synthetic-only, not microphone,
-GUI or macOS proof. Direct Jev remains `jev-1.13.0`; OpenRouter Jev has a separately
-exact namespaced/dated expectation. Haiku OpenRouter is the explicitly selected
-mutable alias `anthropic/claude-haiku-5.5`, **not** the failed dated snapshot profile.
-Never normalize returned IDs or silently switch models/providers to pass checks.
+User resumed “fix all findings” under
+`docs/superpowers/plans/2026-10-28-opus-adversarial-fixes.md`, not the old stopped
+workflow/foundation. All actionable original findings have implementation/test or
+documentation dispositions; supervisor full suites and rebuilt/extracted r9 package
+verification pass. The user explicitly requested local fix commits after the
+drafted messages; backend/desktop fixes are recorded locally, with generated
+artifacts/models/credentials ignored. **Final independent review remains open.**
+Opus failed HTTP402; the user approved GPT-6.1-sol instead, but
+native delegation is unavailable in the latest tool set. No CLI/model fallback or
+independent acceptance was fabricated. Read `docs/poc-contract.md`, current README,
+`docs/verification.md` and single HANDOFF. No workers own either tree now. Preserve
+backend commit `fb8808a5c2580b05eebc2854970131fdd7146c18`, desktop `60108f9`, and all
+new user work. Local staging/commits were explicitly requested; no branch/history/
+reset/clean/stash/amend/push/deploy. Preserve both original and fix commits.
 
-The user explicitly requested local commits after supervisor acceptance of bounded
-r7 offline/headless integration on 2026-10-28. The local backend POC commit and
-sibling desktop `poc` commit preserve the implementation; generated artifacts/models/
-credentials remain ignored. Fresh source review's three P1s have regression-first
-fixes, a supervisor-rerun 169-test suite and desktop/native/resource verification;
-all suites were rerun successfully before committing. This is
-not GUI/audio/live-provider/research or release acceptance. No push/deploy/history rewriting/shared
-milestone integration. The user authorized USD 1 TOTAL synthetic-only application
-smoke spending, backend worker only after offline green; **USD 0.000413734 actual**
-spent (six attempts, USD 0.06 conservative reservation). The supervisor-directed
-one alias rerun returned FAIL/unconfirmed quote after blocked drafts, not PASS;
-no live verifier success. **Stop paid calls now** on that unresolved check/compatibility
-gap; no paid research evaluation or other models. Desktop/reviewer may not spend.
-Explicit root `.env` is ignored/mode 0600; never print it. Sidecar never searches
-cwd for dotenv. Research eval loader now shares explicit settings/profile validation.
+**194 offline tests pass**, no skips; current immutable backend application **r9**
+has all-path/source-bytecode/read-only/outside-checkout/empty-key smoke evidence.
+Approved local base.en synthetic PCM yields cold/warm 422 non-speech rejection;
+not GUI/microphone/human speech/macOS or live-provider proof. R7 and earlier builds
+remain untouched. Full commands/hashes/findings mapping are in verification.md.
 
-The resumed backend fixes a demonstrated OFFLINE native-citation segmentation
-bug, not the unknown historical live cause. Complete sentences use their associated
-exact spans; only whitespace/terminal punctuation may be uncited, and numeric
-support remains isolated to each contributing block. Per-attempt blocker metadata
-is codes/counts only, never raw drafts. The authorized three-P1 follow-up adds
-positive selected-job binding before whole-document quotation, blocks spelled
-teen quantities, and retains UUID cancellation before registration.
-Unknown-ID cancellation can now reserve one of 1024 unmatched session-only slots,
-without expiry/eviction; full/completed-uncancelled/new-after-shutdown IDs return
-false. Read `docs/poc-contract.md` for exact semantics; wire shapes are unchanged.
-**169 offline tests pass**; final immutable application **r7** manifest/build/
-read-only smokes are in `docs/verification.md`. R5/r6 and earlier artifacts remain
-untouched. No additional paid calls were made.
+Corrections retain exact Jev/model/probability/source/privacy/quantity/deadline
+guarantees, no runtime fake fallback: complete numeric/code tokens, unsupported
+Unicode/fraction/spelled forms, newline/list/semicolon claims, citation allowlist,
+one temporary retry within total budget and all-attempt usage, ambiguity before
+procedural hazard quotation, generic vehicle context and valid generated NONE.
+Shared result/log/cancel finalization prevents accepted cancellation delivering
+PASS; post-final new cancels return false. Unknown-ID reservations remain 1024
+unmatched/session-only/no expiry/eviction. Empty HTTP-200 usage means zero vendor
+attempts. Authenticated 404/405 use the existing invalid_input envelope; an explicit
+unreadable/missing dotenv now errors safely (None remains optional/no cwd search).
+Owned-index identity adds parser/schema version; bump `app.db.INDEX_VERSION` when
+parser/schema/tokenizer semantics change, preserving logs/unrelated DBs/chunk IDs.
+Protocol-v1 fields, corpus/prompts/profiles/research artifacts remain unchanged.
 
-Current verifier/parser limits, supervisor verification and native evidence are in
-`docs/verification.md`; the single `docs/HANDOFF.md` is current with r7 and the
-consolidated human gates. The stopped old workflow must not be resumed. All resume
-workers have returned; no worker owns either repository now. Preserve both local
-POC commits and any later user edits. Do not fabricate research closure or switch
-to the historical milestone-2 branch.
+**ZERO new vendor/application/eval calls**. Historical application spend stays
+USD **0.000413734 actual / six attempts / USD 0.06 reservation**. Paid calls remain
+stopped; unused historical budget is not renewed permission. Historical normal
+live FAIL/verifier gap is unresolved, not explained by offline fixes. Direct Jev
+remains `jev-1.13.0`; OpenRouter expectations remain exact namespaced/dated IDs;
+Haiku OR is the separately approved mutable `anthropic/claude-haiku-5.5` alias,
+not the rejected snapshot. Never normalize returned IDs or switch providers/models.
+
+Never read/print `.env`, credentials, held-out questions or real worker audio.
+Actual-host tests use empty keys, not vendor asks with dummy keys. No new models,
+browser downloads, global installs, paid research, shared milestone integration or
+fabricated human/release acceptance. The existing approved model may be used only
+for local synthetic tests. Supervisor owns final cross-repository acceptance.
 
 ## Historical research state
 
