@@ -170,6 +170,47 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(self.j.calls), 2)
         self.assertEqual(len(result.usage), 3)
 
+    def test_mid_token_citation_is_blocked_before_semantic_verification(self):
+        (self.corpus / "rear.md").write_text(DOC.replace("58 ft-lb", "7.9 ft-lb"))
+        self.pipeline = Pipeline(
+            self.settings,
+            self.root / "data",
+            corpus_dir=self.corpus,
+            clients=lambda: (self.j, self.c),
+        )
+        complete = self.c.complete
+
+        def sliced_citation(body, *, budget=None):
+            reply = complete(body, budget=budget)
+            source = body["messages"][0]["content"][0]["source"]["data"]
+            cited = "9 ft-lb"
+            start = source.index(cited)
+            reply.content[0]["text"] = "Tighten rear bracket bolts to 9 ft-lb."
+            reply.content[0]["citations"][0].update(
+                start_char_index=start,
+                end_char_index=start + len(cited),
+                cited_text=cited,
+            )
+            return reply
+
+        with patch.object(self.c, "complete", side_effect=sliced_citation):
+            result = self.ask()
+        self.assertEqual(result.verdict, "FAIL")
+        self.assertEqual(result.answer, "Tighten rear bracket bolts to 7.9 ft-lb.")
+        self.assertEqual(len(self.c.calls), 2)
+        self.assertEqual(len(self.j.calls), 1)  # Pick only; no verifier submission.
+        self.assertEqual(
+            [entry.stage for entry in result.usage], ["pick", "generate", "generate"]
+        )
+        with closing(sqlite3.connect(self.pipeline.paths.logs)) as connection:
+            metadata = json.loads(
+                connection.execute("select metadata from requests").fetchone()[0]
+            )
+        self.assertEqual(
+            [entry["reasons"] for entry in metadata["draft_checks"]],
+            [["number_or_unit_mismatch"], ["number_or_unit_mismatch"]],
+        )
+
     def test_hazard_and_whole_job_are_exact_quotes_without_generation(self):
         self.j.pick = "Warning"
         self.j.kind = "hazard"

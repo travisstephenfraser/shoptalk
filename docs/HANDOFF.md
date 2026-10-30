@@ -1,238 +1,178 @@
-# Delightfully.ai — r9 fixes verified; final independent review outstanding
+# Delightfully.ai — review follow-up committed locally; packages unchanged
 
-_Last updated: 2026-10-29 PDT, for the user-requested local fix commits after fresh verification._
+_Last updated: 2026-10-29 PDT, for the user-requested local commits after the drafted follow-up messages._
 
 ## Current state — start here
 
-The actionable findings from both Opus HIGH adversarial reports are implemented,
-with regression/evidence matrices in both repositories' `docs/verification.md`.
-Supervisor verification passes, including the complete r9 backend and rebuilt
-Linux desktop package. The user subsequently requested **“make commits”** using
-the two drafted messages; this handoff is included in the local backend fix commit.
-**Final independent review is still outstanding; a local commit is not independent
-acceptance, and self-review/tests do not close that gate.**
+The remaining independent review **ran** against the requested committed code and
+returned **BLOCK**, not acceptance. It found a surviving numeric/citation-boundary
+P1 and stale desktop README artifact identities/count (P2). The user then requested
+“apply fixes”, then **“make commits”** after reviewing the two drafted messages.
+The bounded inline source/documentation follow-up is recorded in those local
+commits, with regression-first evidence. Fresh pre-commit verification passes
+**198 offline backend tests**, no skips. No new independent acceptance or packaged
+verification is claimed; a local commit does not overturn the review's BLOCK.
 
 - Backend: `/home/ktsg/school/cs160/final-project/cs160-delightfully-ai`, branch
-  `uv-fastapi`. The fix commit containing this handoff has parent
-  `fb8808a5c2580b05eebc2854970131fdd7146c18`; use `git log -1` / `git rev-parse HEAD`
-  for its exact ID. Title: `fix: harden answer validation and request finalization`.
+  `uv-fastapi`. The follow-up commit containing this handoff has parent
+  **`1267f61edca5ec2b45f6a2faa2bd66cc5a9014d3`**; resolve its exact ID with
+  `git log -1` / `git rev-parse HEAD`. Title:
+  `fix: enforce full-source token coverage in numeric citations`.
+  Earlier original commit `fb8808a5c2580b05eebc2854970131fdd7146c18` is preserved.
 - Desktop: sibling `/home/ktsg/school/cs160/final-project/delightfully-desktop`,
-  `poc`, fix commit **`f7aa167bf95bc733b49cedb931280c385f2d528a`**
-  (`fix: address native permission, cost, and lifecycle gaps`), parent
-  `60108f9ee4b261cab11bf90650183f2c1077544d`. Original commits remain in history.
-- Backend fix source/tests/docs and saved plan are tracked by the requested commit.
-  Desktop fix commit includes 16 modified + 2 new files (`permissions.rs` and
-  `write-build-manifest.test.mjs`). All original source paths are preserved;
-  generated artifacts, credentials, models, recordings and databases stay ignored.
-  Earlier uncommitted/index-empty statements are pre-commit checkpoint history.
-- No branch switch/reset/clean/stash/amend/history rewrite, push, package install/
-  deployment, credentials access or research integration. The user explicitly
-  authorized the local staging/commits; no worker owns either repository.
-- Read `../AGENTS.md`, `CLAUDE.md`, current READMEs/verification files,
-  [protocol contract](poc-contract.md), and
-  [fix plan](superpowers/plans/2026-10-28-opus-adversarial-fixes.md).
-  Historical [desktop POC plan](superpowers/plans/2026-10-27-disposable-desktop-poc.md)
-  and [execution prompt](superpowers/plans/2026-10-27-disposable-desktop-poc-execution-prompt.md)
-  retain design context; this current checkpoint overrides stale pause/commit/
-  artifact assertions. Do not restart old automatic workflows or foundation work.
+  branch `poc`, documentation follow-up
+  **`deab74f7a1f4ccb3b7b1950cbf9dd0bad7f8976f`**, parent
+  **`f7aa167bf95bc733b49cedb931280c385f2d528a`**; original `60108f9` remains.
+- Both checkouts were clean before the follow-up. Earlier original/fix commits
+  remain unchanged. The user explicitly authorized staging/local commits only;
+  no branch switch/reset/clean/stash/amend/push/deploy, and no further automatic
+  commits. No other workers own either tree; generated/private artifacts stay ignored.
+- Backend changes: `app/checks.py`, regressions in `tests/test_checks.py` and
+  `tests/test_pipeline.py`, and current contract/README/CLAUDE/verification/plan/
+  single HANDOFF state. Desktop changes: README and verification documentation
+  only; no desktop runtime, tests, configuration or resource changes.
+- Read `../AGENTS.md`, `CLAUDE.md`, current READMEs/verification documents,
+  [protocol contract](poc-contract.md), and the follow-up section in the saved
+  [Opus fix plan](superpowers/plans/2026-10-28-opus-adversarial-fixes.md).
+  Do not restart old automatic implementation/foundation workflows.
 
-## Permission and review history
+**Important artifact boundary:** immutable backend **r9 and the existing desktop
+package do not contain this new citation-boundary fix**. They are unchanged,
+previously verified artifacts with the pre-follow-up implementation. Do not claim
+that current source matches their bytecode or that their prior smoke evidence
+verifies the source follow-up. No rebuild/staging/install/smoke was performed.
 
-The user requested “fix all findings”, paused after writing the fix plan, then
-explicitly resumed. Bounded workflow `9a5d5e67-a084-4615-b2e0-72189a8a12e6` ran
-one backend and one desktop writer, then desktop artifact reconciliation. No
-child delegation; writers never edited each other's repository or this handoff.
+## Independent review and corrected findings
 
-The final Opus HIGH review failed **HTTP 402** before a review was produced:
-65,536 output-token reservation versus 63,828 remaining review-provider allowance.
-No billing/key settings were changed. The user then explicitly selected **“Approve
-a different reviewer”** (GPT-6.1-sol) and **“finish the task”**. The resumed tool
-set no longer exposes native subagent delegation, so that approved alternate
-could not be launched. No alternate CLI/SDK/provider workaround or fake review
-was used. **There is no post-fix independent-review report or Opus acceptance.**
-Supervisor source inspection/self-review and test execution are recorded as such.
+One native reviewer used the approved exact model `openrouter/openai/gpt-6.1-sol`.
+No CLI/model fallback, new implementation workers or review loop was launched.
+Its tools were read/search-only; the supervisor supplied complete committed diffs
+and initial/final ref/parent/branch/clean-status snapshots. Reviewer source analysis
+is independent; Git capture is supervisor evidence. The reviewer ran no commands,
+tests, API calls, GUI, model inference or fixes.
 
-Original Opus reviews: retained session output directory
-`/home/ktsg/.pi/agent/sessions/--home-ktsg-school-cs160-final-project-cs160-delightfully-ai--/subagent-artifacts/outputs/7f650531-a454-4f14-a148-edba36f77cec/`,
-files `opus-high-backend-adversarial-review.md` and
-`opus-high-desktop-adversarial-review.md`. Implementation reports are under the
-same output parent, directory `9a5d5e67-a084-4615-b2e0-72189a8a12e6/`:
-`backend-opus-fixes.md`, `desktop-opus-fixes.md`, `desktop-opus-final-integration.md`.
-Repository verification documents retain the durable ID→test/disposition summary.
-Do not rely on `/tmp` helpers surviving; several old worker helpers were absent
-on the final session and all necessary checks were reconstructed/rerun.
+Full review report:
+`/home/ktsg/.pi/agent/sessions/--home-ktsg-school-cs160-final-project-cs160-delightfully-ai--/subagent-artifacts/outputs/1a70417a-27f8-4483-9253-892577e3c6b4/reviews/gpt-6.1-sol-final-committed-opus-fixes-review.md`.
+Supervisor-supplied diff/metadata artifacts:
+`/tmp/delightfully-final-review-1a70417a-cKXNAT/` (temporary, not durable authority).
 
-### Spending and safety boundaries remain unchanged
+### P1 — surviving B-P1-1 / complete-identifier B-P2-4
 
-- **ZERO new application/vendor/eval calls.** Historical application smoke totals:
-  **USD 0.000413734 actual / six attempts / USD 0.06 conservative reservation**,
-  against historical USD 1 total authorization. Paid calls remain stopped; unused
-  budget is not renewed permission. Review-provider quota is separate from these
-  application totals. Never read/print `.env`, credentials or account-management URLs.
-- No model/browser downloads, global/privileged installs, real worker material,
-  held-out tuning, shared milestone integration or fabricated human/release checks.
-  The already-approved base.en may be used only for local synthetic tests.
-- Preserve exact direct Jev `jev-1.13.0`, OpenRouter request `typesafe/jev-1.13` /
-  expected `typesafe/jev-1.13-20260917`, direct Claude pin, and the separately
-  approved mutable Haiku OR alias `anthropic/claude-haiku-5.5`. No ID normalization,
-  fallback, model substitution or relaxed validation. All demo corpus values are
-  invented; sources/checks are not maintenance guidance or safety certification.
+A valid citation could select only `4 quarts` from inside source `4.4 quarts`,
+or `12` from `M12`, so tokenizing the sliced evidence manufactured a matching
+shorter atom. The in-memory pipeline regression reproduced a wrong `9 ft-lb`
+answer becoming PASS from a valid suffix citation inside fictional `7.9 ft-lb`.
 
-## Findings closed by code/tests/documentation
+`app/checks.py` now tokenizes the **full original source**, requiring a supporting
+citation range to cover the entire numeric/identifier atom and any unit supplied
+by the answer. A bare atom may omit the source unit when the answer omits it.
+Citation text/ranges and wire fields remain exact and unchanged. Each contributing
+native block still needs its own complete supporting evidence, in citation/quantity
+order; partial spans cannot assemble a new atom/unit or borrow another block's
+support. Finite numeric/context grammar remains conservative, not universal NLP
+or safety certification.
 
-Complete test names and RED→GREEN commands are in both verification files.
+Three new checks tests cover eight invalid decimal/code/sign/unit slices, six
+complete narrow-citation controls, and native-block/partial-citation isolation.
+One in-memory real-pipeline/FTS/logging regression proves two blocked drafts,
+FAIL/verbatim source, no verifier submission and retained usage. No external
+model/provider is used by these regressions.
 
-- **Backend B-P1-1, B-P2-4:** exact whole numeric/code token matching, not decimal/
-  identifier fragments; block unsupported Unicode/fraction/spelled/multiplier/
-  ordinal forms. Native block evidence remains isolated; clean exact controls pass.
-- **B-P2-1:** allowlist only validated citation wire fields, retaining all required
-  range/text/title/index checks while ignoring additive provider metadata.
-- **B-P2-2, B-P3-2:** distinguish per-attempt ceiling from total deadline; exactly
-  one temporary retry within total budget, no retry on cancellation/invalid replies;
-  every actual attempt retains known-or-null usage, including failure paths.
-- **B-P2-3, B-P3-3:** ambiguity before procedural hazard quotation; generic vehicle
-  words/determiners/shop-wide context no longer cause false foreign mismatches;
-  explicit wrong side/vehicle and positive whole-job binding remain guarded.
-- **B-P3-1:** shared cancellation/result/log finalization; accepted cancellation
-  cannot return/log PASS, new post-final cancel returns false. Preserve one row,
-  replay isolation, late-worker busy lease, transcription deadline/cancellation.
-- **B-P3-4, B-P3-5:** newline/list/semicolon claims count toward the limit; valid
-  generated NONE returns NONE; sanitized authenticated 404/405 envelopes; explicit
-  missing/unreadable dotenv now fails safely (`None` remains optional/no cwd search);
-  versioned owned-index identity rebuilds only the index, not logs/unrelated DBs.
-- **Desktop D-P1-1:** actual builder registers microphone-only trusted-local-main
-  policy, denying other permissions/origins/windows. Linux Record is explicit
-  in-app consent, not a promised OS dialog or proof recording works on hardware.
-- **D-P2-1:** empty HTTP-200 usage is known zero, guaranteed pre-work errors do not
-  contaminate totals; distinguish pre-submit cancellation from stale/transport
-  failures, which remain unknown when billing cannot be determined.
-- **D-P3-1 through D-P3-5:** settled/false-cancel feedback, stale-content/known-usage
-  preservation, correct backend/model/no-speech recovery, and truthful limited
-  zeroization wording. Previous deferred missing-model recovery text is fixed.
-- **Desktop test/residual observations:** transient health retry; nonblocking exit
-  cleanup; local never-submitted cancellation avoids unused backend reservations;
-  correctly named readiness-timeout test; scripts/tests/examples included in public
-  build identity; real Rust-host model-present ready-only-stdout proof.
-- **Additional supervisor correction:** the new exit callback originally prevented
-  the follow-up ExitRequested raised by its own `app.exit(0)`. The new real exit
-  decision regression failed first (WaitForCleanup instead of Allow). Atomic cleanup
-  completion now allows follow-up exit while duplicates wait during cleanup. Full
-  tests/Clippy, final desktop rebuild and extracted checks pass. Actual GUI close
-  remains external; this is policy/source/build evidence, not a window test.
+### P2 — desktop README identity/count inconsistency
 
-Documented rulings: the bounded 2-second UI status-poll lag is fail-closed UX delay,
-not a demonstrated content/orphan/cost bug. Dev/install data sharing is explicitly
-warned about, not a new product-layout requirement. Manifest integrity is relative
-to the selected local manifest, not signature/authorship trust. The old bootstrap
-test exercised readiness timeout, not writer backpressure; the claim was corrected,
-not fabricated. GIL starvation was cleared by the original reviewer experiment,
-not a defect fixed here. Transport failure after submission commitment can leave a
-session-bounded cancellation reservation; the no-expiry/1024-UUID contract remains.
-Finite numeric/context grammar can refuse valid paraphrases and is not universal
-semantic recognition. No original actionable code finding is silently deferred.
+The current README section now names the **final supervisor** desktop deb/build
+manifest hashes below and **35 unique Rust tests**, not the earlier worker
+package/count. No rebuild is needed to correct the prose; the backend follow-up
+still requires a future separately authorized package revision to be distributed.
 
-## Current artifacts — r9 backend plus final rebuilt desktop
+### Follow-up exit correction
 
-| Item | Identity |
+The reviewer inspected the final registered Tauri ExitRequested/Exit callbacks,
+Acquire/Release completion signal, background cleanup and
+`completed_cleanup_allows_the_follow_up_exit_request`. It found that duplicates
+wait during cleanup and the follow-up exit is allowed after completion. This is
+source/regression quality evidence, not actual GUI/window-close execution. No
+additional exit or desktop runtime changes were made in this follow-up.
+
+Other original corrections were supported at source/regression-inspection level;
+the full review and both verification matrices preserve their individual IDs.
+The earlier Opus HTTP402/native-unavailable statements describe history: native
+GPT-6.1-sol review has now completed, but its BLOCK verdict is not retroactively
+converted into acceptance by these supervisor fixes.
+
+## Fresh follow-up verification
+
+Selected existing interpreter: CPython **3.13.15**, SQLite **3.53.1**, FTS5 checked.
+No dependency installation/sync or vendor keys required.
+
+| Command/check | Actual result |
+| --- | --- |
+| `.venv/bin/python -W error::ResourceWarning -m unittest tests.test_checks tests.test_pipeline.PipelineTests.test_mid_token_citation_is_blocked_before_semantic_verification` before runtime fix | **RED: 18 tests, 9 failures**, no errors; eight valid citation-slice subcases plus pipeline PASS instead of FAIL |
+| `.venv/bin/python -W error::ResourceWarning -m unittest tests.test_checks tests.test_pipeline` after fix | **44 tests / 0.742 s / OK** |
+| `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -t .` | **198 tests / 21.261 s / OK**, no skips (fresh pre-commit run; prior post-format run 21.791 s) |
+| Configured Ruff/Ty LSP on the three changed Python files | Ruff 0 diagnostics; Ty 0 errors/warnings, six unused test-fixture-parameter hints |
+
+Ruff/Ty CLI checks and `ruff format --check` pass on all three changed Python
+files; `git diff --check` passes in both repositories. Two initial wrapping-only
+Ruff findings were corrected before the final full suite/diagnostics. Exact
+commands/results are recorded in `docs/verification.md`.
+These are offline tests with in-memory/loopback fake boundaries and disposable
+data, not live application API or evaluation calls. Desktop suites, builds,
+packaged/native-host/audio/GUI smokes and old completed workflows were not rerun.
+
+## Existing artifacts — unchanged, pre-citation-boundary follow-up
+
+| Item | Existing identity |
 | --- | --- |
 | Backend manifest | `/home/ktsg/.local/share/delightfully-poc/artifacts/backend-application-linux-x86_64-r9/manifest.json` |
-| Manifest SHA256 | `2afdb73a881908f5f97e0bd21c9b299bcb52f9877b0eed07a7924a4345d0e355` |
+| Backend manifest SHA256 | `2afdb73a881908f5f97e0bd21c9b299bcb52f9877b0eed07a7924a4345d0e355` |
 | Backend executable SHA256 | `19f94bef4d3b35a2144030a3f10bc9c2b11bc6f8b3a55b831046ea766a616a99` |
-| Whole backend onedir | Adjacent `dist/delightfully-backend/`; **240 files**, executable + complete `_internal/` mandatory |
-| Desktop executable | `../delightfully-desktop/src-tauri/target/release/delightfully-desktop`, **13,628,544 bytes**, SHA256 `236bc6ab29c5a49a9fb5e32c8de814d3be42931ff44f5ebd82c5fa077a622126` |
-| Desktop deb | `../delightfully-desktop/src-tauri/target/release/bundle/deb/Delightfully POC_0.1.0_amd64.deb`, **52,127,904 bytes**, SHA256 `afc31560b28955e037312ca6071d51d735c4c0ce05769ad5c95f49a7a787e76f` |
+| Whole backend onedir | Adjacent `dist/delightfully-backend/`, 240 files; complete `_internal/` mandatory |
+| Desktop executable | `../delightfully-desktop/src-tauri/target/release/delightfully-desktop`, SHA256 `236bc6ab29c5a49a9fb5e32c8de814d3be42931ff44f5ebd82c5fa077a622126` |
+| Desktop deb | `../delightfully-desktop/src-tauri/target/release/bundle/deb/Delightfully POC_0.1.0_amd64.deb`, SHA256 `afc31560b28955e037312ca6071d51d735c4c0ce05769ad5c95f49a7a787e76f` |
 | Desktop build manifest | `../delightfully-desktop/src-tauri/target/release/build-manifest.json`, SHA256 `e062e7b98b16bd6d2ccfd1bf7aa13d293549d282f5ffc0f6f9a3c22f9bdb65e7` |
 
-R8 was built then superseded after a further numeric-code regression; r7/r8/r9
-backend roots remain immutable. Final desktop was rebuilt again after the exit
-correction; old worker desktop hashes are historical, not current. All 240 backend
-paths + manifest, 878 notices and 50 public build inputs match current source/
-staged/extracted resources. All 16 app modules + __main__ packaged code objects
-match current source. Exact desktop ELF difference is only Tauri's UNK→DEB marker.
-No model, credential, recording, database or evaluation/test dataset is bundled.
+Prior recorded r9 evidence: 194 offline tests; 54 Vitest + 5 script tests, 35 unique
+Rust tests, 4 browser/mock E2Es; read-only extracted 240 backend paths + manifest,
+878 notices and 50 public build inputs; bytecode/source identity **at that earlier
+checkpoint**; real Rust-host default/model-present synthetic non-speech rejection,
+ready-only stdout, normal stop/reap and parent SIGKILL/EOF. These checks were not
+repeated or relabelled as proof of the new source. Both repositories' verification
+documents retain the actual historical commands, hashes, limits and findings.
 
-Existing approved model:
-`/home/ktsg/.local/share/delightfully-poc/models/ggml-base.en.bin`,
-SHA256 `a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002`,
+Existing approved model remains outside Git/package:
+`/home/ktsg/.local/share/delightfully-poc/models/ggml-base.en.bin`, SHA256
+`a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002`,
 147,964,211 bytes, upstream revision `5359861c739e955e79d9a303bcbc70fb988958b1`.
-Used in place for synthetic tests; no copy/download/provisioning. Desktop's normal
-fixed model path/manual provisioning instructions remain in its README.
+It was not loaded, copied, provisioned or downloaded for this follow-up.
 
-## Four evidence categories / supervisor fresh commands
+## Spending, privacy and remaining gates
 
-1. **Offline:** `uv run --locked python -W error::ResourceWarning -m unittest
-   discover -s tests -t .` → **194 tests / 21.871 s / OK**, no skips. Desktop
-   `pnpm check`, `pnpm test`, `pnpm test:native`, desktop-feature `cargo test --lib`
-   → **54 Vitest + 5 script tests, 35 unique Rust tests** (31 default + 4 feature-only),
-   0 Svelte errors/warnings. Existing-Chromium `pnpm test:e2e` → **4 browser/mock
-   E2Es**. Configured Ruff/Ty LSP on 16 changed Python files: 0 errors/warnings,
-   Ty 21 hints. Rust fmt/Clippy passed. Rust LSP could not start: active toolchain
-   lacks rust-analyzer and mise fallback recurses. Install the proper component or
-   update its command in `pi-lsp.json`; no toolchain/config change was made here,
-   and CLI checks are not relabelled LSP evidence. Screenshot inspected with explicit DEMO,
-   synthetic warnings, transcript review/separate Ask and incomplete fixture cost.
-2. **Packaged/audio:** supervisor ran backend read-only packaged smoke, then final
-   `CARGO_NET_OFFLINE=true pnpm tauri build -- --locked`, `pnpm manifest:build`,
-   fresh deb extraction/read-only chmod and `scripts/verify_native_host.py` with
-   compiled Rust `backend_probe`, both no-model and explicit existing model. PASS:
-   unrelated cwd, no Python on native PATH, empty keys/trap settings ignored,
-   index/NONE/errors/cancel, five/seven metadata-only rows, unrelated DB preserved,
-   normal stop/reap and parent SIGKILL/backend EOF 0, ready-only stdout. Synthetic
-   cold/warm/silence were rejected as no speech, not successful human transcription.
-   Final normal-stop timings **1343.9/1023.5/99.3 ms**; parent-SIGKILL mode
-   **1240.7/1032.3/100.3 ms**. Integrity/source-bytecode proofs passed before/after.
-   No GUI/Tauri IPC/mic/human-speech/macOS/Metal/other-Linux evidence. Earlier actual
-   GTK init failures remain failures; no new GUI attempt or install.
-3. **Live models:** unchanged historical exact OR Jev/NONE/hazard evidence only.
-   Normal live generation ended FAIL/unconfirmed and never reached verifier; raw
-   drafts/reasons were lost, cause remains unknown. No offline fix is a live fix
-   claim. Zero new application/eval calls; paid calls stopped.
-4. **Research:** corpus/prompts/profiles/questions/results/locks unchanged; no human
-   consent/labels/recordings/split/freeze/grading or branch integration fabricated.
-   Synthetic single-author engineering tests are not user research or safety proof.
-
-Fresh pre-commit repeats passed: backend **194 tests / 21.141 s / OK**, no skips;
-all desktop check/54 Vitest/5 script/35 unique Rust/real-host/4 browser suites passed
-again. No production code changed after those runs. Pre-commit logs are temporary
-under `/tmp/delightfully-opus-commit-20261029/`.
-
-Fresh final evidence is temporary under `/tmp/delightfully-opus-final-20261029/`,
-with final extraction/proofs under `rebuilt/`; older `/tmp` files may be gone.
-Durable commands, exact identities and finding dispositions are in this handoff
-and both verification documents. Dependency/build/artifact files stay ignored.
-
-## Remaining actions / safe next pickup
-
-- Run only the remaining fresh independent review when native delegation becomes
-  available. User explicitly approved GPT-6.1-sol after the Opus quota error; do
-  not silently change CLIs/keys/quotas or rerun completed workers. Check final code
-  and the additional exit regression, not obsolete r7/worker desktop hashes.
-- Verify GUI/IPC/microphone/consented speech/window close on an accessible host;
-  macOS/Metal/portability require real targets. Typed setup and normalized upload
-  remain fallbacks, not claims of a passed physical voice path.
-- Keep application paid calls stopped. Any future live diagnosis needs explicit
-  direction within recorded cumulative gates, exact profiles and privacy-safe logs.
-- Resolve seven documented upstream notice-file gaps/legal audit before release;
-  this unsigned, uninstalled local build is not redistribution clearance.
-- Complete original human research steps below through the required protocol.
-- The user separately requested the two local fix commits after “finish the task”.
-  Preserve those commits and any later edits; no push or further automatic commits
-  are authorized. Final independent review remains open after these local commits.
-
-Routine checks from this backend directory:
-
-```bash
-uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t .
-cd ../delightfully-desktop
-pnpm check && pnpm test && pnpm test:native && pnpm test:host
-cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --features desktop --lib
-# Only on a GUI-equipped host; not verified here:
-pnpm tauri dev
-```
-
-Do not overwrite r9. A future backend rebuild needs a new outside-checkout revision
-and complete integrity staging/reverification. Never run paid `evals.first_signal`
-as setup. Original stopped automatic workflow stays stopped.
+- **ZERO new application/vendor/eval calls.** Historical spend remains **USD
+  0.000413734 actual / six attempts / USD 0.06 conservative reservation**. Paid
+  calls stay stopped; unused historical authorization is not new permission.
+  Review-provider quota is separate; no billing/key/limit changes occurred.
+- Never read/print `.env`, credentials, held-out text or real worker audio. No
+  uploads, new models/browser/global installs, deployment or research integration.
+- Preserve exact direct Jev `jev-1.13.0`, OR request `typesafe/jev-1.13` / expected
+  `typesafe/jev-1.13-20260917`, direct Claude pin, and separately approved mutable
+  `anthropic/claude-haiku-5.5` OR alias. No normalization/fallback/substitution.
+- Synthetic corpus values are invented. Citation/source/automated verification
+  does not make them real maintenance guidance or safety certification.
+- User authorized these two fixes and subsequently the two drafted local commits,
+  not automatic new review/build/live loops or further commits. If requested,
+  obtain fresh independent review of this follow-up. A
+  future package needs the next unused immutable outside-checkout revision and
+  complete staging/integrity verification; never overwrite r9 or older builds.
+- Physical GUI/Tauri IPC/microphone/consented speech/window close, macOS/Metal and
+  other-Linux portability remain unverified. Historical normal live FAIL and
+  unreached verifier cause/compatibility remain unresolved. No offline fix is a
+  live-success claim.
+- Seven upstream notice-file gaps/legal redistribution audit remain open; unsigned
+  uninstalled packages are not release clearance. Existing Rust/frontend LSP gaps
+  are not closed by Python diagnostics or historical CLI checks.
+- Original human research/consent/labels/recordings/split/freeze/grading and shared
+  branch coordination remain separate. No research payloads or results changed.
 
 ## Historical research block (verbatim retained from pre-existing local handoff)
 
@@ -279,7 +219,7 @@ See [`superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md`](sup
 
 ## Completion categories remain separate
 
-Original actionable findings have verified code/test/documentation dispositions.
-Supervisor source inspection and execution are not fresh independent acceptance.
-Final independent review, physical GUI/audio, live generated/verifier compatibility,
-legal release and original human research completion remain explicitly open.
+Independent review completed with BLOCK; its two actionable findings now have
+supervisor source/test/documentation corrections. Follow-up independent acceptance
+and packaging are not performed. Physical GUI/audio, live generated/verifier
+compatibility, legal release and original human research remain explicitly open.

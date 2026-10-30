@@ -8,26 +8,32 @@ It is a spike, not input to the team's idea selection. The remote is the private
 
 ## Current POC checkout (`uv-fastapi`, Opus fixes verified 2026-10-29)
 
-User resumed “fix all findings” under
-`docs/superpowers/plans/2026-10-28-opus-adversarial-fixes.md`, not the old stopped
-workflow/foundation. All actionable original findings have implementation/test or
-documentation dispositions; supervisor full suites and rebuilt/extracted r9 package
-verification pass. The user explicitly requested local fix commits after the
-drafted messages; backend/desktop fixes are recorded locally, with generated
-artifacts/models/credentials ignored. **Final independent review remains open.**
-Opus failed HTTP402; the user approved GPT-6.1-sol instead, but
-native delegation is unavailable in the latest tool set. No CLI/model fallback or
-independent acceptance was fabricated. Read `docs/poc-contract.md`, current README,
-`docs/verification.md` and single HANDOFF. No workers own either tree now. Preserve
-backend commit `fb8808a5c2580b05eebc2854970131fdd7146c18`, desktop `60108f9`, and all
-new user work. Local staging/commits were explicitly requested; no branch/history/
-reset/clean/stash/amend/push/deploy. Preserve both original and fix commits.
+The original “fix all findings” work and local fix commits are preserved. Native
+GPT-6.1-sol independent source review subsequently ran against backend **`1267f61`**
+and desktop **`f7aa167`**, with **BLOCK**: valid mid-token citation slices still
+bypassed numeric checking (B-P1-1/B-P2-4); desktop README named superseded final
+hashes/count (P2). The final follow-up exit correction was supported at source level.
+No reviewer execution/GUI acceptance was fabricated; Git diffs/status evidence was
+supervisor supplied to the read-only reviewer. The user then requested “apply fixes”.
+A bounded source/documentation follow-up now corrects those issues. After reviewing
+the drafted messages, the user requested local commits: this backend follow-up has
+parent `1267f61`; desktop documentation is `deab74f` (parent `f7aa167`). No new
+independent acceptance. Do not restart the old workflow/foundation, spawn workers,
+make further commits, rebuild/stage artifacts, push or deploy without authorization.
+Read `docs/poc-contract.md`, current README, `docs/verification.md`, single HANDOFF
+and the follow-up section in the saved Opus fix plan. No other workers own either
+tree. Preserve backend `1267f61`, desktop `f7aa167`, both original parents and all
+user work; no branch/history/reset/clean/stash/amend.
 
-**194 offline tests pass**, no skips; current immutable backend application **r9**
-has all-path/source-bytecode/read-only/outside-checkout/empty-key smoke evidence.
-Approved local base.en synthetic PCM yields cold/warm 422 non-speech rejection;
-not GUI/microphone/human speech/macOS or live-provider proof. R7 and earlier builds
-remain untouched. Full commands/hashes/findings mapping are in verification.md.
+**198 offline source tests pass**, no skips. Full-source token matching now requires
+a supporting citation to cover the complete atom and any answer-supplied unit;
+valid mid-token decimal/code/sign/unit slices cannot manufacture matching values.
+Configured Ruff/Ty LSP has no errors/warnings (six test-fixture hints).
+Immutable backend application **r9 and the desktop package do not contain this
+follow-up**; their earlier all-path/source-bytecode/read-only/empty-key/synthetic
+PCM smoke evidence is historical, not proof of current source packaging. Neither
+artifact was rebuilt or mutated. No new GUI/audio/live/model calls or downloads.
+Full commands/hashes/findings mapping are in verification.md.
 
 Corrections retain exact Jev/model/probability/source/privacy/quantity/deadline
 guarantees, no runtime fake fallback: complete numeric/code tokens, unsupported

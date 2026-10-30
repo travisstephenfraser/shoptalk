@@ -191,6 +191,106 @@ class AnswerChecksTests(unittest.TestCase):
         )
         self.assertIn("number_or_unit_mismatch", check_answer(split, sources))
 
+    def test_citation_slices_cannot_create_numeric_or_identifier_atoms(self):
+        cases = (
+            ("Add 4.4 quarts of 5W-30.", "4 quarts", "Add 4 quarts."),
+            ("Add 4.4 quarts.", "4", "Add 4."),
+            ("Use 5W-30.", "30", "Use 30."),
+            ("Use M12 bolts.", "12 bolts", "Use 12 bolts."),
+            ("Use M12 bolts.", "M1", "Use M1."),
+            ("Use X.Y-58 screws.", "58 screws", "Use 58 screws."),
+            ("Use -58 ft-lb.", "58 ft-lb", "Use 58 ft-lb."),
+            ("Use 58 ft-lb.", "58 ft", "Use 58 ft."),
+        )
+        for source, cited, answer in cases:
+            with self.subTest(source=source, cited=cited):
+                start = source.index(cited)
+                content = [
+                    {
+                        "type": "text",
+                        "text": answer,
+                        "citations": [
+                            {
+                                "type": "char_location",
+                                "document_index": 0,
+                                "start_char_index": start,
+                                "end_char_index": start + len(cited),
+                                "cited_text": cited,
+                            }
+                        ],
+                    }
+                ]
+                sources = [{"id": "demo#1", "text": source}]
+                # These are valid source slices, not malformed citations.
+                self.assertEqual(
+                    checks.citation_spans(content[0], sources)[0][1], cited
+                )
+                self.assertIn("number_or_unit_mismatch", check_answer(content, sources))
+
+    def test_narrow_citations_covering_complete_source_quantities_still_pass(self):
+        source = "Add 4.4 quarts of 5W-30. Use M12 bolts at 7.9 ft-lb."
+        sources = [{"id": "demo#1", "text": source}]
+        for cited, answer in (
+            ("4.4 quarts", "Add 4.4 quarts."),
+            ("4.4", "Use 4.4."),
+            ("5W-30", "Use 5W-30."),
+            ("M12 bolts", "Use M12 bolts."),
+            ("M12", "Use M12."),
+            ("7.9 ft-lb", "Use 7.9 ft-lb."),
+        ):
+            with self.subTest(cited=cited):
+                start = source.index(cited)
+                content = [
+                    {
+                        "type": "text",
+                        "text": answer,
+                        "citations": [
+                            {
+                                "type": "char_location",
+                                "document_index": 0,
+                                "start_char_index": start,
+                                "end_char_index": start + len(cited),
+                                "cited_text": cited,
+                            }
+                        ],
+                    }
+                ]
+                self.assertEqual(check_answer(content, sources), [])
+
+    def test_each_native_block_must_cite_the_complete_source_quantity(self):
+        source = "Add 4.4 quarts."
+        sources = [{"id": "demo#1", "text": source}]
+
+        def native(text, start, end):
+            return {
+                "type": "text",
+                "text": text,
+                "citations": [
+                    {
+                        "type": "char_location",
+                        "document_index": 0,
+                        "start_char_index": start,
+                        "end_char_index": end,
+                        "cited_text": source[start:end],
+                    }
+                ],
+            }
+
+        complete = [native("Add 4.", 4, 14), native("4 quarts.", 4, 14)]
+        self.assertEqual(check_answer(complete, sources), [])
+        for incomplete in (
+            [native("Add 4.", 4, 14), native("4 quarts.", 6, 14)],
+            [native("Add 4.", 4, 5), native("4 quarts.", 4, 14)],
+        ):
+            with self.subTest(content=incomplete):
+                self.assertIn(
+                    "number_or_unit_mismatch", check_answer(incomplete, sources)
+                )
+        # Separate partial citations cannot assemble an atom absent from either.
+        content = [native("Add 4.4 quarts.", 4, 5)]
+        content[0]["citations"] += native("unused", 6, 14)["citations"]
+        self.assertIn("number_or_unit_mismatch", check_answer(content, sources))
+
     def test_newline_list_and_semicolon_bound_claims(self):
         for text in (
             "Keep clean\nUse gloves\nStop safely",

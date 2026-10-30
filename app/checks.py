@@ -111,11 +111,17 @@ def check_answer(content: list[dict], sources: list[dict]) -> list[str]:
     offset = 0
     for block in content:
         end = offset + len(block["text"])
-        quoted = " ".join(t for _, t in citation_spans(block, sources))
-        # Match complete quantities across native block boundaries, but require
-        # each contributing block's own citations to support the whole quantity.
-        # Preserve within-block quantity order; other claims cannot lend numbers.
-        cited_quantities = list(NUMBER.finditer(quoted))
+        # Tokenize original sources: slicing a citation inside 4.4 or M12 must
+        # not create a new 4 or 12 atom. Each supporting range must cover the
+        # complete atom, plus the complete unit when the answer supplies one.
+        # Preserve citation/quantity order and each native block's own evidence.
+        cited_quantities = [
+            (quantity, citation["end_char_index"])
+            for citation, _ in citation_spans(block, sources)
+            for quantity in NUMBER.finditer(sources[citation["document_index"]]["text"])
+            if citation["start_char_index"] <= quantity.start("atom")
+            and quantity.end("atom") <= citation["end_char_index"]
+        ]
         cursor = 0
         for quantity in quantities:
             if not (
@@ -128,9 +134,13 @@ def check_answer(content: list[dict], sources: list[dict]) -> list[str]:
             ):
                 continue
             for i in range(cursor, len(cited_quantities)):
-                cited = cited_quantities[i]
+                cited, citation_end = cited_quantities[i]
                 if quantity.group("atom") == cited.group("atom") and (
-                    not quantity.group("unit") or quantity.group() == cited.group()
+                    not quantity.group("unit")
+                    or (
+                        quantity.group() == cited.group()
+                        and cited.end() <= citation_end
+                    )
                 ):
                     cursor = i + 1
                     break

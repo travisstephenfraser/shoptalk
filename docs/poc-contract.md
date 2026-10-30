@@ -153,8 +153,12 @@ chosen by the UI. `source_id` links to `sources[].chunk_id`. `document_title` ma
 null. Preserve all offset/text fields. The pipeline checks exact supplied-text
 ranges and numbers/units, then per-claim support/responsiveness. These checks are
 conservative: numeric atoms/identifiers (e.g. `4.4`, `5W-30`, `M12`) must match
-complete tokens in each contributing block's own cited evidence, in order. A decimal
-or identifier fragment cannot lend a number. Supplied units must match exactly;
+complete tokens parsed from the full original source, in each contributing block's
+own cited evidence and in citation/quantity order. The supporting range must cover
+the entire source atom and any unit supplied by the answer; a valid range starting
+or ending inside a decimal, identifier or claimed unit cannot create a shorter
+matching quantity. A bare atom may omit the source's unit when the answer omits it.
+Supplied units must match exactly;
 unsupported Unicode numeric/fraction/sign forms, uncovered digits and a fixed
 spelled quantity/multiplier/ordinal denylist block before semantic verification.
 Sentence, newline/list and semicolon boundaries count toward the two-claim cap;

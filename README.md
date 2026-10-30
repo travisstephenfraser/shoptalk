@@ -2,16 +2,23 @@
 
 ## Current local desktop POC backend (verified 2026-10-29, `uv-fastapi`)
 
-The resumed “fix all findings” implementation is complete and recorded in the
-**user-requested local fix commit**; generated artifacts/models/credentials stay
-ignored. Supervisor verification passed **194 backend tests (21.871 s, no skips)** and the
-full desktop/native/extracted-package checks. Complete immutable **application r9**
-is integrated in the rebuilt desktop package; prior backend revisions are untouched.
-Protocol-v1 fields and exact model profiles are unchanged. **Final independent
-review is still outstanding:** Opus failed HTTP 402; the user approved an alternate
-reviewer, but native delegation was unavailable in the resumed tool set. Supervisor
-self-review is not independent acceptance. Exact fixes, commands, artifact identities
-and external gates: [`docs/verification.md`](docs/verification.md).
+The original Opus fixes are preserved in backend commit **`1267f61`** and desktop
+**`f7aa167`**. Native GPT-6.1-sol independent source review subsequently completed
+with **BLOCK**: valid mid-token citation ranges still bypassed the numeric gate,
+and desktop README named superseded artifact hashes. The user requested fixes;
+the bounded **user-requested local follow-up commit** now checks complete full-source
+tokens, with the desktop README corrected in sibling commit `deab74f`. Fresh
+pre-commit offline verification: **198 backend tests (21.261 s, no skips)**;
+focused tests and configured Python diagnostics also pass.
+No new independent acceptance is claimed.
+
+Complete immutable **application r9** remains the prior verified artifact integrated
+in the desktop package; **it does not contain this citation-boundary follow-up**.
+Neither artifact was rebuilt or changed. Protocol-v1 fields, exact model profiles
+and research material are unchanged. Prior desktop/native/extracted-package checks
+remain historical evidence, not verification of the new backend source. Exact
+review findings, commands, artifact identities and external gates:
+[`docs/verification.md`](docs/verification.md).
 
 Implemented: locked uv dependencies; authenticated loopback sidecar; real SQLite
 FTS5 → validated Jev pick → verbatim hazard/whole-job quote or cited generation →
@@ -42,8 +49,10 @@ leaves typed entry usable. Transcription requires review/edit then a separate As
 ### Corrected conservative behavior
 
 Numeric checking now compares complete numbers/identifiers (`4.4`, `5W-30`, `M12`),
-not decimal/code fragments. Each contributing native block must supply its own
-supporting citation. Unsupported Unicode/fraction forms, uncovered digits and
+not decimal/code fragments. Tokens are parsed in the **full original source**;
+a supporting citation must cover the complete atom and any claimed unit, so slicing
+inside `4.4`, `M12` or `ft-lb` cannot create a shorter matching value. Each contributing
+native block must supply its own supporting citation. Unsupported Unicode/fraction forms, uncovered digits and
 spelled quantities/multipliers/ordinals block; newline/list/semicolon claims count
 against the two-claim limit. These finite conservative rules can refuse valid
 paraphrases/formatting; they are not comprehensive language or safety recognition.

@@ -1,4 +1,93 @@
-# Backend Opus fixes — r9 supervisor verification (2026-10-29)
+# Backend citation-boundary follow-up — source verification (2026-10-29)
+
+## User-requested local follow-up commits — 2026-10-29
+
+After reviewing the drafted backend/desktop messages, the user requested “make
+commits”. Desktop documentation commit:
+**`deab74f7a1f4ccb3b7b1950cbf9dd0bad7f8976f`**, parent
+`f7aa167bf95bc733b49cedb931280c385f2d528a`. The backend follow-up commit containing
+this document has parent `1267f61edca5ec2b45f6a2faa2bd66cc5a9014d3`; resolve its
+exact ID with `git log -1`. Both earlier fix commits and original commits remain.
+
+Fresh pre-commit repeat: `.venv/bin/python -W error::ResourceWarning -m unittest
+discover -s tests -t .` → **198 tests / 21.261 s / OK**, no skips. Ruff check,
+format check and Ty check on all three changed Python files passed, as did both
+repositories' diff checks. No production code changed after those checks. Desktop
+suites/builds were not repeated for documentation-only changes. Local commits do
+not imply new independent acceptance, artifact rebuild, live call, deployment or
+research closure; no push is authorized/performed. Historical uncommitted-state
+statements below refer to pre-commit checkpoints.
+
+## Independent review outcome and user-authorized follow-up
+
+Native GPT-6.1-sol independently reviewed backend `1267f61` and desktop `f7aa167`
+with **BLOCK**: surviving B-P1-1/B-P2-4 allowed valid mid-token citation ranges to
+launder decimal/code fragments; desktop README's purported final hashes/count
+named the pre-exit-correction build (P2). The reviewer supported the final desktop
+exit policy by source/regression inspection, not GUI execution. Its read-only tools
+could not run Git/tests; complete committed diffs and clean ref/parent/status
+snapshots were supplied by the supervisor. Full report:
+`/home/ktsg/.pi/agent/sessions/--home-ktsg-school-cs160-final-project-cs160-delightfully-ai--/subagent-artifacts/outputs/1a70417a-27f8-4483-9253-892577e3c6b4/reviews/gpt-6.1-sol-final-committed-opus-fixes-review.md`.
+
+The user then requested “apply fixes”, followed by the drafted local commits
+recorded above. This inline follow-up preserves backend `1267f61`, desktop
+`f7aa167`, their parents and both branches. No delegation, push, dependency/model/
+browser download, artifact rebuild/staging, live application/provider/eval call or
+billing change. Credentials/held-out/real worker material were not accessed.
+Historical application spending is unchanged.
+
+### P1 correction / regression evidence
+
+`app/checks.py` now parses numeric/identifier tokens in the full original supplied
+source, not joined citation slices. A supporting citation must cover the complete
+source atom and, if the answer supplies a unit, that complete unit. A bare atom may
+omit the source unit. Each native block still supplies its own complete evidence;
+citation order, exact range/text checks, wire fields and conservative grammar stay
+unchanged. Separate partial citations cannot assemble a new atom/unit.
+
+New regressions:
+- `tests.test_checks.AnswerChecksTests.test_citation_slices_cannot_create_numeric_or_identifier_atoms`:
+  eight valid partial ranges covering decimal suffix/prefix, code suffix/prefix,
+  sign stripping and unit truncation must block.
+- `test_narrow_citations_covering_complete_source_quantities_still_pass`: six
+  complete narrow-citation/bare-atom controls pass.
+- `test_each_native_block_must_cite_the_complete_source_quantity`: split native
+  answer controls pass only with complete evidence in every contributing block;
+  partial citations cannot borrow from another block or combine fragments.
+- `tests.test_pipeline.PipelineTests.test_mid_token_citation_is_blocked_before_semantic_verification`:
+  real pipeline/FTS/logging with in-memory fake providers, two blocked drafts,
+  FAIL/verbatim fictional 7.9 source, no verifier submission, all usage retained.
+
+| Fresh command/check | Actual result |
+| --- | --- |
+| `.venv/bin/python` version / in-memory FTS5 check | CPython 3.13.15, SQLite 3.53.1, FTS5 available |
+| `.venv/bin/python -W error::ResourceWarning -m unittest tests.test_checks tests.test_pipeline.PipelineTests.test_mid_token_citation_is_blocked_before_semantic_verification` before runtime fix | **RED: 18 tests, 9 failures** (eight slice subcases and pipeline PASS instead of FAIL), no errors |
+| `.venv/bin/python -W error::ResourceWarning -m unittest tests.test_checks tests.test_pipeline` after runtime fix | **44 tests / 0.742 s / OK** |
+| `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -t .` | **198 tests / 21.540 s / OK**, no skips; final post-format repeat **198 / 21.791 s / OK**, no skips |
+| Configured Ruff/Ty LSP on `app/checks.py`, `tests/test_checks.py`, `tests/test_pipeline.py` | Ruff 0 diagnostics; Ty 0 errors/warnings, six unused-fixture-parameter hints |
+
+Final commands `ruff check app/checks.py tests/test_checks.py tests/test_pipeline.py`,
+`ruff format --check app/checks.py tests/test_checks.py tests/test_pipeline.py` and
+`ty check app/checks.py tests/test_checks.py tests/test_pipeline.py --python .venv/bin/python`
+all pass. Both repositories' `git diff --check` pass. Initial formatting check
+identified two wrapping changes, applied before the final full suite and LSP repeat.
+Offline tests use only in-memory/loopback fakes and
+disposable data; no live application/provider smoke or model inference was run.
+Desktop README P2 is documentation-only: corrected to the final supervisor deb
+`afc31560b28955e037312ca6071d51d735c4c0ce05769ad5c95f49a7a787e76f`, build manifest
+`e062e7b98b16bd6d2ccfd1bf7aa13d293549d282f5ffc0f6f9a3c22f9bdb65e7` and **35 unique
+Rust tests**. Desktop suites/builds were not rerun for prose changes.
+
+**Verification boundary:** this source correction is not in immutable **r9** or
+the existing desktop package. They remain untouched prior artifacts; no new
+packaged, live-provider, GUI/mic/speech/window-close, platform, legal or research
+acceptance. Fresh independent review of the follow-up is not run/claimed. Earlier
+“all original findings closed” and “review outstanding” text below describes the
+pre-review checkpoints and does not supersede this outcome.
+
+---
+
+# Historical r9 supervisor verification (2026-10-29)
 
 ## User-requested local fix commits — 2026-10-29
 

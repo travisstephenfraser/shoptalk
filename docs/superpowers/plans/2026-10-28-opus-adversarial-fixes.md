@@ -10,13 +10,50 @@
 
 **Spec:** User: “fix all findings”; `docs/poc-contract.md`, existing disposable-desktop POC plan/permission history and `docs/HANDOFF.md`. Review artifacts: session `7f650531-a454-4f14-a148-edba36f77cec`, `opus-high-backend-adversarial-review.md` and `opus-high-desktop-adversarial-review.md` under retained session outputs. Historical `docs/design.md` applies except for explicit POC decisions.
 
-## Execution ledger — updated 2026-10-29
+## Original execution ledger — pre-independent-review checkpoint (2026-10-29)
+
+The following package/test records describe the committed pre-follow-up source.
+Immutable r9 no longer matches current `app/checks.py`; the later review and
+user-authorized source fixes are recorded in the follow-up section below.
 
 - Tasks 1–3: backend findings implemented, regression-first; supervisor full suite **194 / 21.871 s / OK**. Complete immutable r9 (r8 superseded without mutation) matches current app bytecode and all bundled resources.
 - Task 4: desktop findings implemented; supervisor additionally found/fixed the cleanup follow-up exit veto via meaningful RED→GREEN. Final totals **54 Vitest + 5 script + 35 unique Rust + 4 browser/mock E2Es**; check/Clippy/build pass.
 - Task 5 implementation/package/supervisor checks: complete. Current desktop rebuilt after exit correction; exact read-only extracted r9/default/model-present/native-lifecycle/resource/public-input proofs pass. Both verification documents and single HANDOFF are current; original research block preserved verbatim.
-- **One acceptance gate remains:** fresh independent final review. Opus HIGH failed HTTP402 at the output reservation. User explicitly approved GPT-6.1-sol instead and requested finish, but native subagent delegation is absent from the resumed tool set. No alternate CLI or fake review; supervisor self-review is not independent acceptance. The review checkbox stays open.
+- Opus HIGH originally failed HTTP402. Native GPT-6.1-sol review subsequently completed against backend `1267f61` / desktop `f7aa167` with **BLOCK**, not acceptance. Follow-up fixes below have supervisor regression evidence only; no new independent acceptance or package rebuild.
 - Original commits preserved; the user subsequently requested the drafted local fix commits on 2026-10-29. Fresh pre-commit repeats passed (194 backend/21.141 s,54 Vitest+5 script+35 unique Rust+4 browser); committing does not close the independent-review gate. Zero new application calls/downloads, no push/deploy/research changes. Full finding→test and non-code/external rulings are in both `docs/verification.md` files and HANDOFF. Ephemeral old worker helpers disappeared; final checks were reconstructed, not inferred.
+
+## Independent-review follow-up — 2026-10-29
+
+The user requested “apply fixes” after the native GPT-6.1-sol final review of
+backend `1267f61` and desktop `f7aa167`. This is a bounded inline follow-up, not a
+restart of implementation/foundation workflows. Preserve both commits. The user
+subsequently approved the drafted local commits with “make commits”: desktop docs
+are `deab74f` (parent `f7aa167`); this backend commit has parent `1267f61`. No push,
+download, application/vendor smoke, billing change or artifact rebuild is
+authorized. The source-only review completed but **blocked acceptance**:
+B-P1-1/B-P2-4 still allow valid mid-token citation slices; desktop README's current
+identity/count section names the pre-exit-correction build. Review report:
+`/home/ktsg/.pi/agent/sessions/--home-ktsg-school-cs160-final-project-cs160-delightfully-ai--/subagent-artifacts/outputs/1a70417a-27f8-4483-9253-892577e3c6b4/reviews/gpt-6.1-sol-final-committed-opus-fixes-review.md`.
+
+- [x] Add failing checks and in-memory pipeline regressions for valid decimal/code
+  citation suffixes/prefixes, source-unit coverage, complete-token controls and
+  native-block evidence isolation; confirm deterministic rejection before verifier.
+- [x] In `app/checks.py`, tokenize full original sources and require each supporting
+  citation range to cover the complete atom and any unit claimed by the answer.
+  Preserve citation wire fields, exact text/ranges, per-block order and interfaces.
+- [x] Correct `../delightfully-desktop/README.md` current identities to final deb
+  `afc31560b28955e037312ca6071d51d735c4c0ce05769ad5c95f49a7a787e76f`,
+  build manifest `e062e7b98b16bd6d2ccfd1bf7aa13d293549d282f5ffc0f6f9a3c22f9bdb65e7`
+  and 35 unique Rust tests. No desktop runtime change or prose-only tests.
+- [x] Run focused and full backend offline tests, configured Python diagnostics and
+  diff checks. RED: 18 tests / nine failures; GREEN: 44 focused tests; final full
+  **198 / 21.791 s / OK**, no skips. Ruff/Ty CLI/format and both diff checks pass;
+  configured Ruff/Ty LSP has no errors/warnings (six test-fixture hints). Current
+  verification/HANDOFF/summaries record the result; r9 remains immutable and lacks
+  this follow-up source fix. No packaged/live/GUI re-verification or new independent
+  acceptance is inferred. A fresh pre-commit full repeat passed **198 / 21.261 s /
+  OK**, no skips; Ruff/Ty/format and both diff checks also passed. No production
+  code changed afterward; the user-requested commits do not close other gates.
 
 ## Global Constraints
 
@@ -102,7 +139,7 @@
 - [x] Integrity-stage the complete next verified backend manifest. Focused actual Rust-host NONE/setup/error/cancel checks first, empty credentials only; then full desktop checks/tests/browser mocks/native/build/notices/manifest.
 - [x] Extend headless Rust probe/harness with an explicit already-approved model path, no implicit copy/download. Real synthetic PCM must exercise lazy load/cold/warm or non-speech rejection while ready-only stdout and lifecycle remain intact. No human speech/GUI/mic claim.
 - [x] Fresh extracted deb/read-only resources, no Python on native host PATH, separate app data, all resource and public build-input hashes checked. Never mutate a running installation or old immutable backend revisions.
-- [ ] One fresh read-only independent final review against both original reports and the fix matrix. Original Opus HIGH attempt failed HTTP402; user approved GPT-6.1-sol instead, but native delegation is unavailable in the resumed tool set. **Still outstanding**, not waived or falsely replaced by supervisor self-review. No automatic paid/unbounded review loop.
+- [x] One fresh read-only independent final review against both original reports and the fix matrix. After original Opus HTTP402, approved native GPT-6.1-sol reviewed final commits `1267f61` / `f7aa167` and returned **BLOCK** for the citation-boundary P1 and README-identity P2. Review performed, acceptance not granted. See follow-up above; no automatic extra review loop.
 - [x] Supervisor reruns full suites/reproductions/diagnostics, inspects rendered browser output and artifact integrity, rewrites HANDOFF in place preserving original research/history/integrity block verbatim. No new commits/push unless requested.
 - [x] Final report maps every finding to fixed test/evidence or an explicit non-code/external limitation. No blanket “all fixed” if anything actionable remains.
 
