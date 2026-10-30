@@ -30,3 +30,6 @@ default-groups = ["test"]
 packages = ["app"]
 # Source wheels support the Python tests; the distributable runtime is the
 # explicit PyInstaller bundle, which includes corpus and prompts.
+
+[tool.ty.environment]
+python = "./.venv"

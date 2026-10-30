@@ -20,8 +20,10 @@ the drafted messages, the user requested local commits: this backend follow-up h
 parent `1267f61`; desktop documentation is `deab74f` (parent `f7aa167`). No new
 independent acceptance. Do not restart the old workflow/foundation, spawn workers,
 make further commits, rebuild/stage artifacts, push or deploy without authorization.
-Read `docs/poc-contract.md`, current README, `docs/verification.md`, single HANDOFF
-and the follow-up section in the saved Opus fix plan. No other workers own either
+Read `docs/poc-contract.md`, `docs/backend-guide.md`, `docs/verification.md`, single
+HANDOFF and the follow-up section in the saved Opus fix plan. `README.md` is the
+non-technical branch introduction; the earlier README is in
+`docs/historical-readme.md`. No other workers own either
 tree. Preserve backend `1267f61`, desktop `f7aa167`, both original parents and all
 user work; no branch/history/reset/clean/stash/amend.
 
@@ -65,7 +67,7 @@ for local synthetic tests. Supervisor owns final cross-repository acceptance.
 
 ## Historical research state
 
-Milestone 1 (first signal) ran on 2026-10-08, and Travis chose to continue on 2026-10-09. Milestone 2 (corpus and question sets) is being built on the branch `milestone-2` from the task breakdown in `docs/superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md`. As of 2026-10-11 the corpus (131 passages), the 175-row question pool, the anchor rows and the checks are built and committed. The split is not locked: Task 8 waits on Travis for a word that picks 20 labels to check, then a second word that locks the split. Tasks 9 (his anchor check), 10 (his recordings) and 11 (the write-up) follow. The progress ledger, with every ruling made along the way, is `.superpowers/sdd/2026-10-09-milestone-2-corpus-and-question-sets/progress.md` (ignored by git). `README.md` still describes milestone 2 as planned; Task 11 rewrites it. The build order is in `docs/design.md`. That run's rows and printed summary are in `docs/results/`, and `README.md` carries the numbers with their limits; when a number changes, change it in both.
+Milestone 1 (first signal) ran on 2026-10-08, and Travis chose to continue on 2026-10-09. Milestone 2 (corpus and question sets) is being built on the branch `milestone-2` from the task breakdown in `docs/superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md`. As of 2026-10-11 the corpus (131 passages), the 175-row question pool, the anchor rows and the checks are built and committed. The split is not locked: Task 8 waits on Travis for a word that picks 20 labels to check, then a second word that locks the split. Tasks 9 (his anchor check), 10 (his recordings) and 11 (the write-up) follow. The progress ledger, with every ruling made along the way, is `.superpowers/sdd/2026-10-09-milestone-2-corpus-and-question-sets/progress.md` (ignored by git). The earlier README's milestone-2 description and milestone-1 results are preserved in `docs/historical-readme.md`; the root README is now a non-technical branch introduction. Task 11's research write-up remains separate from that documentation move. The build order is in `docs/design.md`. That run's rows and printed summary are in `docs/results/`, and `docs/historical-readme.md` carries the historical numbers with their limits; when a number changes, keep its report and results consistent without relabelling historical evidence as current.
 
 ## Commands
 

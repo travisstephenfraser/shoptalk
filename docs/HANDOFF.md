@@ -1,39 +1,73 @@
-# Delightfully.ai — review follow-up committed locally; packages unchanged
+# Delightfully.ai — teammate README reorganized; source/packages unchanged
 
-_Last updated: 2026-10-29 PDT, for the user-requested local commits after the drafted follow-up messages._
+_Last updated: 2026-10-29 PDT, for the documentation-only README reorganization, stack explanation and quick start._
 
 ## Current state — start here
+
+The user requested a concise, non-technical introduction comparing this branch
+with `main`, with the remaining README content moved elsewhere. Follow-up requests
+add a plain-language stack/dependency explanation and a quick start:
+
+- Root [`README.md`](../README.md): teammate introduction, local-main comparison,
+  stack overview distinguishing runtime, test/build and indirect dependencies, and
+  uv setup/offline-test commands. The quick start assumes this branch is already
+  checked out and points to the separate desktop project for the interface.
+  No dependencies were added or changed by these documentation edits.
+- [`backend-guide.md`](backend-guide.md): the former current technical section,
+  including setup/build commands, provider configuration and limitations.
+- [`historical-readme.md`](historical-readme.md): the earlier milestone-1/2 README,
+  with results, limitations, plans and historical commands preserved.
+- Relative links were rebased for the moved documents; `CLAUDE.md` points to their
+  new locations. Commands in the guides still assume the repository root.
+
+This is documentation only, not a new implementation, test run, review, build or
+research result. The pre-existing local `pyproject.toml` change is not part of this
+work and is preserved. No commit, push, deployment, paid call or download is
+included. The implementation/review/package checkpoint below is unchanged; its
+recorded test results are not newly rerun evidence for this documentation change.
+Local Python documentation checks confirmed full moved-content retention, the
+verbatim historical handoff block, 52 resolving relative links/anchors, unchanged
+branch/HEAD/index and the preserved `pyproject.toml` edit. The stack follow-up was
+checked against `pyproject.toml`, `uv.lock`, source imports and main's Flask
+placeholder; file hashes confirmed dependency files and moved guides unchanged.
+Quick-start flags were checked with `uv sync --help` / `uv run --help`; Python
+requirements, default test dependencies and desktop-owned startup were checked
+against project configuration and source. `git diff --check` passed. No dependency
+sync, app launch, model download or backend test run was performed for these
+documentation-only changes.
 
 The remaining independent review **ran** against the requested committed code and
 returned **BLOCK**, not acceptance. It found a surviving numeric/citation-boundary
 P1 and stale desktop README artifact identities/count (P2). The user then requested
 “apply fixes”, then **“make commits”** after reviewing the two drafted messages.
 The bounded inline source/documentation follow-up is recorded in those local
-commits, with regression-first evidence. Fresh pre-commit verification passes
+commits, with regression-first evidence. Its pre-commit verification passed
 **198 offline backend tests**, no skips. No new independent acceptance or packaged
 verification is claimed; a local commit does not overturn the review's BLOCK.
 
 - Backend: `/home/ktsg/school/cs160/final-project/cs160-delightfully-ai`, branch
-  `uv-fastapi`. The follow-up commit containing this handoff has parent
-  **`1267f61edca5ec2b45f6a2faa2bd66cc5a9014d3`**; resolve its exact ID with
-  `git log -1` / `git rev-parse HEAD`. Title:
+  `uv-fastapi`. The source follow-up commit is
+  **`99720a78ccc058a568f6d4723d8f95473be342fb`**, parent
+  **`1267f61edca5ec2b45f6a2faa2bd66cc5a9014d3`**. Title:
   `fix: enforce full-source token coverage in numeric citations`.
   Earlier original commit `fb8808a5c2580b05eebc2854970131fdd7146c18` is preserved.
 - Desktop: sibling `/home/ktsg/school/cs160/final-project/delightfully-desktop`,
   branch `poc`, documentation follow-up
   **`deab74f7a1f4ccb3b7b1950cbf9dd0bad7f8976f`**, parent
   **`f7aa167bf95bc733b49cedb931280c385f2d528a`**; original `60108f9` remains.
-- Both checkouts were clean before the follow-up. Earlier original/fix commits
-  remain unchanged. The user explicitly authorized staging/local commits only;
-  no branch switch/reset/clean/stash/amend/push/deploy, and no further automatic
-  commits. No other workers own either tree; generated/private artifacts stay ignored.
-- Backend changes: `app/checks.py`, regressions in `tests/test_checks.py` and
-  `tests/test_pipeline.py`, and current contract/README/CLAUDE/verification/plan/
-  single HANDOFF state. Desktop changes: README and verification documentation
-  only; no desktop runtime, tests, configuration or resource changes.
-- Read `../AGENTS.md`, `CLAUDE.md`, current READMEs/verification documents,
-  [protocol contract](poc-contract.md), and the follow-up section in the saved
-  [Opus fix plan](superpowers/plans/2026-10-28-opus-adversarial-fixes.md).
+- Both checkouts were clean before the source follow-up. Earlier original/fix
+  commits remain unchanged. The user explicitly authorized staging/local commits
+  for that follow-up only; no branch switch/reset/clean/stash/amend/push/deploy,
+  and no further automatic commits. No other workers own either tree;
+  generated/private artifacts stay ignored.
+- The source follow-up changed `app/checks.py`, regressions in `tests/test_checks.py`
+  and `tests/test_pipeline.py`, and contract/README/CLAUDE/verification/plan/single
+  HANDOFF state. Its desktop changes were README and verification documentation
+  only; no desktop runtime, tests, configuration or resource changes. The later
+  README reorganization described above changes documentation only.
+- Read `../AGENTS.md`, `CLAUDE.md`, [backend guide](backend-guide.md), current
+  verification documents, [protocol contract](poc-contract.md), and the follow-up
+  section in the saved [Opus fix plan](superpowers/plans/2026-10-28-opus-adversarial-fixes.md).
   Do not restart old automatic implementation/foundation workflows.
 
 **Important artifact boundary:** immutable backend **r9 and the existing desktop
@@ -80,7 +114,7 @@ model/provider is used by these regressions.
 
 ### P2 — desktop README identity/count inconsistency
 
-The current README section now names the **final supervisor** desktop deb/build
+The desktop README section now names the **final supervisor** desktop deb/build
 manifest hashes below and **35 unique Rust tests**, not the earlier worker
 package/count. No rebuild is needed to correct the prose; the backend follow-up
 still requires a future separately authorized package revision to be distributed.
@@ -100,7 +134,7 @@ The earlier Opus HTTP402/native-unavailable statements describe history: native
 GPT-6.1-sol review has now completed, but its BLOCK verdict is not retroactively
 converted into acceptance by these supervisor fixes.
 
-## Fresh follow-up verification
+## Recorded source-follow-up verification (not rerun for README reorganization)
 
 Selected existing interpreter: CPython **3.13.15**, SQLite **3.53.1**, FTS5 checked.
 No dependency installation/sync or vendor keys required.
