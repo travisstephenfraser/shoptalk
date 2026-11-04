@@ -1,3 +1,80 @@
+# Delightfully.ai — macOS Actions preparation; Linux r10 delivery still paused
+
+_Last updated: 2026-11-04, user-approved inline macOS packaging/CI preparation._
+
+## Current state — start here
+
+The user requested a **full Apple Silicon macOS app/DMG via GitHub Actions** and
+approved implementation in both existing checkouts, preserving local work and
+initially leaving changes uncommitted. The user subsequently requested drafted
+messages and local commits for the macOS work only; earlier citation runtime/test
+edits and detailed local investigation/pause notes remain unstaged. This is a
+separate bounded task, **not a restart of the paused Linux r10 desktop build**.
+No Mac build or workflow dispatch has run;
+no Mac artifact/GUI/audio/live-provider acceptance is established.
+
+- The backend macOS commit has parent
+  `3f7ee41133906f2d08b2b119f457e57a2d33546b`, on `uv-fastapi`.
+  Existing citation diagnostic edits are preserved, unstaged. Backend commit changes are
+  `scripts/package_backend.py`, `packaging/backend.spec`,
+  `tests/test_package_backend.py` and current documentation only. Pipeline,
+  provider/model/prompt/corpus/protocol behavior is unchanged by this task.
+- The desktop macOS commit has parent
+  `2791ffc249f3370ba070090ad7e71f72c38d6060`, on `poc` (newer than
+  the paused handoff's `7e15253`; no branch was switched). New manual
+  workflow `.github/workflows/build-macos.yml` builds a native arm64 backend and
+  ad-hoc-signed desktop `.app`/DMG; no Developer-ID signing/notarization. Targeted
+  staging, manifest, macOS configuration and native-test portability changes are
+  included in the user-requested local commit. Existing untracked resume
+  documents/paused plan are preserved.
+- Backend packaging now accepts only Linux/x86_64 and Darwin/arm64, refuses
+  existing output directories and inventories Mac framework symlinks separately
+  with escape/dangling/cycle guards. Linux manifests stay compatible. The Mac
+  desktop override copies whole backend/notices directories, preserving links;
+  actual DMG verification rejects changed resources, target/architecture mismatch
+  or absent microphone purpose text. No integrity/signing exception is waived.
+- Fresh commit preflight: the exact staged macOS-only backend snapshot passes
+  **204 tests / 21.833 s / OK**; the working tree with preserved earlier citation
+  diagnostics passes **205 / 22.405 s / OK**, no skips. The earlier preparation's
+  205 / 22.765 s is working-tree evidence, not the committed snapshot's count.
+  **73 Vitest + 12 Node script groups** pass (one Node group runs **6 Python
+  package fixtures**); Svelte check zero errors/warnings; **31 default Rust +
+  5 desktop-feature lib tests, one shared = 35 unique**, Clippy/fmt pass. Python
+  Ruff/Ty LSP has no errors/warnings (two cleanup-flow hints); Rust LSP zero
+  diagnostics on the changed tests. All commands run on Linux with existing tools.
+- Existing staged Linux r10 manifest SHA256 remains
+  `446cb92191a2f3a72d817e762a02730b08b66016283393c46f3ac0abc2b80629`;
+  all **240 file hashes** rechecked unchanged. No backend/package rebuild,
+  restaging, installation, app restart, model inference/download, global install,
+  paid/model/vendor/evaluation call or CI dispatch. The subsequent local staging/
+  commits are user-requested; no push is authorized or performed.
+- Native Mac verification is still open. Workflow YAML/basic structure/action
+  pins and Bash syntax were checked; actionlint/full JSON Schema validation were
+  unavailable, not silently treated as passing. Framework/signature/DMG behavior,
+  macOS 14 compatibility (runner uses 15), physical GUI/microphone, live generated
+  PASS, independent review and legal/research gates remain unverified.
+
+### Next step for macOS — requires authorized publication and a manual run
+
+Read desktop `docs/macos-build.md` and the plan
+`docs/superpowers/plans/2026-11-04-macos-arm64-actions-build.md`. Coordinate
+publication of both source revisions; backend pushes still need Travis's explicit
+request. Desktop Actions needs **`BACKEND_REPO_TOKEN`**, read-only Contents access
+to the private backend repository. A full backend commit SHA is required at manual
+workflow dispatch. No model or Apple secrets are needed. Private macOS Actions can
+consume billed minutes. Source edits here are not automatically available to CI.
+Do not dispatch/push merely because this handoff names the steps.
+
+The old Linux delivery pause and all consumed live-call permissions remain in
+force. Paid credit/citation failures are unresolved; their newer detailed local
+notes remain unstaged and are not part of this macOS-only commit. A Mac build
+does not fix them or renew any old allowance. Local details/rulings are in the desktop's
+ignored `.superpowers/sdd/2026-11-04-macos-arm64-actions-build/progress.md`.
+
+---
+
+## Historical committed handoff — 2026-10-29
+
 # Delightfully.ai — teammate README reorganized; source/packages unchanged
 
 _Last updated: 2026-10-29 PDT, for the documentation-only README reorganization, stack explanation and quick start._

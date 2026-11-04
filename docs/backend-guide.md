@@ -6,6 +6,34 @@ Technical status, setup, provider configuration and limitations moved from the
 branch README on 2026-10-29. Commands below run from the repository root;
 builds, downloads and paid calls still require separate authorization.
 
+## macOS packaging preparation — 2026-11-04
+
+Native **Darwin/arm64** packaging is now accepted alongside Linux/x86_64 by
+`scripts/package_backend.py`. This is source/test preparation on Linux, **not an
+executed Mac build**. `packaging/backend.spec` selects arm64/ad-hoc signing on
+macOS and collects native dylibs. New Mac manifests retain relative internal
+symlinks separately from regular-file hashes so Python framework layouts survive.
+Absolute, escaping, dangling and cyclic links are rejected; legacy Linux hashes
+remain consumable. Existing output directories are refused instead of reused.
+
+The separate desktop repository's manual Actions workflow checks out an explicitly
+selected backend commit, runs the locked offline suite and builds the backend on
+an arm64 Mac before staging it. Full instructions:
+`../delightfully-desktop/docs/macos-build.md` (from this repository root).
+The user subsequently requested local macOS-only commits. Source revisions must
+still be published separately with proper authorization; no push/Actions dispatch
+is included. Earlier citation runtime/test changes and detailed investigation
+notes remain unstaged. No model, credentials,
+recording, database or evaluation payload is intentionally added to packaging.
+The original r9/r10 artifacts and staged Linux backend are not rebuilt/restaged.
+
+The workflow's `.app`/DMG is for ad-hoc-signed testing, not a notarized release.
+Native compilation/packaging/runtime, GUI/microphone, live generated citations and
+release/legal gates remain open. Existing credit/citation investigation and paid
+call restrictions are unchanged; newer detailed local investigation notes are not
+included in the macOS-only commit. Fresh offline evidence is in the single
+[handoff](HANDOFF.md); do not relabel historical counts as current Mac results.
+
 ## Current local desktop POC backend (verified 2026-10-29, `uv-fastapi`)
 
 The original Opus fixes are preserved in backend commit **`1267f61`** and desktop

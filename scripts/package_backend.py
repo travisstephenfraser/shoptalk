@@ -1,4 +1,4 @@
-"""Build one Linux onedir outside the checkout and hash its complete layout."""
+"""Build a native Linux x86-64 or macOS arm64 onedir outside the checkout."""
 
 import argparse
 import hashlib
@@ -15,6 +15,47 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def build_target(system: str, machine: str) -> str:
+    targets = {("Linux", "x86_64"): "linux-x86_64", ("Darwin", "arm64"): "macos-arm64"}
+    try:
+        return targets[system, machine]
+    except KeyError:
+        raise ValueError("native Linux x86-64 or macOS arm64 host required") from None
+
+
+def bundle_inventory(
+    bundle: Path, *, preserve_links: bool = True
+) -> tuple[dict[str, str], dict[str, str]]:
+    bundle = bundle.resolve(strict=True)
+    for name in ("delightfully-backend", "_internal/prompts/config-v1.json"):
+        if not (bundle / name).is_file():
+            raise ValueError("complete executable and prompt resources required")
+    if not (bundle / "_internal/corpus").is_dir():
+        raise ValueError("corpus resources required")
+    files, links = {}, {}
+    for path in sorted(bundle.rglob("*")):
+        name = path.relative_to(bundle).as_posix()
+        if path.is_symlink():
+            target = path.readlink()
+            try:
+                resolved = path.resolve(strict=True)
+            except (OSError, RuntimeError):
+                raise ValueError("dangling or cyclic bundle link") from None
+            if target.is_absolute() or not resolved.is_relative_to(bundle):
+                raise ValueError("bundle link escapes onedir")
+            if resolved.is_dir() and path.parent.is_relative_to(resolved):
+                raise ValueError("directory link creates an ancestor traversal cycle")
+            if preserve_links:
+                links[name] = target.as_posix()
+                continue
+        if path.is_file():
+            with path.open("rb") as stream:
+                files[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+        elif not path.is_dir():
+            raise ValueError("unsupported bundle file type")
+    return files, links
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
@@ -22,9 +63,13 @@ def main() -> None:
     output = args.output.resolve()
     if output.is_relative_to(ROOT):
         parser.error("build output must be outside the checkout")
-    if platform.system() != "Linux" or platform.machine() != "x86_64":
-        parser.error("this packaging proof is Linux x86-64 only")
-    output.mkdir(parents=True, exist_ok=True)
+    try:
+        target = build_target(platform.system(), platform.machine())
+    except ValueError as error:
+        parser.error(str(error))
+    if output.exists():
+        parser.error("output already exists; choose a new build directory")
+    output.mkdir(parents=True, exist_ok=False)
     subprocess.run(
         [
             sys.executable,
@@ -42,15 +87,9 @@ def main() -> None:
         check=True,
     )
     bundle = output / "dist" / "delightfully-backend"
-    files = {}
-    for path in sorted(bundle.rglob("*")):
-        if path.is_file():
-            with path.open("rb") as stream:
-                files[str(path.relative_to(bundle))] = hashlib.file_digest(
-                    stream, "sha256"
-                ).hexdigest()
+    files, links = bundle_inventory(bundle, preserve_links=target == "macos-arm64")
     manifest = {
-        "target": "linux-x86_64",
+        "target": target,
         "platform": platform.platform(),
         "libc": platform.libc_ver(),
         "python": sys.version,
@@ -79,9 +118,13 @@ def main() -> None:
                 "pyinstaller",
             )
         },
-        "native_libraries": [name for name in files if ".so" in name],
+        "native_libraries": [
+            name for name in files if ".so" in name or name.endswith(".dylib")
+        ],
         "sha256": files,
     }
+    if target == "macos-arm64":
+        manifest["symlinks"] = links
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(
         json.dumps(

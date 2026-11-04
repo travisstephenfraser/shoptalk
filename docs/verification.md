@@ -1,4 +1,90 @@
-# Backend citation-boundary follow-up — source verification (2026-10-29)
+# Backend verification
+
+## User-requested local macOS commits — 2026-11-04
+
+After preparation, the user requested “draft commit message and commit”. The
+backend macOS-only commit has parent
+`3f7ee41133906f2d08b2b119f457e57a2d33546b`, on `uv-fastapi`; desktop's separate
+commit has parent `2791ffc249f3370ba070090ad7e71f72c38d6060`, on `poc`.
+Only macOS source/test/documentation changes are staged. Earlier citation runtime/
+test edits and detailed investigation/pause notes in HANDOFF/backend-guide remain
+unstaged; their working-tree content is preserved. No branch switch or history
+rewrite. The newer local notes are not silently included in this macOS-only commit.
+
+Fresh pre-commit verification used `git checkout-index --all --prefix=<temporary>/`
+to materialize the **exact staged backend source**, without credentials, models or
+working-tree-only diagnostics. The existing `.venv/bin/python` was used from that
+snapshot, with app import-path identity checked:
+
+- Staged snapshot: `python -W error::ResourceWarning -m unittest discover -s tests
+  -t .` → **204 tests / 21.833 s / OK**, no skips.
+- Working tree, same full command → **205 / 22.405 s / OK**, no skips. The extra
+  test is part of the earlier unstaged citation diagnostics, not this commit.
+- Ruff check/format and Ty CLI on the packaging script/new test pass.
+- Desktop repeat: Svelte check **0 errors/warnings**, **73 Vitest + 12 Node
+  script groups**, **35 unique Rust tests**, Clippy and fmt all pass using the
+  existing offline diagnostic target directory and staged Linux r10.
+
+The 205-test preparation records below describe that earlier **working-tree**
+checkpoint, not the macOS-only committed snapshot. No runtime source changed
+between the fresh checks and commit. Local commits do not establish a macOS build,
+GUI/audio/live-provider success, independent acceptance or legal/research closure.
+No push, Actions dispatch, release/backend rebuild or new vendor call is included.
+
+## macOS arm64 packaging preparation — 2026-11-04
+
+User selected full desktop app/DMG, Apple Silicon and GitHub Actions, then approved
+inline source/CI preparation in both existing checkouts, uncommitted. Backend
+`uv-fastapi` remains at `3f7ee41133906f2d08b2b119f457e57a2d33546b`; existing
+pipeline/citation diagnostic edits are preserved. This task changes packaging,
+regression tests and current documentation, not application/model/protocol behavior.
+The paused Linux r10 desktop delivery is not resumed.
+
+| Fresh command/check | Actual Linux result |
+| --- | --- |
+| `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -t .` before changes | **199 / 22.554 s / OK**, no skips |
+| `.venv/bin/python -W error::ResourceWarning -m unittest tests.test_package_backend` before packaging changes | **RED: 6 tests / 10 failures**, missing target/inventory and unsafe output reuse |
+| Same focused command after implementation | **6 / OK**; regular-file hashes, framework links, invalid hosts/links and output collision controls |
+| Self-review ancestor-directory-cycle fixtures in backend/staging/final-package verifier | Each reproduced **1 expected RED failure**; guards added, all focused suites GREEN |
+| Full warnings-as-errors suite, final | **205 / 22.765 s / OK**, no skips |
+| `ruff check scripts/package_backend.py tests/test_package_backend.py`; `ruff format --check ...`; `ty check ... --python .venv/bin/python` | All pass after correcting initial formatting/callable-narrowing findings |
+| Configured Ruff/Ty LSP, same two files | **0 diagnostics** |
+| New `bundle_inventory(..., preserve_links=False)` against immutable existing r10 | Exact **240 legacy file hashes**, no mutation or rebuild |
+| Desktop existing staged r10 manifest/all-file rehash | SHA256 **446cb92191a2f3a72d817e762a02730b08b66016283393c46f3ac0abc2b80629**, **240/240** unchanged |
+| Both repositories' `git diff --check`, ref/index checks | Clean whitespace; no branch/HEAD changes, no staged files |
+
+Desktop local evidence: **73 Vitest + 12 Node script groups** pass; one group
+executes **6 Python artifact/integrity fixtures**. Svelte check 0 errors/warnings;
+**31 default Rust + 5 feature-lib tests, one shared = 35 unique**, all pass against
+existing staged Linux r10, with Clippy/fmt passing. Desktop Python LSP has no
+errors/warnings (two cleanup-flow hints); changed Rust test LSP has zero diagnostics.
+These are Linux checks, not native macOS compilation or acceptance.
+
+Native macOS packaging now has a separate file/link inventory and explicit arm64
+spec. The desktop manual workflow uses a full backend SHA, read-only private
+checkout, pinned tools and locked dependencies. It is designed to mount the final
+DMG read-only and validate all backend resources, signatures/architectures, empty-key
+backend/native lifecycle and archive equality. **No Actions job or macOS build has
+run here.** Ad-hoc signing is not notarization. GUI/mic/human speech, live generated
+PASS, macOS 14 execution, independent review and release/legal gates remain open.
+Only author self-review was performed; no subagents were authorized/launched.
+
+Workflow YAML/basic manual-trigger/permissions/action-pin structure and embedded
+Bash syntax were checked. macOS keys exist in the installed Tauri schema and the
+plist parses; full JSON Schema validation and actionlint were unavailable, not
+inferred. One LSP request spanning both repos was rejected for its workspace root;
+it was rerun separately per repository with the results above. No local installs,
+model downloads/inference, credentials/held-out/audio inspection, external
+vendor/evaluation calls, artifact rebuild/restage/install/restart, commit/push or
+workflow dispatch. All old paid-call scopes remain exhausted.
+
+Guide: sibling desktop `docs/macos-build.md`; plan/ignored local evidence under
+its `docs/superpowers/plans/2026-11-04-macos-arm64-actions-build.md` and
+`.superpowers/sdd/2026-11-04-macos-arm64-actions-build/`.
+
+---
+
+# Historical backend citation-boundary follow-up — 2026-10-29
 
 ## User-requested local follow-up commits — 2026-10-29
 

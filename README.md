@@ -47,11 +47,13 @@ local app backend:
 | **pywhispercpp** | Runs Whisper speech-to-text locally on the CPU. Its speech model is a separate file, not bundled or automatically downloaded. |
 | **Pydantic + NumPy** (indirect dependencies) | Check request/response formats and prepare audio samples, respectively. Installed through the packages above. |
 | **HTTPX** (tests only) | Exercises the local API in offline tests. |
-| **PyInstaller + Hatchling** (build tools) | Build the standalone Linux backend bundle and Python package, respectively. |
+| **PyInstaller + Hatchling** (build tools) | Build the standalone backend bundle and Python package, respectively. Linux packaging is verified; macOS arm64 workflow preparation is not native verification. |
 
 Exact versions and dependency groups live in [`pyproject.toml`](pyproject.toml)
 and [`uv.lock`](uv.lock); full configuration and packaging instructions stay in the
-[technical guide](docs/backend-guide.md).
+[technical guide](docs/backend-guide.md). For an Apple Silicon desktop `.app`/DMG,
+the sibling desktop repository has `docs/macos-build.md` and a manual GitHub Actions
+workflow; no macOS artifact has been built or verified yet.
 
 ## What to keep in mind
 
