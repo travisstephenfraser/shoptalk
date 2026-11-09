@@ -49,19 +49,22 @@ Milestones 3 to 5 (pick tuning on dev, planted-defect verifier eval, one frozen 
 | Visual direction | *Workbench* (option A) |
 | Board storage | SQLite now, behind a storage interface so Postgres (Neon or Supabase) can replace it when the backend is hosted |
 | Identity | Employee ID required; name and role shown on every post; no anonymous posting |
-| High severity | It can be posted to the board, but no board answer is served in Ask until a lead adds it to shop docs |
+| High severity | ~~No board answer is served in Ask until a lead adds it to shop docs~~ Superseded: no board answer is served in Ask at all in this build (see "Board answers in Ask") |
 | Doc hierarchy | System, then job; the vehicle is a filter; search stays |
 | Milestones 3–5 | Measure ask-v2, the request the app sends; milestone 5 waits for the split lock |
-| Severity check | Claude drafts about 30 labelled questions, a teammate reviews the labels, one paid run; it must pass before any board answer appears in Ask |
+| Severity check | Deferred with the serving gate (nothing in this build serves board answers) |
 | Installs | Approved: `uv` and `pnpm` from Homebrew, the front-end packages from Patrick's lockfile, the Whisper model file |
 | Lead role (after Codex review, 2026-11-09) | Role-play on synthetic data: a fictional roster and a clearly marked demo; no real authority is claimed, so there is no lead login |
 | Board answers in Ask | **Pointer only** for the hi-fi: Ask never shows board answer text; a miss links to a related or identical thread. Severity is still tagged and shown. The serving gate and its paid evidence are deferred until after 2026-12-08 |
 | Add to shop docs | A labelled "Added from the board" note appended to a document in Docs only; Ask never searches it. The real OSHA bulletin and other-vehicle targets are blocked |
 | Pilot data | Scripted synthetic questions and fictional people only; real worker text waits for a separate team data-use decision |
+| Pilot modes (after Codex round 2) | `team` mode: free text from team members, as the original design allows. `session` mode, used with any outside participant: only lines from an approved script catalog are accepted, checked before any vendor call or board write |
+| Confirm screen | Simplified: no severity and no "Already checked" before posting; severity is set at post time and shown on the Posted screen |
+| Review | Codex reviews code at build checkpoints instead of more plan rounds |
 
 ## The screens
 
-All of these are in the approved mockups. Text below is what the builder can't read off the pictures.
+All of these are in the approved mockups. Text below is what the builder can't read off the pictures. **Where this document and the mockups disagree, this document wins.** Known deviations: no number on chooser tiles; no "tidied" question; no severity or "Already checked" on the confirm screen; no screen that shows a board answer inside Ask (the mockup's "next time someone asks, low severity" screen is not built); the Posted screen's high-severity line reads "High severity · ask the simulated lead to review"; a demo label stays visible on board and note views.
 
 ### Ask
 
@@ -88,15 +91,15 @@ Yellow means definitive (a document, or a lead's confirmation). Orange means sho
 ### Board
 
 - **Sign in once per device:** enter an employee ID, then see "That's Jordan R., Technician · Bay 3" from the roster, with "Not you?". Unknown IDs are refused.
-- **Confirm before posting:** the question exactly as heard or typed, with no model rewrite (editable, or hold to re-say; this differs from the mockup's "tidied" line), the tags (vehicle, current job, and severity), "Already checked: 16 shop documents, no match for …", "Posting as <name> · ID". The worker can remove the vehicle and job tags but not the severity tag. Cancel and Post are the same size.
-- **Posted:** a checkmark, who can answer, and for high severity, "a lead has to add the answer to shop docs before ShopTalk will use it". Actions: View board, Back to job.
+- **Confirm before posting:** the question exactly as heard or typed, with no model rewrite (editable, or hold to re-say), the removable vehicle and job tags, and "Posting as <name> · ID". No severity and no search claim before posting. Cancel and Post are the same size.
+- **Posted:** a checkmark, who can answer, the severity set at post time, and for high severity "High severity · ask the simulated lead to review". Actions: View board, Back to job.
 - **Feed:** filter chips (Open, Mine, Answered, vehicle, system) in a row that scrolls and fades at the right edge. Every card has the same layout: the question, then who and when, then fixed-size labels for severity and status. Status is shown only as Open or Lead OK. The answer count is an italic `*2 answers` line at the bottom of the card, never a pill.
-- **Question page:** the question, who asked and their role, an orange-striped gate notice if severity is high, then answers. A lead explicitly approves **one** answer per post, either their own or a technician's. That answer becomes *Lead OK*, comes first with a yellow outline, and is the text Ask may serve. The rest sort by Helpful votes (one vote per employee per answer). Only leads see **Add to shop docs**, on the approved answer. At the bottom is a composer with text and mic.
+- **Question page:** the question, who asked and their role, an orange-striped gate notice if severity is high, then answers. A lead explicitly approves **one** answer per post, either their own or a technician's. That answer becomes *Lead OK* and comes first with a yellow outline. Ask never shows it. The rest sort by Helpful votes (one vote per employee per answer). Only leads see **Add note to document**, on the approved answer; the dialog confirms the note's vehicle, system and job scope. At the bottom is a composer with text and mic.
 
 ### Docs
 
 - **Home:** search on top, then vehicle chips (one per vehicle plus "All vehicles"), then a 2×2 grid of system tiles with counts. "Shop safety" always shows and has a yellow border because it covers every vehicle.
-- **Search:** opened from a `NONE` answer, it comes prefilled with the missed question's content words and filtered to the vehicle. When nothing matches it says so first ("No document mentions 'wheel bearing'"), then lists the nearest sections with the matching words highlighted.
+- **Search:** opened from a `NONE` answer, it comes prefilled with the missed question's content words and filtered to the vehicle. When no section matches every search word it says "No section matches all search terms", then lists related sections with the matching words highlighted.
 - **System:** the jobs with step and hazard counts, then the board threads tagged with that system, under their own heading.
 - **Document outline:** title, the synthetic-document banner, then every section with a fixed-width type label: Overview (`task`), Step, Hazard (yellow), Background (`train`, renamed from "Explainer": the why behind a step, never an instruction). Actions: **Ask about this** (sets the vehicle and job) and **Post to board**.
 - **Full passage:** opened from any source link, scrolled to the cited section with the cited sentence highlighted, with neighbouring sections visible.
@@ -121,23 +124,23 @@ Protocol 1 is frozen for the desktop host. The web app needs more fields, so bum
 - `AskResponse`: add
   - `severity`;
   - `candidates`, filled when the pipeline returns `ambiguous_job`, as one entry per matching document with its vehicle and the relevant passage, for the "which vehicle?" screen;
-  - `board`, any open or approved thread that matches this question;
-  - `debug`, the Jev probabilities and shortlist size.
-- New routes for the board, roster and docs: list and read documents by system and vehicle, search, sign in by ID, list and create posts, answer, vote, approve, and promote. The builder designs their shapes.
+  - `board`, a metadata-only pointer (post id, severity, status, identical) to a matching thread, never its text;
+  - `debug`, the Jev probabilities, shortlist size, reasons, timings and costs.
+- New routes for the board, roster and docs, with exact shapes in the plan (Task 9).
 
 ### Severity (a new Jev question)
 
 - Add a `severity` choice question (`high`, `medium`, `low`) to the existing Jev pick request. The request stays one call. It goes through `jev.validate` like every other answer.
 - For the pilot the levels are: **high** for torques, specs, measurements and safety; **medium** for procedure and order; **low** for locations and shop logistics. They live in the prompt and config files, so a shop could later set its own levels and decide which ones need lead approval. The team defines them for the pilot.
-- **Posts with no Ask behind them:** this covers a post from a document outline and a question edited or re-said on the confirm screen. Severity is set at post time by a severity-only Jev call, so the free NONE path (no shortlist match, no vendor call) stays free. Any Ask with an empty shortlist gets its severity the same way when it is posted.
+- **Severity of a post:** set at post time by one severity-only Jev call on the exact posted text, through the services layer with a deadline and usage accounting, outside any database write. An invalid reply stores high and marks the post unclassified.
 - **Fail closed:** if the severity answer is missing or invalid, or the whole request is an `ERROR`, treat the question as high.
 - **Measurement sanity (deferred with the serving gate):** before anyone trusts the gate, run a labelled check set of at least 40 questions, at least half of them questions the documents do *not* answer (the population the gate actually sees), at least 16 labelled high including some with no trigger words. Never rows from the held-out pool. A teammate labels blind and agreement is reported. Every high must come back high in every run (3 runs × 2 option orders through the severity-only request), reported with a 95% interval. The result is committed with the prompt and rows hashes, and **the gate opens only when the config flag is on and a committed passing result matches the current hashes**. A guard that works produces no event, so this check is the only evidence the gate does anything.
 
 ### Board, roster and promotion
 
-- **Storage:** SQLite tables for posts, answers, votes and promotions. They go in their own database file under the data directory, behind a small storage interface, so Postgres can replace it later without touching routes.
+- **Storage:** SQLite tables for posts, answers, votes and notes. They go in their own database file under the data directory, behind a small storage interface, so Postgres can replace it later without touching routes.
 - **Roster:** a JSON file the team writes, giving employee ID, name, role (`technician` or `lead`) and bay. Roles decide who sees Add to shop docs and whose answer counts as Lead OK.
-- **Matching for "already on the board":** a keyword match of the new question against open and approved posts, using the existing FTS tokeniser. No embeddings.
+- **Matching for "already on the board":** *identical* means the same normalised question and the same vehicle, job and system; *related* means at least two distinct original content words in common. No embeddings.
 - **Serving rule (deferred, not built for the hi-fi):** in Ask, only answers on a lead-approved post can appear, and only when the gate is open, the post's severity is not high, **and the asking question's own severity is not high** (unknown counts as high). When a lead approves an answer, the answer text is rated too and the post keeps the higher severity, so a low question with a torque in its answer is not served. A match needs at least two shared content words. Ask points to the thread instead whenever it doesn't serve.
 - **Add to shop docs (hi-fi scope):** a lead appends the approved answer as a note at the end of a document in Docs, labelled "Added from the board by <name>, <date>", carrying the author, approver and publisher. The target must be an app-owned synthetic document matching the post's vehicle and system (never the OSHA bulletin, never another vehicle). Ask never searches notes. Undo removes it. The fuller design below, where promotions feed Ask, is deferred.
 - **Deferred: promotion into Ask.** A lead turns the approved answer into a new document section. The lead picks the target document (default: the post's job), the section type (step, hazard or background) and the heading (prefilled from the question). The vehicle and system come from that document. The lead can undo it. In Ask, a promoted section answers like any document section and keeps the yellow treatment, plus one line under the source: "Added from the board by Dana M., 2026-11-12". It is now a shop document, so the board anti-goal no longer applies to it.
@@ -149,11 +152,11 @@ Patrick's `PARTS` and `SIDES` word lists in `app/pipeline.py` were written for t
 
 ### Corpus
 
-- Add `system:` to the front matter of each of the 16 documents (Brakes, Fluids & filters, Electrical, Shop safety; the engine air filter goes under Fluids & filters, so the home grid stays 2×2). Front matter changes do not move chunk ids. Bump `app.db.INDEX_VERSION` if the parser changes.
+- Systems (Brakes, Fluids & filters, Electrical, Shop safety; the engine air filter goes under Fluids & filters, so the home grid stays 2×2) live in a versioned sidecar, `prompts/systems-v1.json`, keyed by document. No corpus file is edited: the five milestone-1 files are byte-frozen by test.
 
 ## Front end
 
-- **Stack:** Svelte 5 + Vite + TypeScript, at the versions Patrick's lockfile pins. The build goes to `web/dist`, served by FastAPI. Reuse Patrick's `src/lib/audio.ts` and `pcm-worklet.js` from `patricklyc/delightfully-desktop` at commit `bada4c0` (private repo; Travis has access through `gh`), which already turn browser audio into the 16 kHz mono PCM16 WAV that `/transcribe` checks for; his license and copyright notes come with them.
+- **Stack:** Svelte 5 + Vite + TypeScript, at the versions Patrick's lockfile pins. The build goes to `web/dist`, served by FastAPI. Reuse Patrick's `src/lib/audio.ts` and `pcm-worklet.js` from `patricklyc/delightfully-desktop` at commit `bada4c0` (private repo; Travis has access through `gh`), which already turn browser audio into the 16 kHz mono PCM16 WAV that `/transcribe` checks for; Patrick's repo has no license file, so his written OK comes first; if he declines, the same interfaces are written independently.
 - **Visual system:** the mockup CSS is the reference for colours, stripes, type sizes and the button grid. Define the colours once as tokens.
 - **State:** session history and input mode are kept in this tab's memory. The employee ID is kept on the device.
 
@@ -164,7 +167,7 @@ Patrick's `PARTS` and `SIDES` word lists in `app/pipeline.py` were written for t
 - Every Jev reply goes through `jev.validate`, and the model stays pinned to `jev-1.13.0`.
 - Chunk ids stay positional; `tests/test_db.py` guards the gold ids. Nothing in this build reorders corpus sections.
 - Milestones 3 to 5 must still be runnable on `corpus/` alone: board content and promotions stay out of evals, and the prompt and config hashes change only by recorded version bumps (`ask-v2`, `config-v2`, `gates-v1`).
-- The split is unlocked, so this build does not read `evals/pool.jsonl` or run `evals.m2_check`; smoke and usability questions come from milestone-1 rows; heard questions are logged as salted hashes so the lock can force any matching pool row into dev.
+- The split is unlocked, so this build does not read `evals/pool.jsonl` or run `evals.m2_check`; smoke questions come from milestone-1 rows, and session mode accepts only the approved script catalog, which is never derived from the pool.
 - `docs/HANDOFF.md` is replaced, never appended to, whenever the state changes.
 - Keys stay in `.env`. Audio is sent only to the local Whisper and never to a vendor.
 - Paid calls need Travis's go-ahead per session. Patrick's CLAUDE.md records spend so far as USD 0.0004.
