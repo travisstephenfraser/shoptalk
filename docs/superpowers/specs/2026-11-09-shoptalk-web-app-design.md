@@ -54,6 +54,10 @@ Milestones 3 to 5 (pick tuning on dev, planted-defect verifier eval, one frozen 
 | Milestones 3–5 | Measure ask-v2, the request the app sends; milestone 5 waits for the split lock |
 | Severity check | Claude drafts about 30 labelled questions, a teammate reviews the labels, one paid run; it must pass before any board answer appears in Ask |
 | Installs | Approved: `uv` and `pnpm` from Homebrew, the front-end packages from Patrick's lockfile, the Whisper model file |
+| Lead role (after Codex review, 2026-11-09) | Role-play on synthetic data: a fictional roster and a clearly marked demo; no real authority is claimed, so there is no lead login |
+| Board answers in Ask | **Pointer only** for the hi-fi: Ask never shows board answer text; a miss links to a related or identical thread. Severity is still tagged and shown. The serving gate and its paid evidence are deferred until after 2026-12-08 |
+| Add to shop docs | A labelled "Added from the board" note appended to a document in Docs only; Ask never searches it. The real OSHA bulletin and other-vehicle targets are blocked |
+| Pilot data | Scripted synthetic questions and fictional people only; real worker text waits for a separate team data-use decision |
 
 ## The screens
 
@@ -74,8 +78,8 @@ All of these are in the approved mockups. Text below is what the builder can't r
 | `QUOTED` (hazard) | "Safety rule · read word for word" (yellow) | the passage exactly, on **yellow caution stripes** | none |
 | `FAIL` | "Unconfirmed · closest passage" (orange) | the passage, on **orange caution stripes** | none |
 | `NONE` | "Not in your shop's documents" (orange) | "ShopTalk won't guess" plus one line | **Post to board** (yellow) and **Browse docs**, the same size, side by side |
-| `NONE` with an open board thread on this question | as above, plus an orange-striped "On the board · waiting on a lead" notice | | **Open on board** replaces Post to board, so the question isn't posted twice |
-| `NONE` with a lead-approved, non-high board answer | "From the shop board · not in documents" (grey) | the answer, with who approved it and its severity | **Open on board**, **Browse docs** |
+| `NONE` with an identical thread (same question after normalisation, same vehicle) | as above, plus a notice whose words follow the thread's state: "On the board · no answer yet", "On the board · answered, not approved", or "On the board · a lead approved an answer" (never the answer text) | | **Open on board** replaces Post to board, so the question isn't posted twice |
+| `NONE` with a related thread (not identical) | as `NONE`, plus a plain line "A related question is on the board" with a link | | **Post to board** stays available |
 | Ambiguous (documents disagree and the question names no vehicle or side) | "Which vehicle are you on?" when the candidates differ only by vehicle; "Which one are you working on?" otherwise | one tile per candidate document: title, vehicle, section heading. **No number on the tiles** (a number there would be unchecked; this differs from the mockup) | tapping a tile sets the vehicle and re-asks, which returns a checked answer |
 | `ERROR` or cancelled | "Couldn't reach the answer service" (red) | "This isn't a no; your question is kept" | **Ask again**, full width |
 
@@ -127,15 +131,16 @@ Protocol 1 is frozen for the desktop host. The web app needs more fields, so bum
 - For the pilot the levels are: **high** for torques, specs, measurements and safety; **medium** for procedure and order; **low** for locations and shop logistics. They live in the prompt and config files, so a shop could later set its own levels and decide which ones need lead approval. The team defines them for the pilot.
 - **Posts with no Ask behind them:** this covers a post from a document outline and a question edited or re-said on the confirm screen. Severity is set at post time by a severity-only Jev call, so the free NONE path (no shortlist match, no vendor call) stays free. Any Ask with an empty shortlist gets its severity the same way when it is posted.
 - **Fail closed:** if the severity answer is missing or invalid, or the whole request is an `ERROR`, treat the question as high.
-- **Measurement sanity:** before anyone trusts the gate, run a labelled check set of at least 40 questions, at least half of them questions the documents do *not* answer (the population the gate actually sees), at least 16 labelled high including some with no trigger words. Never rows from the held-out pool. A teammate labels blind and agreement is reported. Every high must come back high in every run (3 runs × 2 option orders through the severity-only request), reported with a 95% interval. The result is committed with the prompt and rows hashes, and **the gate opens only when the config flag is on and a committed passing result matches the current hashes**. A guard that works produces no event, so this check is the only evidence the gate does anything.
+- **Measurement sanity (deferred with the serving gate):** before anyone trusts the gate, run a labelled check set of at least 40 questions, at least half of them questions the documents do *not* answer (the population the gate actually sees), at least 16 labelled high including some with no trigger words. Never rows from the held-out pool. A teammate labels blind and agreement is reported. Every high must come back high in every run (3 runs × 2 option orders through the severity-only request), reported with a 95% interval. The result is committed with the prompt and rows hashes, and **the gate opens only when the config flag is on and a committed passing result matches the current hashes**. A guard that works produces no event, so this check is the only evidence the gate does anything.
 
 ### Board, roster and promotion
 
 - **Storage:** SQLite tables for posts, answers, votes and promotions. They go in their own database file under the data directory, behind a small storage interface, so Postgres can replace it later without touching routes.
 - **Roster:** a JSON file the team writes, giving employee ID, name, role (`technician` or `lead`) and bay. Roles decide who sees Add to shop docs and whose answer counts as Lead OK.
 - **Matching for "already on the board":** a keyword match of the new question against open and approved posts, using the existing FTS tokeniser. No embeddings.
-- **Serving rule:** in Ask, only answers on a lead-approved post can appear, and only when the gate is open, the post's severity is not high, **and the asking question's own severity is not high** (unknown counts as high). When a lead approves an answer, the answer text is rated too and the post keeps the higher severity, so a low question with a torque in its answer is not served. A match needs at least two shared content words. Ask points to the thread instead whenever it doesn't serve.
-- **Add to shop docs:** a lead turns the approved answer into a new document section. The lead picks the target document (default: the post's job), the section type (step, hazard or background) and the heading (prefilled from the question). The vehicle and system come from that document. The lead can undo it. In Ask, a promoted section answers like any document section and keeps the yellow treatment, plus one line under the source: "Added from the board by Dana M., 2026-11-12". It is now a shop document, so the board anti-goal no longer applies to it.
+- **Serving rule (deferred, not built for the hi-fi):** in Ask, only answers on a lead-approved post can appear, and only when the gate is open, the post's severity is not high, **and the asking question's own severity is not high** (unknown counts as high). When a lead approves an answer, the answer text is rated too and the post keeps the higher severity, so a low question with a torque in its answer is not served. A match needs at least two shared content words. Ask points to the thread instead whenever it doesn't serve.
+- **Add to shop docs (hi-fi scope):** a lead appends the approved answer as a note at the end of a document in Docs, labelled "Added from the board by <name>, <date>", carrying the author, approver and publisher. The target must be an app-owned synthetic document matching the post's vehicle and system (never the OSHA bulletin, never another vehicle). Ask never searches notes. Undo removes it. The fuller design below, where promotions feed Ask, is deferred.
+- **Deferred: promotion into Ask.** A lead turns the approved answer into a new document section. The lead picks the target document (default: the post's job), the section type (step, hazard or background) and the heading (prefilled from the question). The vehicle and system come from that document. The lead can undo it. In Ask, a promoted section answers like any document section and keeps the yellow treatment, plus one line under the source: "Added from the board by Dana M., 2026-11-12". It is now a shop document, so the board anti-goal no longer applies to it.
 - The promoted section must not renumber existing chunk ids or change `corpus/`. Promoted entries live in the board database, are indexed into a runtime copy of the corpus index, carry `provenance: board, approved by <name>`, keep the target document's synthetic banner, and are left out of every eval run. A retrieval hash (corpus plus promotions) goes in the log and the debug drawer so a leak into an eval or a session is detectable.
 
 ### Context and ambiguity gates
@@ -169,6 +174,7 @@ Patrick's `PARTS` and `SIDES` word lists in `app/pipeline.py` were written for t
 - `uv` (from Homebrew) to sync Patrick's locked Python environment on macOS. His commands assume a Linux uv path.
 - `pnpm` (from Homebrew) and the front-end packages from Patrick's lockfile.
 - The local Whisper model file (`ggml-base.en.bin`, 148 MB data download into `models/`, git-ignored). It's needed only for voice.
+- `@playwright/test` 1.64.1 for browser acceptance, run against the installed Chrome (`channel: "chrome"`), so no browser download.
 
 ## Left to the builder
 
@@ -178,5 +184,6 @@ The route shapes beyond those named above; the component structure; how the laun
 
 - One author wrote the corpus and the questions. The documents are synthetic, two fictional vehicles, plus one real OSHA bulletin.
 - The severity levels are the team's pilot guess, not a shop's own rules.
-- Employee ID is not authentication. Anyone who knows an ID can post as that person.
+- Employee ID is not authentication, and the lead role is role-play: anyone can sign in as any fictional person, including a lead. The app says so on the sign-in screen.
+- Board answers never appear in Ask in this build, and board notes never feed answers.
 - It runs on localhost only, so a real phone needs the HTTPS step that has been tabled.

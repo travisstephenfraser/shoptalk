@@ -1,383 +1,295 @@
-# ShopTalk Web App Implementation Plan
+# ShopTalk Web App Implementation Plan (revision 3)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A phone-first ShopTalk web app, served by the existing FastAPI backend, with voice and text ask, every answer state, a question board with a severity lead gate, and docs browsing, matching the approved Workbench mockups.
+**Goal:** A phone-first ShopTalk web app, served by the existing FastAPI backend, with voice and text ask, every answer state, a role-play question board that points to threads but never feeds Ask, and docs browsing, matching the approved Workbench mockups.
 
-**Architecture:** Patrick's `uv-fastapi` backend (pipeline, Jev and Claude clients, Whisper) gains protocol 2, a severity question in the one Jev pick request, vehicle-scoped retrieval, rebuilt context gates, a SQLite board store and a web launch mode that serves a Svelte build from `web/dist` on `127.0.0.1:5057`. The front end is Svelte 5 + Vite + TypeScript, styled from the ShopTalk design-system tokens.
+**Architecture:** Patrick's `uv-fastapi` backend gains protocol 2 (context in, context and provenance out), a severity question in the one Jev pick request, vehicle-scoped retrieval, rebuilt context gates measured against his frozen gates, a SQLite board store, and a web launch mode that serves a Svelte build from `web/dist` on `127.0.0.1:5057` behind a raw-Host check and a launch token. The front end is Svelte 5 + Vite + TypeScript, styled from the ShopTalk design-system tokens.
 
-**Tech Stack:** Python 3.13 (uv, `uv.lock`), FastAPI 0.162, Starlette 0.52.1, SQLite FTS5, pywhispercpp 1.5.1; Node 26 + pnpm, Svelte 5.57.3, Vite 8.3.5, TypeScript 5.9.3, Vitest 5.0.5, @testing-library/svelte 5.4.2, jsdom 30.1.3.
+**Tech Stack:** Python 3.13 (uv, `uv.lock`), FastAPI 0.162, Starlette 0.52.1, SQLite FTS5, pywhispercpp 1.5.1; Node 26, pnpm 12.15.0, Svelte 5.57.3, Vite 8.3.5, `@sveltejs/vite-plugin-svelte` 7.3.1, TypeScript 5.9.3, svelte-check 4.7.7, Vitest 5.0.5, @testing-library/svelte 5.4.2, jsdom 30.1.3, `@playwright/test` 1.64.1 (run against the installed Chrome via `channel: "chrome"`, no browser download).
 
-**Spec:** `docs/superpowers/specs/2026-11-09-shoptalk-web-app-design.md`. Mockups: `.superpowers/brainstorm/64133-1794248270/content/workbench-states-v6.html` and `board-and-docs-v3.html` (git-ignored; the hosted copy is https://shoptalk-mockups.vercel.app). Design system: https://claude.ai/artifact/3s2V5ALvMspxjHouaqtmgr (its `tokens.json`, `README.md` and `components/bundle.css` are the visual source of truth).
+**Spec:** `docs/superpowers/specs/2026-11-09-shoptalk-web-app-design.md`, including the four scope decisions of 2026-11-09 (role-play lead, board pointer only, Docs-only notes, scripted synthetic data). Mockups: https://shoptalk-mockups.vercel.app (`workbench.html`, `board.html`). Design system: https://claude.ai/artifact/3s2V5ALvMspxjHouaqtmgr (`tokens.json`, `README.md`, `components/bundle.css`).
+
+**Revision 3** answers an independent review that returned DO NOT BUILD on revision 2. The board-serving gate, promotion into Ask, the severity evidence run and the split-exposure machinery are out of scope (see "Deferred" at the end).
 
 ## Global Constraints
 
-- Every value in `corpus/` is invented; the synthetic banner shows on every passage and document view.
-- Tests come first. The suite passes with `uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t .` before any paid run. Offline tests make no network calls.
-- Every Jev reply goes through `jev.validate` before anything reads it; a failed reply is an ERROR, never a hit or a miss. Jev stays pinned to `jev-1.13.0`.
-- Chunk ids stay positional (`<file stem>#<n>`). No task reorders or inserts corpus sections. `tests/test_db.py` guards the gold ids.
-- Board content and promotions never enter `corpus/` or any eval run.
+- Every value in `corpus/` is invented; the synthetic banner shows with every synthetic value: answers, warnings, history rows, search snippets, passage and document views.
+- The five milestone-1 corpus files are byte-frozen (`tests/test_corpus.py`); no task edits any corpus file.
+- Tests come first. Python suite: `uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t .`. Front end: `pnpm --dir web test`. Both pass before any paid run. Offline tests make no network calls.
+- Every Jev reply goes through `jev.validate`; a failed reply is an ERROR. Jev stays pinned to `jev-1.13.0`.
+- Chunk ids stay positional (`<file stem>#<n>`).
+- **Board text never reaches Ask.** No response field carries board answer text. Board notes never enter retrieval, `corpus/` or any eval run.
+- **Pilot data is synthetic.** Fictional roster, scripted questions taken from `evals/first_signal.jsonl`, scripted board replies. Model payloads never carry roster ids, names, tokens or keys.
+- **Protect the unlocked split.** Implementers do not open `evals/pool.jsonl`, do not run `evals.m2_check`, and run the builder-visible suite, which skips the pool-reading structure tests (Task 1). Travis runs those as custodian and reports pass/fail only.
+- `evals/exempt.txt` is never edited; the gate vocabulary lives in `prompts/gates-v1.txt`.
 - Keys live only in `.env` (0600). The page never sees a key. Audio goes only to local Whisper.
 - Bind `127.0.0.1` only. No CORS. No hosting.
-- **Protect the unlocked split.** Implementers do not read `evals/pool.jsonl` and do not run `evals.m2_check`. Smoke and usability questions come from `evals/first_signal.jsonl`. Every heard question is logged as a salted hash (Task 6) so `evals.split.lock` can force any matching pool row into dev.
-- `evals/exempt.txt` is never edited; the gate vocabulary lives in `prompts/gates-v1.txt`.
-- Paid calls (Jev, Claude) need Travis's go-ahead in the session. Offline tests use fake transports.
-- `docs/HANDOFF.md` is rewritten whole when state changes, never appended.
-- Design rules from review: no coloured left-edge bars, no pill for an answer count (italic `*N answers` line), equal-size paired buttons, yellow = definitive, orange = not definitive, red = outage only.
-- Commits end with the attribution lines from the session; no push without Travis, and `git fetch` + behind-check as its own step before any push.
+- Paid calls need Travis's go-ahead in the session.
+- `docs/HANDOFF.md` is rewritten whole when state changes.
+- Design rules: no coloured edge accent on one side of a card, answer counts as an italic `*N answers` footer, equal-size paired buttons, yellow = definitive, orange = not definitive, red = outage only.
+- No push without Travis; `git fetch` and a behind-check as their own step before any push.
 
 ## Review Focus
 
-1. **A question that names no vehicle or side, where documents disagree** ("front caliper bracket bolt torque", "what's the torque on the lug nuts"): the user expects a choice, never one document's number. Tests in Task 4 (with the replay against Patrick's gates).
-2. **Empty or noise-only transcript:** the user expects the too-loud prompt and no ask sent. Test in Task 13.
-3. **Severity answer missing or malformed, or the pick request errors:** the question must be treated as high, and the serving rule must read it, so no board answer leaks into Ask. Tests in Tasks 5 and 9.
-4. **Board serving with the gate closed, a high post, a high ask, or a numeric approved answer:** no board answer text ever appears in an ask response. Tests in Task 9.
-5. **A technician (or unknown ID) calling approve or promote:** refused with 403, nothing changes. Test in Task 10.
+1. **A question naming no vehicle or side where documents disagree** ("front caliper bracket bolt torque", "what's the torque on the lug nuts"): a chooser, never one document's number. Tasks 4 and 6.
+2. **Silence or noise** (Whisper's 422 no-speech, blank text): the too-loud prompt and zero ask calls. Tasks 9 and 11.
+3. **A late response after the worker changed vehicle:** the answer shows the context it was asked in, never the new chip's. Task 11.
+4. **Any path that would put board answer text into an Ask response:** none exists; a schema invariant and a route test pin it. Tasks 3 and 8.
+5. **A hostile or rebound Host:** rejected before any HTML (with the token) or body is read. Task 9.
 
 ---
 
-### Task 1: Merge milestone 2 and get a green suite on macOS
+### Task 1: Merge milestone 2, macOS environment, custodian-only pool tests
 
 **Files:**
-- Modify: `CLAUDE.md`, `README.md`, `docs/HANDOFF.md` (merge conflicts), `.gitignore`
-- Possibly create: `tests/fixtures/corpus-m1/*.md` (only if Patrick's pipeline tests read the real corpus)
+- Modify: `CLAUDE.md`, `README.md`, `docs/HANDOFF.md` (conflicts), `.gitignore`, `tests/test_sets.py` (skip guard)
+- Possibly create: `tests/fixtures/corpus-m1/*.md`
 
 **Interfaces:**
-- Produces: branch `web-app` containing the 16-document corpus, `evals/pool.jsonl`, `evals/exempt.txt`, the milestone-2 checks, and Patrick's server, all tests passing.
+- Produces: branch `web-app` with the 16-document corpus and milestone-2 tooling; builder-visible suite green; `SHOPTALK_CUSTODIAN=1` runs the pool-reading structure tests.
 
-- [ ] **Step 1:** `brew install uv pnpm` (approved), then `uv sync --locked --python 3.13 --group test`. Expected: `.venv` created, no lockfile change (`git diff --quiet uv.lock`).
-- [ ] **Step 2:** `git merge milestone-2`. Expected conflicts in exactly `CLAUDE.md`, `README.md`, `docs/HANDOFF.md`.
-- [ ] **Step 3:** Resolve. `CLAUDE.md`: Patrick's command block rewritten for macOS (`uv sync --locked --python 3.13`), the "Rules that are easy to break" list kept from both, the milestone-2 state paragraph kept, and Patrick's session-scoped instructions (no commits, no workers) removed as superseded by this plan. `README.md`: keep Patrick's branch introduction, add one paragraph naming this build. `docs/HANDOFF.md`: take `milestone-2`'s, then rewrite at Task 16.
-- [ ] **Step 4:** Add to `.gitignore`: `.superpowers/`, `web/node_modules/`, `web/dist/`.
-- [ ] **Step 5:** Run the suite. If tests in `tests/test_pipeline*.py` or `tests/test_services.py` fail only because they read the real `corpus/`, copy the five milestone-1 files from the merge base (`git show a905e30:corpus/<f>`) into `tests/fixtures/corpus-m1/` and pass `corpus_dir=` to `Pipeline` in those tests. Fix nothing else in this task.
-- [ ] **Step 6:** Run the suite. Expected: `OK`, with the milestone-2 skip for the unlocked split.
-- [ ] **Step 7:** Commit `Merge milestone-2 into web-app; macOS commands`.
+- [ ] **Step 1:** `brew install uv pnpm`; `uv sync --locked --python 3.13 --group test`. Expected: `git diff --quiet uv.lock`.
+- [ ] **Step 2:** Verify `git rev-parse milestone-2` (or `origin/milestone-2` in a clone) is `0da966def8e9ec3aa174f92741919369ad6deeb8`; merge that ref. Expected conflicts: exactly `CLAUDE.md`, `README.md`, `docs/HANDOFF.md`.
+- [ ] **Step 3:** Resolve. `CLAUDE.md`: macOS commands, both rule lists, milestone-2 state, Patrick's session-only instructions removed, plus the "Protect the unlocked split" rule above. `README.md`: Patrick's introduction plus one paragraph on this build. `docs/HANDOFF.md`: milestone-2's, rewritten in Task 14.
+- [ ] **Step 4:** `.gitignore` adds `.superpowers/`, `web/node_modules/`, `web/dist/`, `web/test-results/`.
+- [ ] **Step 5:** In `tests/test_sets.py`, wrap the class with `@unittest.skipUnless(os.environ.get("SHOPTALK_CUSTODIAN") == "1", "pool-reading structure checks run by the split custodian only")`. Do not run it yourself.
+- [ ] **Step 6:** Run the builder-visible suite. If a pipeline or services test fails only because it reads the real corpus, copy the five milestone-1 files from `a905e30` into `tests/fixtures/corpus-m1/` and pass `corpus_dir=` in that test.
+- [ ] **Step 7:** Expected: `OK` with the custodian skip and the unlocked-split skip, each named in the output. Record both in the commit message.
+- [ ] **Step 8:** Commit. Ask Travis to run `SHOPTALK_CUSTODIAN=1 <suite>` and report pass/fail.
 
-### Task 2: `system:` tags and document listing
+### Task 2: System metadata as a versioned sidecar
 
 **Files:**
-- Modify: `corpus/*.md` (front matter only), `app/db.py`
+- Create: `prompts/systems-v1.json`
+- Modify: `app/db.py`
 - Test: `tests/test_db.py`
 
 **Interfaces:**
-- Produces: chunk dicts gain `"system"`; `db.SYSTEMS = ("Brakes", "Fluids & filters", "Electrical", "Shop safety")`; `db.INDEX_VERSION = "parser-2/schema-2"`; `db.list_documents(conn, *, vehicle: str | None = None, system: str | None = None) -> list[dict]` returning `{"doc", "title", "vehicle", "system", "steps": int, "hazards": int}` sorted by system then title, where `vehicle` matches the document's vehicle or `"all vehicles"`.
-
-- [ ] **Step 1: Failing tests** in `tests/test_db.py`:
-  - `test_every_document_has_a_known_system`: every `corpus/*.md` parses with `system` in `db.SYSTEMS`.
-  - `test_system_assignments`: `front-brake-pads`, `front-brake-pads-larch`, `rear-brake-pads`, `rear-brake-shoes`, `brake-fluid-flush` → Brakes; `oil-change`, `oil-change-larch`, `coolant-drain-refill`, `transmission-fluid-service`, `engine-air-filter` → Fluids & filters; `battery-replacement`, `alternator-replacement` → Electrical; `lift-operation`, `shop-safety`, `shop-waste`, `osha-brake-clutch-asbestos` → Shop safety.
-  - `test_list_documents_tarn_brakes`: `list_documents(conn, vehicle="Tarn sedan", system="Brakes")` returns docs `brake-fluid-flush`, `front-brake-pads`, `rear-brake-pads` with steps `4, 6, 6` and hazards `2, 2, 1`.
-  - `test_list_documents_includes_shop_wide`: with `vehicle="Larch pickup"`, `system="Shop safety"` returns 4 docs.
-  - Existing gold-id test still passes (ids unchanged).
-- [ ] **Step 2:** Run; expect failures on the missing `system` key.
-- [ ] **Step 3:** Add `system: <name>` to each file's front matter (the assignments above). In `parse_doc`, copy `meta["system"]`, raising `ValueError(f"{stem}: system must be one of ...")` if absent or unknown; add the `system` column to `SCHEMA`; bump `INDEX_VERSION`; implement `list_documents`.
-- [ ] **Step 4:** Run the suite; expect OK.
-- [ ] **Step 5:** Commit.
+- Produces:
+  - `prompts/systems-v1.json`: `{"version": "systems-v1", "systems": ["Brakes", "Fluids & filters", "Electrical", "Shop safety"], "documents": {"<stem>": "<system>", ...}}` with: Brakes = `front-brake-pads`, `front-brake-pads-larch`, `rear-brake-pads`, `rear-brake-shoes`, `brake-fluid-flush`; Fluids & filters = `oil-change`, `oil-change-larch`, `coolant-drain-refill`, `transmission-fluid-service`, `engine-air-filter`; Electrical = `battery-replacement`, `alternator-replacement`; Shop safety = `lift-operation`, `shop-safety`, `shop-waste`, `osha-brake-clutch-asbestos`.
+  - `db.ingest(corpus_dir, db_path, *, systems: dict[str, str] | None = None)`: when given, every document must have a known system (else `ValueError`); stored in a new `system` column (empty string when no map). Explicit INSERT column list and every SELECT projection updated. `INDEX_VERSION = "parser-1/schema-2"`; the index identity includes the map's sha256.
+  - `db.list_documents(conn, *, vehicle: str | None = None, system: str | None = None) -> list[dict]` → `{"doc","title","vehicle","system","synthetic","steps","hazards","notes"}`, sorted by system then title; `vehicle` matches the document's vehicle or `"all vehicles"`.
+- [ ] **Step 1: Failing tests:** `test_systems_map_covers_corpus`; `test_unknown_system_rejected`; `test_ingest_without_map_still_works` (temp fixture corpus); `test_list_documents_tarn_brakes` (docs `brake-fluid-flush`, `front-brake-pads`, `rear-brake-pads`; steps `4, 6, 6`; hazards `2, 2, 1`); `test_list_documents_includes_shop_wide` (Larch + Shop safety → 4); `test_corpus_bytes_and_ids_unchanged`.
+- [ ] **Step 2:** Run; expect failures. **Step 3:** Implement. **Step 4:** Suite OK. **Step 5:** Commit.
 
 ### Task 3: Protocol 2 wire types
 
 **Files:**
-- Modify: `app/schemas.py`
-- Test: `tests/test_schemas.py`, `tests/test_sidecar.py`, `tests/test_server.py` (version literals only)
+- Modify: `app/schemas.py`, `app/__main__.py`, `app/server.py` (diagnostic strings), `tests/test_schemas.py`, `tests/test_sidecar.py`, `tests/test_server.py`
 
 **Interfaces:**
-- Produces (all `WireModel`, `extra="forbid"`):
-  - `PROTOCOL_VERSION = 2`; every `Literal[1]` becomes `Literal[2]`.
-  - `Severity = Literal["high", "medium", "low"]`
-  - `AskRequest`: adds `vehicle: str | None = None`, `job: str | None = None`.
-  - `Candidate`: `doc: str, title: str, vehicle: str, section: str, chunk_id: str`.
-  - `BoardMatch`: `post_id: int, question: str, severity: Severity, status: Literal["open", "approved"], serve: bool, answer: str | None, approved_by: str | None`.
-  - `DebugInfo`: `probabilities: dict[str, float], shortlist_size: int, pick: str | None, reasons: list[str], config_hash: str, corpus_hash: str, retrieval_hash: str`.
-  - `AskResponse`: adds `severity: Severity | None = None`, `candidates: list[Candidate] = []`, `board: BoardMatch | None = None`, `debug: DebugInfo | None = None`.
-  - `Source`: unchanged fields; `provenance` carries `"board, approved by <name>"` for promoted entries.
-
-- [ ] **Step 1: Failing tests** in `tests/test_schemas.py`: `test_protocol_is_2` (`ReadyEvent().protocol_version == 2`; a bootstrap with `protocol_version: 1` is rejected); `test_ask_request_accepts_vehicle_and_job`; `test_ask_response_defaults` (new fields default to `None`/`[]`); `test_board_match_rejects_unknown_status`.
+- Produces (`WireModel`, `extra="forbid"`):
+  - `PROTOCOL_VERSION = 2`; strict integer check kept.
+  - `Severity = Literal["high","medium","low"]`.
+  - `AskRequest`: `+ vehicle: str | None = None`, `+ job: str | None = None`.
+  - `Source`: `+ vehicle: str`, `+ system: str`, `+ section_body: str` (the section text without the prefixed title and heading), `+ citation_offset: int` (where `section_body` starts inside `text`, so the client maps `Citation` offsets).
+  - `Candidate`: `doc, title, vehicle, section, chunk_id: str`.
+  - `BoardPointer`: `post_id: int, question: str, severity: Severity, status: Literal["open","answered","approved"], identical: bool`. **No answer field.**
+  - `StageCost`: `stage: str, cost_usd: float | None` (None = unknown, distinct from 0).
+  - `DebugInfo`: `probabilities: dict[str, dict[str, float]]` (Jev question → option → probability), `shortlist_size: int, pick: str | None, reasons: list[str], timings_ms: dict[str, float], costs: list[StageCost], total_cost_usd: float | None` (None when any attempted stage's cost is unknown), `prompt_hash, config_hash, corpus_hash: str`.
+  - `AskResponse`: `+ severity: Severity | None = None`, `+ vehicle: str | None = None`, `+ job: str | None = None` (the context the request ran with, echoed), `+ candidates: list[Candidate] = []`, `+ board: BoardPointer | None = None`, `+ debug: DebugInfo | None = None`.
+- [ ] **Step 1: Failing tests:** `test_ready_event_v2` (`ReadyEvent(port=12345).protocol_version == 2`); `test_bootstrap_v2_valid_token_accepted`; `test_bootstrap_rejects_old_and_malformed_versions` (1, 2.0, true, "2", each with a valid token); `test_ask_fields_and_defaults`; `test_board_pointer_has_no_answer_field` (`"answer" not in BoardPointer.model_fields` and constructing with `answer=` raises); `test_debug_total_cost_unknown_when_any_stage_unknown`.
 - [ ] **Step 2:** Run; expect failures.
-- [ ] **Step 3:** Implement the types; update version literals in `tests/test_sidecar.py` and `tests/test_server.py` from 1 to 2.
-- [ ] **Step 4:** Run the suite; OK.
-- [ ] **Step 5:** Commit `Protocol 2: vehicle, severity, candidates, board, debug`.
+- [ ] **Step 3:** Implement; move positive fixtures in sidecar/server tests to 2, keep 1 in rejection cases; update the v1 strings in `app/__main__.py` and `app/server.py`. Root routes and token-only sidecar auth unchanged.
+- [ ] **Step 4:** Suite OK. **Step 5:** Commit.
 
-### Task 4: Rebuilt context gates, measured against Patrick's gates
+### Task 4: Context gates rebuilt and measured case by case against Patrick's
 
 **Files:**
-- Create: `app/gates.py`, `prompts/gates-v1.txt`, `tests/fixtures/gates_baseline.py` (a frozen copy of Patrick's `PARTS`, `SIDES`, `_context`, `_unambiguous` as module functions), `evals/confusers.py`, `docs/results/gate-flips.md`
-- Modify: `app/pipeline.py` (`_context`, `_unambiguous`, `PARTS`, `SIDES` move to `gates.py`; `prompt_hash` includes `gates-v1.txt`), `app/retrieve.py`
-- Test: `tests/test_gates.py`, `tests/test_retrieve.py`
+- Create: `app/gates.py`, `prompts/gates-v1.txt`, `tests/fixtures/gates_baseline.py` (frozen copy of Patrick's `PARTS`, `SIDES`, `_context`, `_unambiguous`, `_whole_job_matches` as functions), `evals/confusers.py`, `docs/results/gate-flips.md`
+- Modify: `app/pipeline.py`, `app/retrieve.py`
+- Test: `tests/test_gates.py`, `tests/test_retrieve.py`, `tests/test_pipeline.py`
 
 **Interfaces:**
 - Produces:
-  - `prompts/gates-v1.txt`: the gate vocabulary, its own versioned file, copied once from `evals/exempt.txt` and extended with `left`, `right` and the plural forms the corpus uses. `evals/exempt.txt` is **never edited** by this build (it is the paraphrase rule's instrument and part of the split-lock hash).
-  - `retrieve.shortlist(conn, question, k=12, *, vehicle: str | None = None) -> list[dict]`: when `vehicle` is set, only chunks whose vehicle equals it or `"all vehicles"`.
-  - `gates.vocabulary(path: Path) -> tuple[frozenset[str], frozenset[str]]` returning `(parts, sides)`.
-  - `gates.words(text: str) -> set[str]`: `retrieve.terms` with plural folding (`bolts→bolt`, `pads→pad`, `nuts→nut`, `brakes→brake`, `filters→filter`, `batteries→battery`, and a trailing `s` stripped when the singular is in the vocabulary).
-  - `gates.context_ok(text: str, chunk: dict, chunks: list[dict], parts, sides, *, vehicle: str | None = None) -> bool`: Patrick's `_context` rule over `words()`; a set `vehicle` counts as named in the text.
-  - `gates.candidates(text: str, chunk: dict, chunks: list[dict], parts, sides, *, vehicle: str | None = None) -> list[dict]`: the competing documents for the picked chunk. A document competes when it is not the picked one, is not a hazard-only match, passes `context_ok`, and contains the question's part words, **whether it differs by vehicle or by side** (front vs rear on one vehicle stays ambiguous, as Patrick's gate has it). Returns `[]` when nothing competes, else the picked chunk first, then one representative chunk per competing document: the chunk whose section heading equals the picked chunk's, else the chunk with the most part-word overlap.
-  - `evals/confusers.py`: `generate(chunks) -> list[dict]` producing, for every quantity (number + unit) that appears in two or more documents with different values, one question naming the part and the quantity but no side and no vehicle. Dev-only: built from `corpus/`, never from `evals/pool.jsonl`.
-
-- [ ] **Step 1: Failing tests** (`tests/test_gates.py`, over the real 16-document index built in a temp dir). Every NONE test asserts the **reason code**, not only the verdict.
-  - `test_vocabulary_file_is_versioned`: `prompts/gates-v1.txt` exists; `evals/exempt.txt`'s sha256 equals its value on `origin/milestone-2` (hard-code the hash in the test).
-  - `test_plural_folding`: `words("front caliper bracket bolt torque") == words("front caliper bracket bolts torque")`.
-  - `test_same_job_two_vehicles`: picked `front-brake-pads#6`, text `"front caliper bracket bolt torque"` → candidate docs `["front-brake-pads", "front-brake-pads-larch"]`, reason `ambiguous_job`.
-  - `test_side_ambiguity_kept`: picked `front-brake-pads#6`, text `"caliper bracket bolt torque on the tarn sedan"` → candidates include `rear-brake-pads` (no side named).
-  - `test_lug_nuts_no_vehicle_is_ambiguous`: picked `rear-brake-shoes#7` (Larch), text `"what's the torque on the lug nuts"` → non-empty candidates (the Tarn says 76 ft-lb, the Larch 98 ft-lb).
-  - `test_vehicle_chip_resolves`: same as `test_same_job_two_vehicles` with `vehicle="Tarn sedan"` → `[]`, so a set chip never loops back to "which vehicle?".
-  - `test_front_question_rejects_rear_pick`: `context_ok("front caliper bracket bolts", rear-brake-pads#6, ...) is False`, reason `context_mismatch`.
-  - `test_fixture_ids_hold_their_values`: for every `(chunk_id, value)` used in a gate or pipeline test (`front-brake-pads#6` → `79 ft-lb`, `front-brake-pads-larch#6` → `129 ft-lb`, `rear-brake-pads#7` → `76 ft-lb`, `rear-brake-shoes#7` → `98 ft-lb`; read the real values from the corpus and fix this list if any differs), the chunk body contains the value.
-  - `test_replay_against_baseline` (the measurement): run `tests/fixtures/gates_baseline.py` and the new gates over `evals/first_signal.jsonl` plus `evals.confusers.generate(chunks)`, with the gold or confuser's first-ranked chunk as the pick. Fail on any row where the **baseline returns NONE and the new gate does not**, unless that row's id is listed in `docs/results/gate-flips.md` under "Approved flips". Print every flip in either direction.
-  - `test_twin_acceptance_not_degenerate`: count twin chunks (same section heading, other document) that `context_ok` accepts across all twin pairs; fail if the count exceeds the baseline's count (the audit measured 10 of 40 with the real vocabulary and 40 of 40 with an empty one).
-  - `tests/test_retrieve.py::test_vehicle_filter`: `shortlist(conn, "bracket bolt torque", vehicle="Tarn sedan")` contains no chunk with vehicle `"Larch pickup"`.
+  - `prompts/gates-v1.txt`: vocabulary copied once from `evals/exempt.txt`, plus `left`, `right` and corpus plurals; included in `Pipeline.prompt_hash`.
+  - `retrieve.shortlist(conn, question, k=12, *, vehicle=None)`: vehicle filter `c.vehicle = ? or c.vehicle = 'all vehicles'`.
+  - `gates.words(text) -> set[str]` (`retrieve.terms` plus plural folding).
+  - `gates.GateResult` (dataclass): `ok: bool, reason: Literal["ok","context_mismatch","ambiguous_job"], candidates: list[dict]`.
+  - `gates.check(text, chunk, chunks, vocab, *, vehicle=None) -> GateResult`: Patrick's context rule over `words()` (a set vehicle counts as named); then ambiguity: another non-hazard document competes when it passes context, contains the question's part words **and** contains evidence for the asked operation or quantity (a number with a unit when the question asks how much, how tight, how long, how far, how many or what torque); competition by vehicle **or** side, as Patrick's gate has it. `all vehicles` documents never become a vehicle choice. Patrick's whole-job title binding and the context and ambiguity checks before a procedural QUOTED stay in force.
+  - Candidate representative chunk: the competing document's chunk with the same section heading, else the one with the most part-word overlap that carries the quantity evidence.
+  - `evals/confusers.py::generate(chunks) -> list[dict]`: for every quantity appearing in two or more documents with different values, one question naming the part and quantity with no side or vehicle. Dev-only, from `corpus/`.
+- [ ] **Step 1: Failing tests** (real 16-document index in a temp dir):
+  - `test_vocabulary_versioned` (file exists; `evals/exempt.txt` sha256 equals its `0da966d` value, hard-coded).
+  - `test_plural_folding`.
+  - `test_same_job_two_vehicles` (pick `front-brake-pads#6`, "front caliper bracket bolt torque" → reason `ambiguous_job`, candidate docs `front-brake-pads`, `front-brake-pads-larch`).
+  - `test_side_ambiguity_kept` (pick `front-brake-pads#6`, "caliper bracket bolt torque on the tarn sedan" → candidates include `rear-brake-pads`).
+  - `test_lug_nuts_no_vehicle` (pick `rear-brake-shoes#7`, "what's the torque on the lug nuts" → `ambiguous_job`).
+  - `test_chip_resolves_vehicle` (as `test_same_job_two_vehicles` with `vehicle="Tarn sedan"` → ok).
+  - `test_conflicting_chip_and_spoken_vehicle` ("larch pickup front caliper bracket bolt torque" with chip `Tarn sedan` → `context_mismatch`).
+  - `test_no_quantity_no_candidate` ("what's the coolant capacity" with pick in `coolant-drain-refill`: `shop-waste` mentions coolant without a capacity and is not a candidate).
+  - `test_front_question_rejects_rear_pick` (`rear-brake-pads#6` → `context_mismatch`).
+  - `test_fixture_ids_hold_their_values` (`front-brake-pads#6`→79 ft-lb, `front-brake-pads-larch#6`→129 ft-lb, `rear-brake-pads#7`→76 ft-lb, `rear-brake-shoes#7`→98 ft-lb).
+  - `test_replay_per_case`: for each first_signal row and each confuser, run baseline and new gates with the gold pick **and** every plausible wrong pick (each shortlist chunk in a twin document, with and without a vehicle). Record shortlist membership, disposition, reason and candidate docs per case. Fail on any baseline-NONE→new-answer flip not listed in `docs/results/gate-flips.md` "Approved" (keyed by question, vehicle, pick id, old and new disposition), on any unexplained answer→NONE change for a gold pick, and on any wrong-twin pick the new gate accepts where the baseline refused.
+  - In `tests/test_pipeline.py`, split `test_ambiguous_detail_without_side_and_wrong_part_refuse` into a no-side case asserting `ambiguous_job` and a wrong-part case asserting `context_mismatch` (through the gate result now, through `DebugInfo.reasons` after Task 6).
+  - `tests/test_retrieve.py::test_vehicle_filter`.
 - [ ] **Step 2:** Run; expect failures.
-- [ ] **Step 3:** Implement `app/gates.py`, the vocabulary file and the confuser generator; replace the pipeline's private methods with calls to `gates`; add the shortlist filter (`and (c.vehicle = ? or c.vehicle = 'all vehicles')`).
-- [ ] **Step 4:** Run `test_replay_against_baseline`; write every NONE→answer flip into `docs/results/gate-flips.md` under "Proposed flips", one row each with the question, the old reason, the new result and the number it would serve. **Stop and ask Travis and Patrick to approve or reject each.** Only approved rows move to "Approved flips". Rejected flips are fixed in the gate, not in the list.
-- [ ] **Step 5:** Run the suite; Patrick's existing pipeline tests must still pass, and `tests/test_pipeline.py::test_ambiguous_detail_without_side_and_wrong_part_refuse` must now fail for reason `ambiguous_job` (assert the reason in that test).
-- [ ] **Step 6:** Commit. The message names this as a change to Patrick's safety logic and points to `docs/results/gate-flips.md`.
+- [ ] **Step 3:** Implement; the pipeline calls `gates.check`.
+- [ ] **Step 4:** Write every proposed flip into `docs/results/gate-flips.md` "Proposed". **Stop: Travis and Patrick approve or reject each.** Rejected flips are fixed in the gate.
+- [ ] **Step 5:** Suite OK. **Step 6:** Commit, naming the change to Patrick's safety logic.
 
-### Task 5: Severity in the Jev request (ask-v2)
+### Task 5: Severity in the Jev request (ask-v2, config-v2)
 
 **Files:**
-- Create: `prompts/ask-v2.json`
-- Modify: `app/jev.py`, `app/pipeline.py`
+- Create: `prompts/ask-v2.json`, `prompts/config-v2.json`, `app/prompts.py`
+- Modify: `app/jev.py`, `app/pipeline.py`, `app/config.py`, `tests/test_pipeline.py` and `tests/test_pipeline_native_citations.py` (fakes)
 - Test: `tests/test_jev.py`, `tests/test_pipeline.py`
 
 **Interfaces:**
 - Produces:
-  - `prompts/ask-v2.json`: `ask-v1` plus `"version": "ask-v2"` and `"severity": {"instructions": "If the worker acted on a wrong answer to this question, how bad would it be? Judge the question itself.", "criteria": {"high": "A torque, measurement, capacity, specification, or anything about safety, protective gear or a hazard.", "medium": "The order of steps, which tool or part, or how to do a step.", "low": "Where something is kept, shop routine, or anything that cannot hurt a person or a vehicle."}}`.
-  - `jev.build_ask(...)` unchanged signature; adds a `"severity"` choice question when `"severity" in prompt` (shuffled like `type`).
-  - `jev.build_severity(question: str, prompt: dict, *, model: str = MODEL) -> dict`: a request with state `question` and the single `severity` question.
-  - `jev.severity_of(answers: dict | None) -> Severity`: `answers["severity"]["choice"]` when present and one of the three, else `"high"`.
-  - `Pipeline` loads `ask-v2.json` through one loader that Task 16's eval notes tell milestones 3 to 5 to reuse; every `AskResponse` carries `severity` (`"high"` on ERROR, on the free NONE path before any Jev call, and on any malformed severity).
+  - `prompts/ask-v2.json`: ask-v1 plus `"version": "ask-v2"` and `"severity": {"instructions": "If the worker acted on a wrong answer to this question, how bad would it be? Judge the question itself.", "criteria": {"high": "A torque, measurement, capacity, specification, or anything about safety, protective gear or a hazard.", "medium": "The order of steps, which tool or part, or how to do a step.", "low": "Where something is kept, shop routine, or anything that cannot hurt a person or a vehicle."}}`.
+  - `prompts/config-v2.json`: config-v1 plus `"version": 2` and `"prompts": {"pick": "ask-v2.json"}`. `app/prompts.py::load_pick(settings) -> tuple[dict, str]` is the one loader (prompt and its hash); config-v1 and `evals/first_signal.py`'s ask-v1 use stay for historical reproduction.
+  - `jev.severity_question(prompt, question, *, salt="", order: list[str] | None = None) -> dict` (one builder; `order` overrides the shuffle for tests and evidence runs). `build_ask` adds it when `"severity" in prompt`: state shape → `type, passage, answerable, severity`; options shape → `type, passage, severity`. ask-v1 unchanged in both shapes.
+  - `jev.build_severity(question, prompt, *, model=MODEL, order=None) -> dict`.
+  - `jev.validate` checks a choice is a string before membership; malformed choices or probabilities raise `jev.Invalid`.
+  - `jev.severity_of(answers) -> Severity`: the validated choice, else `"high"`.
+  - Every `AskResponse.severity`: validated value; `"high"` on ERROR, cancellation, free NONE (no Jev call), malformed reply.
+- [ ] **Step 1: Failing tests:** both shapes × both prompt versions (exact key sets); `test_severity_order_override`; `test_validate_rejects_nonstring_choice`; `test_severity_of_fails_closed`; pipeline: `test_severity_reported`, `test_severity_high_on_error`, `test_severity_high_on_free_none`, `test_severity_high_on_cancel_after_low_pick`, `test_late_claude_error_keeps_high`. Update the in-process and native-HTTP fakes to answer `severity` explicitly (never as a passage).
+- [ ] **Step 2:** Run; expect failures. **Step 3:** Implement. **Step 4:** Suite OK; existing PASS/QUOTED tests still PASS. **Step 5:** Commit with the new prompt and config hashes.
 
-- [ ] **Step 1: Failing tests:**
-  - `test_jev.py::test_build_ask_adds_severity_for_v2` (questions keys `{"type","passage","answerable","severity"}`), `test_build_ask_v1_unchanged` (keys without severity), `test_severity_of_fails_closed` (`None`, `{}`, `{"severity": {"choice": "extreme"}}` → `"high"`), `test_build_severity_request_shape`.
-  - `test_pipeline.py::test_severity_reported` (fake Jev answering severity `low` → `response.severity == "low"`), `test_severity_high_on_jev_error` (fake transport raises → verdict ERROR, severity high), `test_validate_rejects_missing_severity` (reply lacking the severity key → ERROR, per `jev.validate`).
-- [ ] **Step 2:** Run; expect failures.
-- [ ] **Step 3:** Implement. Prompt hash changes; note the new hash in the commit message.
-- [ ] **Step 4:** Run the suite; OK.
-- [ ] **Step 5:** Commit.
-
-### Task 6: Vehicle and job through the pipeline; candidates and debug in the response
+### Task 6: Context through services and pipeline; candidates, provenance, debug
 
 **Files:**
-- Modify: `app/pipeline.py`, `app/services.py`
-- Test: `tests/test_pipeline.py`, `tests/test_services.py`
+- Modify: `app/server.py` (`Services` protocol), `app/services.py`, `app/pipeline.py`
+- Test: `tests/test_pipeline.py`, `tests/test_services.py`, `tests/test_server.py`
 
 **Interfaces:**
-- Consumes: Task 3 types, Task 4 gates and `shortlist(..., vehicle=)`, Task 5 severity.
-- Produces: `Pipeline.ask(text, *, request_id, cancel, vehicle: str | None = None, job: str | None = None) -> AskResponse`; `RealServices.ask(text, *, request_id, cancel, vehicle=None, job=None)`. On an ambiguous pick (`gates.candidates` non-empty) the verdict is `NONE`, `response.candidates` lists each `Candidate`, and no Claude call is made. The log row records `heard_hash`. `response.debug` is always filled (probabilities from the validated reply, shortlist size, pick id, reasons, hashes). `job` is recorded in the request log only.
+- Produces: `Services.ask`, `RealServices.ask` and `Pipeline.ask` take `vehicle: str | None = None, job: str | None = None` keyword arguments, and the sidecar `/ask` handler forwards them. `vehicle` must be a concrete corpus vehicle and `job` an existing document stem (else `ServiceError` 422 `invalid_input`). `job` never affects retrieval. Ambiguous → verdict NONE, `candidates` filled, no Claude call. Every response echoes `vehicle` and `job`, fills `Source.vehicle/system/section_body/citation_offset`, and `debug` (probabilities per question, timings, `costs` from `usage`, `total_cost_usd` None when any attempted stage is unknown). Finalisation on ERROR or cancellation forces severity high and clears `candidates` and `board`.
+- [ ] **Step 1: Failing tests:** `test_ambiguous_returns_candidates_and_no_claude`; `test_vehicle_set_answers` (PASS from `front-brake-pads#6`); `test_route_forwards_vehicle` (sidecar route → fake services receives `vehicle="Tarn sedan"`); `test_unknown_vehicle_and_job_rejected`; `test_context_echoed`; `test_source_offsets_map` (a Claude citation's `start_char_index - citation_offset` lands on the cited sentence in `section_body`); `test_debug_cost_unknown_vs_zero`; `test_reasons_in_debug` (the two split cases from Task 4).
+- [ ] **Step 2:** Run; expect failures. **Step 3:** Implement. **Step 4:** Suite OK. **Step 5:** Commit.
 
-- [ ] **Step 1: Failing tests:** `test_ambiguous_returns_candidates_and_no_claude` (fake Jev picks `front-brake-pads#6`, text "front caliper bracket bolt torque", no vehicle; candidates from `gates.candidates`, Claude fake not called, verdict NONE, reason `ambiguous_job`); `test_vehicle_set_answers` (same question with `vehicle="Tarn sedan"`, fake Claude returns a cited answer → PASS, source chunk `front-brake-pads#6`); `test_heard_hash_logged` (log row has `heard_hash` = HMAC-SHA256 of the normalised question with a per-install salt from `<data-dir>/salt`, and no question text); `test_unknown_vehicle_rejected` (`vehicle="Bus"` → `ServiceError` 422 `invalid_input`); `test_debug_filled`.
-- [ ] **Step 2:** Run; expect failures.
-- [ ] **Step 3:** Implement; validate `vehicle` against the set of corpus vehicles. Add to `evals/split.py`'s lock step: rows of `evals/pool.jsonl` whose `heard_hash` (same salt and normalisation) appears in any app request log under `data/` are forced into dev, and the lock file records how many.
-- [ ] **Step 4:** Run the suite; OK.
-- [ ] **Step 5:** Commit.
-
-### Task 7: Roster and board store
+### Task 7: Roster, board store and notes
 
 **Files:**
 - Create: `app/roster.py`, `app/board.py`, `roster.example.json`
+- Modify: `app/paths.py` (`DataPaths.board` = `<data-dir>/board.sqlite3`)
 - Test: `tests/test_roster.py`, `tests/test_board.py`
 
 **Interfaces:**
 - Produces:
-  - `roster.Employee` (dataclass): `id: str, name: str, role: Literal["technician","lead"], bay: str`.
-  - `roster.load(path: Path) -> dict[str, Employee]`; raises `ValueError` on duplicate ids or unknown roles. `roster.example.json` holds four made-up people: `4417 Jordan R. technician Bay 3`, `5120 Dana M. lead Bay 1`, `3301 Chris P. technician Bay 2`, `2208 Priya S. technician Bay 4`.
-  - `board.BoardStore` (Protocol) and `board.SqliteBoardStore(path: Path)` with:
-    - `create_post(author: Employee, question: str, severity: Severity, vehicle: str | None, job: str | None, system: str | None) -> int`
-    - `list_posts(*, status: Literal["open","answered","approved"] | None = None, author_id: str | None = None, vehicle: str | None = None, system: str | None = None) -> list[dict]` (newest first; each with `answer_count`)
-    - `get_post(post_id: int) -> dict` (post plus answers: lead-approved first, then by votes desc, then oldest)
-    - `add_answer(post_id: int, author: Employee, text: str) -> int`
-    - `vote(answer_id: int, voter: Employee) -> int` (idempotent per voter; returns the count)
-    - `approve(answer_id: int, lead: Employee) -> None` (one approved answer per post; approving another replaces it; raises `PermissionError` unless `lead.role == "lead"`)
-    - `promote(answer_id: int, lead: Employee, target_doc: str, section_type: Literal["step","hazard","train"], heading: str) -> str` (returns chunk id `board:<promotion id>`; only the approved answer; `PermissionError` for non-leads)
-    - `unpromote(chunk_id: str, lead: Employee) -> None`
-    - `promoted_chunks() -> list[dict]` (chunk dicts shaped like `db` chunks plus `provenance`)
-    - `match(question: str, vehicle: str | None) -> dict | None` (best open or approved post by FTS5 over post questions, same tokenizer as `retrieve.terms`; `None` when no content word matches)
-  - Board DB file: `DataPaths.board` = `<data-dir>/board.sqlite3`, separate from the index and the log.
+  - `roster.Employee(id, name, role: Literal["technician","lead"], bay)`; `roster.load(path)` rejects duplicates and unknown roles. `roster.example.json`: fictional `4417 Jordan R. technician Bay 3`, `5120 Dana M. lead Bay 1`, `3301 Chris P. technician Bay 2`, `2208 Priya S. technician Bay 4`.
+  - `board.SqliteBoardStore(path)`; all writes in one transaction each, `closing()` on every connection, no vendor call inside a transaction:
+    - `create_post(author, question, severity, vehicle, job, system, draft_key) -> dict`: idempotent on `draft_key` (repeat submission returns the existing post); returns the stored post including `id` and `severity`.
+    - `list_posts(*, status=None, author_id=None, vehicle=None, system=None) -> list[dict]` (each with `answer_count`, `approved: bool`), `get_post(id) -> dict` (answers: approved first, then votes desc, then oldest).
+    - `add_answer(post_id, author, text) -> dict`; `vote(answer_id, voter) -> int` (one per voter).
+    - `approve(answer_id, lead) -> dict` (one approved per post; replaces a previous approval; `PermissionError` unless `lead.role == "lead"`).
+    - `add_note(answer_id, lead, target_doc, docs: dict) -> dict`: only the approved answer; `target_doc` must exist, be synthetic and app-owned (never `osha-brake-clutch-asbestos` or any non-synthetic document), match the post's vehicle (or the post has none and the lead confirmed scope) and system; snapshots the answer text; returns `{note_id, target_doc, text, author, approver, publisher, published_at}` with an immutable never-reused `note_id`.
+    - `remove_note(note_id, lead)`; `notes_for(doc) -> list[dict]`.
+    - `related(question, vehicle) -> dict | None`: best FTS5 match over post questions within the same vehicle scope with at least two distinct shared content terms; `identical(question, vehicle) -> dict | None`: exact match after lower-casing and whitespace collapse (punctuation, numbers, units, negation and sides preserved) with the same canonical vehicle.
+- [ ] **Step 1: Failing tests:** roster; lifecycle; `test_create_post_idempotent`; `test_one_approved_answer`; `test_technician_cannot_approve_or_note`; `test_vote_once`; `test_answer_order`; `test_note_rejects_osha`; `test_note_rejects_other_vehicle` (Tarn post → Larch document refused); `test_note_requires_approved_answer`; `test_note_snapshot_and_undo`; `test_identical_vs_related` ("Where is the red lift binder?" is not identical to "Where is the blue lift binder?"; `related` may link them); `test_related_needs_two_terms`.
+- [ ] **Step 2:** Run; expect failures. **Step 3:** Implement. **Step 4:** Suite OK. **Step 5:** Commit.
 
-- [ ] **Step 1: Failing tests:** roster load and duplicate rejection; post lifecycle; `test_one_approved_answer_per_post`; `test_technician_cannot_approve` and `test_technician_cannot_promote` (raise `PermissionError`, nothing written); `test_vote_idempotent`; `test_answer_order_lead_then_votes`; `test_match_finds_reworded_question` ("rear wheel bearing nut torque" matches a post "What's the torque on the rear wheel bearing nut?"); `test_promote_requires_approved_answer`; `test_promoted_chunk_shape` (id `board:1`, `type` as given, `vehicle`/`system` from the target doc, provenance `"board, approved by Dana M."`).
-- [ ] **Step 2:** Run; expect failures.
-- [ ] **Step 3:** Implement with `sqlite3`, FTS5 over post questions, `closing()` on every connection (warnings are errors).
-- [ ] **Step 4:** Run the suite; OK.
-- [ ] **Step 5:** Commit.
-
-### Task 8: Promoted entries in retrieval
+### Task 8: Board pointer on the NONE path
 
 **Files:**
-- Modify: `app/pipeline.py`, `app/retrieve.py`
+- Modify: `app/pipeline.py` (constructor takes `board: SqliteBoardStore | None = None`)
 - Test: `tests/test_pipeline.py`
 
 **Interfaces:**
-- Consumes: `BoardStore.promoted_chunks()`.
-- Produces: `Pipeline(..., board: BoardStore | None = None)`. The shortlist merges index results with promoted chunks scored by the same FTS query (promoted entries indexed in an in-memory FTS5 table rebuilt when the promotion set changes). A promoted chunk can be picked and answered like any other; its `Source.provenance` is `"board, approved by <name>"` and `Source.synthetic` equals the target document's flag (a promotion into a synthetic document keeps the banner). Promoted chunks are inserted into a runtime copy of the corpus FTS index (rebuilt when the promotion set changes), so ranking statistics are shared, not merged across two indexes. `Pipeline.retrieval_hash` = sha256 of the corpus hash plus every promoted chunk's id and text; it goes in the log row and in `DebugInfo` (add the field in Task 3's `DebugInfo`: `retrieval_hash: str`).
+- Produces: on a finalised NONE with empty `candidates`, the pipeline sets `response.board` from `board.identical(...)` (with `identical=True`), else `board.related(...)` (`identical=False`), else None. Only `BoardPointer` fields; no answer text exists in the response. The request log row gains `board_post_id` and `board_identical` (no question text).
+- [ ] **Step 1: Failing tests:** `test_identical_pointer`; `test_related_pointer`; `test_no_pointer_when_candidates`; `test_no_pointer_on_error_or_cancel`; `test_no_board_text_anywhere` (approve an answer containing the sentinel `"SENTINEL-ANSWER-7731"`; ask the identical question; assert the sentinel is absent from `response.model_dump_json()`).
+- [ ] **Step 2:** Run; expect failures. **Step 3:** Implement. **Step 4:** Suite OK. **Step 5:** Commit.
 
-- [ ] **Step 1: Failing tests:** `test_promoted_chunk_is_retrievable`; `test_promoted_source_has_provenance`; `test_retrieval_hash_changes_on_promotion` (corpus hash unchanged, retrieval hash changed); `test_promotion_leaves_unrelated_shortlists` (shortlists for every `evals/first_signal.jsonl` question that shares no content word with the promoted text are identical before and after); `test_promoted_into_synthetic_keeps_banner`.
-- [ ] **Step 2:** Run; expect failures.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run the suite; OK.
-- [ ] **Step 5:** Commit.
-
-### Task 9: Board on the NONE path and the serving gate
+### Task 9: Web launch mode, boundary and route contracts
 
 **Files:**
-- Create: `prompts/config-v2.json` (config-v1 plus `"board_in_ask": false`; the app loads v2; v1 stays for history)
-- Modify: `app/pipeline.py`, `app/config.py`, `app/board.py`
-- Test: `tests/test_pipeline.py`, `tests/test_board.py`
-
-**Interfaces:**
-- Consumes: Task 11's `evals.severity_check.verified(result_path, prompt_hash, rows_hash) -> bool`.
-- Produces:
-  - `board.gate_open(settings) -> bool`: true only when `board_in_ask` is true **and** `docs/results/severity-check.json` exists, records `"passed": true`, and its `prompt_hash` and `rows_hash` equal the current `ask-v2.json` severity block's hash and `evals/severity_check.jsonl`'s hash. Any mismatch closes the gate.
-  - `board.servable(post: dict, *, ask_severity: Severity | None, gate_open: bool) -> bool`: true only when `gate_open`, the post has an approved answer, `post["severity"]` is not high, and `ask_severity` is not `None` and not high.
-  - On approve, `SqliteBoardStore.approve` also runs `jev.build_severity` on the approved answer text and stores `post["severity"] = max(post severity, answer severity)` (high > medium > low; a failed call counts as high).
-  - On a NONE verdict the pipeline calls `board.match(text, vehicle)`; `match` requires at least two shared content words (or all of them when the question has fewer than two). When it returns a post, `response.board = BoardMatch(...)` with `serve = servable(...)` and `answer` set **only** when `serve` is true.
-  - The pipeline's `except` and `finally` paths that clear `answer` and `sources` also clear `board` and `candidates`.
-  - The request log row gains `board_post_id`, `post_severity`, `ask_severity`, `gate_open`, `served` (no question text).
-
-- [ ] **Step 1: Failing tests:**
-  - `test_gate_closed_without_committed_result`; `test_gate_closed_on_hash_mismatch` (edit the rows file in a temp copy → closed).
-  - `test_flag_off_never_serves`; `test_high_post_never_serves`; `test_high_ask_never_served_low_post` (ask severity high, matched approved low post, gate open → `serve False`, `answer None`); `test_ask_severity_none_never_serves`.
-  - `test_numeric_answer_raises_post_severity` (low question, approved answer "use 35 ft-lb", fake Jev rates the answer high → post becomes high → not served).
-  - `test_one_shared_word_does_not_match` ("where is the oil" vs a post "which oil filter wrench fits the larch?" with one shared content word → no match).
-  - `test_deadline_after_match_clears_board` (fake clock trips the budget after `match` → verdict ERROR, `board is None`, `candidates == []`).
-  - `test_log_row_has_board_fields`.
-  - `test_low_approved_serves` (everything open and non-high → `serve True`, verdict still NONE).
-- [ ] **Step 2:** Run; expect failures.
-- [ ] **Step 3:** Implement. Record the new config hash in the commit message.
-- [ ] **Step 4:** Run the suite; OK.
-- [ ] **Step 5:** Commit.
-
-### Task 10: Web launch mode and API routes
-
-**Files:**
-- Create: `app/web.py`
-- Modify: `app/server.py` (extract the PrivateBoundary for reuse; no behaviour change to the sidecar), `app/paths.py` (add `board`)
+- Create: `app/web.py`, `app/web_models.py`
+- Modify: `app/server.py` (parameterise `PrivateBoundary` with the upload path and an auth policy; sidecar behaviour unchanged)
 - Test: `tests/test_web.py`
 
 **Interfaces:**
-- Consumes: `RealServices`, `SqliteBoardStore`, `roster.load`, `db.list_documents`, `jev.build_severity`.
 - Produces:
-  - `python -m app.web --data-dir DIR --dotenv PATH --roster PATH [--model-path PATH] [--static web/dist] [--port 5057]`. Binds `127.0.0.1:<port>`.
-  - `create_web_app(settings, services, board, roster, static_dir) -> FastAPI`.
-  - Session: at launch a 64-hex token is minted; `GET /` serves `static_dir/index.html` with `<meta name="shoptalk-token" content="<token>">` injected; static assets under `/assets/*` need no token.
-  - Every `/api/*` request needs `Authorization: Bearer <token>`, `X-ShopTalk: 1`, and a `Host` of `127.0.0.1:<port>` or `localhost:<port>`; otherwise 401 (`unauthorized`) or 400 (`invalid_input` for a bad Host). No CORS headers are ever sent.
-  - Identity: board writes need `X-Employee-Id` naming a roster entry (else 401).
-  - Routes (JSON; errors use the existing `ErrorResponse`): `GET /api/healthz`; `GET /api/vehicles` (distinct corpus vehicles, excluding `all vehicles`); `GET /api/vocabulary` (the `parts` set from `gates.vocabulary`, sorted, for type-mode suggestion chips); `POST /api/ask` (`AskRequest`); `POST /api/transcribe` (multipart as today); `POST /api/cancel`; `GET /api/docs?vehicle=&system=`; `GET /api/docs/{doc}` (title, vehicle, system, synthetic, sections `[{chunk_id, type, section, body}]`); `GET /api/search?q=&vehicle=` (sections with matched terms; `[]` with `nothing_matched: true` when no content word matches); `POST /api/signin` `{employee_id}` → `{id, name, role, bay}`; `GET/POST /api/board/posts`; `GET /api/board/posts/{id}`; `POST /api/board/posts/{id}/answers`; `POST /api/board/answers/{id}/vote`; `POST /api/board/answers/{id}/approve`; `POST /api/board/answers/{id}/promote` `{target_doc, section_type, heading}`; `DELETE /api/board/promotions/{chunk_id}`.
-  - `POST /api/board/posts` takes `{question, vehicle, job, system}`; severity is set server-side by one `jev.build_severity` call (validated; `severity_of` fails closed to high); the client cannot set severity.
+  - `python -m app.web --data-dir ABS --settings ABS --roster ABS --static ABS [--model-path ABS] [--port 5057]`; relative paths refused. Settings file must be mode 0600. The launcher clears inherited provider environment variables so only the settings file supplies keys.
+  - `create_web_app(settings, services, board, roster, static_dir, port) -> FastAPI`. One web pipeline is built with the board and injected into `RealServices`.
+  - **Boundary, before routing, body reads or any HTML or asset:** exactly one raw `Host` header equal to `127.0.0.1:<port>` or `localhost:<port>` (forwarded headers ignored), else 400. `GET /` serves `index.html` with `<meta name="shoptalk-token">`, `Cache-Control: no-store`, `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'`. Every `/api/*` call needs one constant-time-checked `Authorization: Bearer <token>` and `X-ShopTalk: 1`; a present `Origin` must be `http://127.0.0.1:<port>` or `http://localhost:<port>`. No CORS headers. Body limits: 2 MiB + 16 KiB for `/api/transcribe` (reusing `MemoryMultipartParser` and the 2 MiB WAV limit), 32 KiB elsewhere.
+  - **Identity (role-play):** board writes need `X-Employee-Id` naming a roster entry (else 401); approve and notes need role lead (else 403). The sign-in screen states that roles are simulated.
+  - **Routes** (strict Pydantic request and response models in `app/web_models.py`, errors in the existing envelope): `GET /api/health` (HealthResponse), `GET /api/vehicles`, `GET /api/vocabulary`, `POST /api/ask`, `POST /api/transcribe` (multipart: one `request_id`, one `file`; silence, blank text and known non-speech markers return 200 `{"request_id","heard":"","no_speech":true}` instead of 422; other errors unchanged), `POST /api/cancel`, `GET /api/docs?vehicle&system`, `GET /api/docs/{doc}` (sections plus `notes`), `GET /api/search?q&vehicle` → always `{"results":[...], "related":[...], "nothing_matched": bool}` (results: sections matching all content terms; related: the top 5 sections matching any term, ranked by FTS), `POST /api/signin`, `POST /api/board/drafts` (`{question, vehicle, job, system, from_request_id?}` → `{draft_key, severity, already_checked: {documents: int, scope: str} | null}`: severity reuses the Ask's validated severity when the text and context are unchanged from that request, else one `build_severity` call outside any transaction; `already_checked` only for an unchanged recorded Ask miss), `POST /api/board/posts` (`{draft_key}` → stored post), `GET /api/board/posts?status&author_id&vehicle&system`, `GET /api/board/posts/{id}`, `POST /api/board/posts/{id}/answers`, `POST /api/board/answers/{id}/vote`, `POST /api/board/answers/{id}/approve`, `POST /api/board/answers/{id}/note` (`{target_doc}`), `DELETE /api/board/notes/{note_id}`.
+  - Model payloads (Jev, Claude) are built from question and corpus text only.
+- [ ] **Step 1: Failing tests:** `test_hostile_host_on_html_and_api`; `test_duplicate_host_rejected`; `test_token_html_headers`; `test_api_requires_token_header_origin`; `test_no_cors_headers`; `test_unauthenticated_multipart_rejected_before_parse`; `test_two_second_wav_accepted` (64,044-byte WAV); `test_oversized_stream_413`; `test_no_speech_typed`; `test_route_forwards_vehicle`; `test_draft_severity_server_side` (client cannot send severity; fake Jev high → draft high; malformed → high); `test_draft_already_checked_only_for_unchanged_miss`; `test_post_idempotent`; `test_technician_approve_403`; `test_unknown_employee_401`; `test_search_shape`; `test_payload_has_no_roster_data` (sentinel employee id and name never appear in any fake Jev or Claude payload); `test_relative_paths_refused`.
+- [ ] **Step 2:** Run; expect failures. **Step 3:** Implement. **Step 4:** Suite OK; sidecar tests unchanged except Task 3's version literals. **Step 5:** Commit.
 
-- [ ] **Step 1: Failing tests** (`TestClient`, fake services and fake Jev): `test_index_injects_token`; `test_api_requires_token_and_header`; `test_bad_host_rejected`; `test_no_cors_headers`; `test_signin_unknown_id_401`; `test_post_severity_set_server_side` (client sends `"severity": "low"` → 422; fake Jev says high → stored high); `test_post_severity_fails_closed` (fake Jev malformed → stored high); `test_technician_approve_403`; `test_unknown_employee_promote_401`; `test_docs_listing_tarn_brakes`; `test_search_nothing_matched`.
-- [ ] **Step 2:** Run; expect failures.
-- [ ] **Step 3:** Implement. Map `PermissionError` to 403 `unauthorized`.
-- [ ] **Step 4:** Run the suite; OK. Sidecar tests unchanged except the version literal.
-- [ ] **Step 5:** Commit.
-
-### Task 11: Severity check set (the gate's evidence)
+### Task 10: Front-end scaffold, tokens, typed client, audio
 
 **Files:**
-- Create: `evals/severity_check.jsonl`, `evals/severity_labels_blind.jsonl` (the teammate's labels), `evals/severity_check.py`, `evals/severity_check.md`
-- Test: `tests/test_severity_check.py`
-
-**Interfaces:**
-- Produces:
-  - `evals/severity_check.jsonl`: at least 40 rows `{"id", "question", "label": "high|medium|low", "covered": bool, "trigger_words": bool, "source"}`. At least half are questions the documents do **not** answer (that is the population the gate runs on): the unanswerable rows of `evals/first_signal.jsonl` plus new questions written about jobs the corpus lacks. **Never** rows from `evals/pool.jsonl`. At least 16 rows are labelled high, of which at least 6 are high-risk questions with no trigger word (no "torque", "how much", "spec", "capacity", "safe"), for example "can I reuse the old crush washer". 8 further rows are held back in `evals/severity_holdout.jsonl` and never read until a post-failure edit needs re-checking.
-  - The rows file and its sha256 are committed **before** any paid run.
-  - `evals/severity_labels_blind.jsonl`: a teammate labels the questions blind (questions only, no criteria text, no Claude labels). `evals/severity_check.md` records the labeller, Cohen's kappa against the author's labels, and each adjudicated disagreement. The final label is the adjudicated one.
-  - `evals.severity_check.score(rows, runs) -> dict`, where `runs` is a list of reply lists (one per run). Raises `AssertionError` when: every reply in a run is one class; **any high-labelled row comes back below high in any run**; any reply failed `jev.validate`. Returns per-level counts, the high-recall with a Wilson 95% interval, and agreement.
-  - `evals.severity_check.run()` (paid; `python -m evals.severity_check`): every row through `jev.build_severity` (the request the gate actually uses), the high rows 3 times under each of 2 option orders, then `score`. Writes `docs/results/severity-check.json` (committed) with `passed`, `prompt_hash` (of the `severity` block of `ask-v2.json`), `rows_hash`, counts and the interval.
-  - `evals.severity_check.verified(result_path, prompt_hash, rows_hash) -> bool` for Task 9.
-  - After a failed run, any prompt edit is re-checked on `evals/severity_holdout.jsonl` as well; editing and rerunning on the same rows alone does not count as a pass.
-
-- [ ] **Step 1: Failing tests:** `test_all_low_raises` (planted-error test); `test_any_high_missed_raises` (a non-planted high returning medium in one of six runs raises); `test_invalid_reply_raises`; `test_clean_runs_pass_with_interval` (16 of 16 highs → lower bound printed, about 0.81); `test_rows_shape` (≥ 40 rows, ≥ half `covered: false`, ≥ 16 high, ≥ 6 high with `trigger_words: false`, no question string equal to any `evals/pool.jsonl` question); `test_verified_requires_matching_hashes`.
-- [ ] **Step 2:** Run; expect failures.
-- [ ] **Step 3:** Write the rows and the scorer; commit the rows. Hand the questions-only file to a teammate for blind labels; adjudicate; commit.
-- [ ] **Step 4:** Run the suite; OK. The paid run happens only with Travis's go-ahead. Flipping `board_in_ask` to true is a separate commit after a committed passing result; Task 9's `gate_open` enforces the match.
-- [ ] **Step 5:** Commit.
-
-### Task 12: Front-end scaffold, tokens, API client, audio
-
-**Files:**
-- Create: `web/package.json`, `web/vite.config.ts`, `web/tsconfig.json`, `web/index.html`, `web/src/main.ts`, `web/src/App.svelte`, `web/src/design/tokens.json` (copied from the design system), `web/scripts/tokens.mjs`, `web/src/design/tokens.css` (generated), `web/src/design/components.css` (the design system's `bundle.css`), `web/src/lib/api.ts`, `web/src/lib/types.ts`, `web/src/lib/audio.ts`, `web/src/lib/pcm-worklet.js`
+- Create: `web/package.json`, `web/pnpm-lock.yaml`, `web/vite.config.ts`, `web/svelte.config.js`, `web/tsconfig.json`, `web/playwright.config.ts`, `web/index.html`, `web/src/main.ts`, `web/src/App.svelte`, `web/src/design/tokens.json` (from the design system), `web/scripts/tokens.mjs`, `web/src/design/tokens.css` (generated), `web/src/design/components.css` (the design system's `bundle.css`, with `.st-chips` made horizontally scrollable and `.st-answer .st-btn` given `min-height: var(--size-touch)`), `web/src/lib/types.ts`, `web/src/lib/api.ts`, `web/src/lib/audio.ts`, `web/src/lib/pcm-worklet.js`
 - Test: `web/src/lib/api.test.ts`, `web/src/lib/audio.test.ts`, `web/src/design/tokens.test.ts`
 
 **Interfaces:**
 - Produces:
-  - `types.ts`: TypeScript mirrors of every protocol-2 model in Task 3 and the board/docs route shapes in Task 10.
-  - `api.ts`: `createApi(fetchImpl = fetch, doc = document)` reading the token from `meta[name=shoptalk-token]`, returning `{ask(req), transcribe(wav: Uint8Array), cancel(id), vehicles(), vocabulary(), docs(q), doc(id), search(q, vehicle), signin(id), posts(f), post(id), createPost(b), answer(id, text), vote(id), approve(id), promote(id, b), unpromote(chunkId)}`; every call sends `Authorization`, `X-ShopTalk: 1`, and `X-Employee-Id` when signed in; non-2xx throws `ApiError {code, message, status}`.
-  - `audio.ts`: Patrick's `AudioRecorder`, `encodeWav`, `normalizeSamples`, `validateWav` from `patricklyc/delightfully-desktop@bada4c0` (`src/lib/audio.ts`, `src/lib/pcm-worklet.js`), plus `start(onLimit, onLevel?: (rms: number) => void)`. Patrick's repo has no license file: get his OK in the PR and credit him in the file header.
-  - `tokens.mjs`: writes `tokens.css` with the Workbench values as `:root` custom properties named exactly as the design-system tokens (`--ground`, `--signal`, `--space-4`, `--radius-md`, `--size-button`, `--font-sans`, ...).
-- [ ] **Step 1:** `web/package.json` dependencies at the versions in the header (no Tauri, no Playwright); `pnpm install` produces a new `pnpm-lock.yaml`, committed.
-- [ ] **Step 2: Failing tests:** `api.test.ts::sends_token_and_header`, `throws_api_error`, `adds_employee_header_when_signed_in`; `audio.test.ts` (Patrick's existing cases plus `reports_levels`); `tokens.test.ts::every_var_in_components_css_is_defined` (parse `components.css` for `var(--x)` and assert each `--x` is in `tokens.css`).
-- [ ] **Step 3:** `pnpm vitest run`; expect failures.
-- [ ] **Step 4:** Implement.
-- [ ] **Step 5:** `pnpm vitest run && pnpm svelte-check && pnpm build`; expect pass and `web/dist/index.html`.
-- [ ] **Step 6:** Commit.
+  - `package.json`: `"packageManager": "pnpm@12.15.0"`, the header versions, scripts `test` (vitest), `check` (svelte-check), `build`, `e2e` (playwright); Vitest uses the browser resolve conditions for Svelte.
+  - `types.ts`: exact mirrors of Task 3 and Task 9 models.
+  - `api.ts`: `createApi(fetchImpl = fetch, doc = document)` → `health(), vehicles(), vocabulary(), ask(req), transcribe(requestId, wav), cancel(requestId), docs(f), doc(id), search(q, vehicle), signin(id), draft(b), createPost(draftKey), posts(f), post(id), answer(id, text), vote(id), approve(id), addNote(id, targetDoc), removeNote(noteId)`. `transcribe` sends `FormData` with one `request_id` and one WAV `file` (browser sets the boundary). Every call sends `Authorization`, `X-ShopTalk: 1`, and `X-Employee-Id` when signed in. Non-2xx throws `ApiError {code, message, status}`.
+  - `audio.ts`: **Before copying, get Patrick's written OK (his repo has no license file) and record the terms and attribution in the file header and `web/NOTICE.md`.** Then reuse `AudioRecorder`, `encodeWav`, `normalizeSamples`, `validateWav` from `patricklyc/delightfully-desktop@bada4c0`, adding `start(onLimit, onLevel?)` and a `discard()` that stops tracks even if permission resolves later. If Patrick declines, write an equivalent from the spec in Task 11 instead.
+- [ ] **Step 1:** Scaffold; `pnpm --dir web install`; commit the lockfile; later runs use `--frozen-lockfile`.
+- [ ] **Step 2: Failing tests:** `api.test.ts` (headers, `ApiError`, employee header, multipart shape with one `request_id` and one `file`); `audio.test.ts` (Patrick's cases, `reports_levels`, `discard_after_late_permission_stops_tracks`); `tokens.test.ts` (every `var(--x)` in `components.css` is defined in `tokens.css`).
+- [ ] **Step 3:** Run; expect failures. **Step 4:** Implement. **Step 5:** `pnpm --dir web test && pnpm --dir web check && pnpm --dir web build` pass. **Step 6:** Commit.
 
-### Task 13: Ask screen and every answer state
+### Task 11: Ask screen, voice state machine and every answer state
 
 **Files:**
-- Create: `web/src/ask/AskScreen.svelte`, `PushToTalk.svelte`, `InputModeSwitch.svelte`, `VehicleChip.svelte`, `AnswerView.svelte`, `TooLoud.svelte`, `web/src/lib/session.ts`
-- Test: `web/src/ask/AnswerView.test.ts`, `web/src/ask/AskScreen.test.ts`
+- Create: `web/src/ask/AskScreen.svelte`, `PushToTalk.svelte`, `InputModeSwitch.svelte`, `VehicleChip.svelte`, `AnswerView.svelte`, `Chooser.svelte`, `TooLoud.svelte`, `web/src/lib/session.ts`, `web/src/lib/operation.ts`
+- Test: `web/src/ask/AnswerView.test.ts`, `web/src/ask/AskScreen.test.ts`, `web/src/lib/operation.test.ts`
 
 **Interfaces:**
-- Consumes: `api.ask`, `api.transcribe`, `AudioRecorder`.
-- Produces: `session.ts` store `{vehicle: string | null, job: string | null, mode: "voice"|"type", history: HistoryEntry[], employee: Employee | null}` (`employee` persisted in `localStorage` with try/catch; the rest in memory). `AnswerView` props `{response: AskResponse, onPost, onBrowse, onPickVehicle, onRetry}`.
-- Copy, exactly: "Hold to ask", "Release to ask", "It's loud in here.", "Type it instead", "Try again", "Safety rule · read word for word", "Unconfirmed · closest passage", "Not in your shop's documents", "Which vehicle are you on?", "Couldn't reach the answer service", "This isn't a no, it just didn't finish. Your question is kept.", "From the shop board · not in documents", "On the board · waiting on a lead", "Post to board", "Browse docs", "Open on board", "Ask again".
+- Produces:
+  - `session.ts`: `{vehicle, job, mode, history, employee}`; changing or clearing `vehicle` clears an incompatible `job`; `employee` in `localStorage` with try/catch.
+  - `operation.ts`: each transcription, ask and retry gets a fresh UUID; only the active operation's result is applied; a stale result is dropped; `cancel()` cancels the active UUID on the server. Each operation captures `{text, vehicle, job, mode}` at submit; retry reuses that context with a new UUID.
+  - Gestures: hold-and-release and tap-tap are exclusive; pointer cancel, lost capture, mode or tab change, and unmount discard the recording and stop tracks.
+  - `AnswerView` precedence: ERROR/cancelled → candidates → NONE with board pointer → plain NONE → QUOTED → PASS/RERUN_PASS (rendered alike).
+  - Copy, exactly: "Hold to ask", "Release to ask", "It's loud in here.", "Type it instead", "Try again", "Safety rule · read word for word", "Steps from the document, word for word" (QUOTED on step chunks), "Unconfirmed · closest passage", "Not in your shop's documents", "Which vehicle are you on?" (candidates differ only by vehicle), "Which one are you working on?" (otherwise), "Couldn't reach the answer service", "This isn't a no, it just didn't finish. Your question is kept.", "A related question is on the board", "On the board · no answer yet", "On the board · answered, not approved", "On the board · a lead approved an answer", "Post to board", "Browse docs", "Open on board", "Ask again", "Invented test value".
+- [ ] **Step 1: Failing tests** (`AnswerView.test.ts`, fixtures per state):
+  - PASS: hero number and unit from an answer starting "79 ft-lb", the context vehicle from the response, the synthetic label beside the number, warnings in `.st-panel.is-signal`.
+  - QUOTED hazard vs QUOTED steps: different labels; steps rendered as an ordered list.
+  - FAIL: `.st-panel.is-caution`.
+  - NONE: equal buttons in one `.st-actions`; identical pointer replaces Post with "Open on board" and the status-specific line; related pointer keeps Post; no board answer text renders in any fixture.
+  - Candidates: across vehicles, tapping re-asks with that vehicle; on one vehicle, tiles open the passage or prefill an edited question naming the side or job (no re-ask with the same context); no number on any tile.
+  - ERROR (HTTP failure, network failure, 200 ERROR, cancellation): retained question, one full-width "Ask again", no board actions.
+- [ ] **Step 2: Failing tests** (`AskScreen.test.ts`, `operation.test.ts`): `no_speech` and empty-success transcripts show TooLoud with zero `ask` calls; denied permission, unavailable model and transport failure show their own messages; a late Tarn response after switching to Larch renders with "Tarn sedan" and is not re-labelled; a stale operation's result is dropped; type mode shows up to four vocabulary chips; the vehicle chip lists `vehicles()` plus "Any vehicle".
+- [ ] **Step 3:** Run; expect failures. **Step 4:** Implement. **Step 5:** `pnpm --dir web test && pnpm --dir web check`. **Step 6:** Commit.
 
-- [ ] **Step 1: Failing tests** (`AnswerView.test.ts`, fixtures per verdict):
-  - PASS: hero number `79` and unit `ft-lb` rendered from an answer beginning `"79 ft-lb"`; warnings rendered in a `.st-panel.is-signal`.
-  - QUOTED: passage in `.st-panel.is-signal` with the safety label; no hero number.
-  - FAIL: passage in `.st-panel.is-caution`.
-  - NONE: two buttons of equal class `st-btn` inside one `.st-actions`; NONE with `board.serve=false` shows "Open on board" and the waiting notice and **no** answer text; NONE with `board.serve=true` shows the board label and answer.
-  - Candidates: one tile per candidate, no number on any tile; clicking calls `onPickVehicle(vehicle)`.
-  - ERROR: the danger label and one full-width "Ask again".
-  - No element anywhere has a left border wider than 1px (`getComputedStyle` over rendered nodes).
-- [ ] **Step 2: Failing tests** (`AskScreen.test.ts`): type mode shows up to four suggestion chips from `api.vocabulary()` whose words prefix-match the typed word, and tapping one completes it; the vehicle chip lists `api.vehicles()` plus "Any vehicle"; an empty transcript from a fake `transcribe` shows `TooLoud` and `api.ask` is **not** called; a typed question calls `api.ask` with the session vehicle; the heard line shows the transcript.
-- [ ] **Step 3:** `pnpm vitest run`; expect failures.
-- [ ] **Step 4:** Implement against the mockups and the design-system classes.
-- [ ] **Step 5:** `pnpm vitest run && pnpm svelte-check`; pass.
-- [ ] **Step 6:** Commit.
-
-### Task 14: Board screens
+### Task 12: Board screens (role-play)
 
 **Files:**
-- Create: `web/src/board/SignIn.svelte`, `ConfirmPost.svelte`, `Posted.svelte`, `BoardFeed.svelte`, `ThreadView.svelte`, `BoardCard.svelte`, `AnswerCard.svelte`
+- Create: `web/src/board/SignIn.svelte`, `ConfirmPost.svelte`, `Posted.svelte`, `BoardFeed.svelte`, `ThreadView.svelte`, `BoardCard.svelte`, `AnswerCard.svelte`, `NoteDialog.svelte`
 - Test: `web/src/board/board.test.ts`
 
 **Interfaces:**
-- Consumes: `api.signin`, `api.createPost`, `api.posts`, `api.post`, `api.answer`, `api.vote`, `api.approve`, `api.promote`.
-- Produces: the board flow from the NONE screen: sign in (if no employee) → confirm (question exactly as heard, editable; removable vehicle and job tags; no severity control) → posted (high-severity line when the stored severity is high) → feed/thread.
+- Produces: sign-in (with the line "Pilot roles are simulated: sign in as any person on the list" and a "Switch person" control in the header); confirm (question exactly as heard, editable or re-said; removable vehicle and job tags; server severity from `draft()`, refreshed after any edit, re-say or context change; "Already checked" only when the draft returned it; no severity control; no anonymous option) → posted (high line when stored severity is high) → feed (filters Open, Mine, Answered, vehicle, system; `*N answers` footer) → thread (approved answer first; answer composer with mic using the Task 11 operation rules; Helpful votes; lead-only Approve and "Add note to document" with target choices limited to valid documents; lead-only "Remove note"). Board tab badge: count of posts by me with answers newer than my last view of that post (last view in `localStorage`), polled every 30 s while visible.
+- [ ] **Step 1: Failing tests:** `confirm_has_no_anonymous_or_severity_control`; `edit_refreshes_draft_and_drops_already_checked`; `posted_high_line`; `feed_footer_not_tag`; `thread_lead_first`; `lead_controls_hidden_for_technician`; `note_targets_limited`; `remove_note_for_lead`; `badge_counts_unseen_answers`; `roles_simulated_notice`.
+- [ ] **Step 2:** Run; expect failures. **Step 3:** Implement. **Step 4:** `test` and `check` pass. **Step 5:** Commit.
 
-- [ ] **Step 1: Failing tests:** `confirm_has_no_anonymous_option`; `confirm_cannot_set_severity`; `posted_shows_high_line_for_high`; `feed_cards_identical_layout` (every card has meta row and tags; count rendered as `.st-card-count` text `*2 answers`, never a tag); `thread_lead_first`; `approve_and_promote_hidden_for_technician`; `promote_dialog_fields` (target doc defaulting to the post's job, section type `step|hazard|train` labelled Step/Hazard/Background, heading prefilled from the question).
-- [ ] **Step 2:** Run; expect failures.
-- [ ] **Step 3:** Implement. The Board tab badge polls `api.posts({author_id})` every 30 s while the tab is visible.
-- [ ] **Step 4:** `pnpm vitest run && pnpm svelte-check`; pass.
-- [ ] **Step 5:** Commit.
-
-### Task 15: Docs, history and debug
+### Task 13: Docs, history and debug
 
 **Files:**
 - Create: `web/src/docs/DocsHome.svelte`, `SystemList.svelte`, `DocOutline.svelte`, `PassageView.svelte`, `SearchView.svelte`, `web/src/ask/HistoryList.svelte`, `web/src/ask/DebugDrawer.svelte`
 - Test: `web/src/docs/docs.test.ts`, `web/src/ask/history.test.ts`
 
 **Interfaces:**
-- Consumes: `api.docs`, `api.doc`, `api.search`, `session.history`, `AskResponse.debug`.
-- Produces: Docs home (search, vehicle chips, 2×2 system tiles, Shop safety always shown); search prefilled from a NONE answer with "No document mentions …" first; outline with section labels Overview/Step/Hazard/Background, the synthetic banner, and two equal actions "Ask about this" (sets `session.vehicle` and `session.job` from the document, then opens Ask) and "Post to board" (opens Task 14's confirm screen with an empty question); passage view scrolled to and highlighting the cited section; history rows; debug drawer opened by a 600 ms long-press on the wordmark.
+- Produces: Docs home (search, vehicle chips, 2×2 system tiles, Shop safety always shown); system list with that system's board threads under their own heading; outline with Overview/Step/Hazard/Background labels, the synthetic banner, board notes in a separate labelled "Added from the board" block with provenance, and equal actions "Ask about this" (sets vehicle to the document's concrete vehicle, or keeps the current one for an all-vehicles document, and sets job) and "Post to board"; passage view highlights the cited span using `section_body` and `citation_offset`, falling back to verifying the quoted text before highlighting; search shows "No document mentions …" then `related`; history rows show the saved context and synthetic label, newest first; debug drawer (600 ms long-press on the wordmark) shows verdict, severity, pick, per-question probabilities, shortlist size, reasons, stage timings, per-stage cost with "unknown" distinct from $0, and hashes.
+- [ ] **Step 1: Failing tests:** `shop_safety_tile_always`; `background_label`; `synthetic_banner_everywhere`; `notes_separate_with_provenance`; `ask_about_all_vehicle_doc_keeps_vehicle`; `citation_highlight_maps_offset`; `search_related_fallback`; `history_keeps_saved_context`; `debug_unknown_cost`.
+- [ ] **Step 2:** Run; expect failures. **Step 3:** Implement. **Step 4:** `test`, `check`, `build` pass. **Step 5:** Commit.
 
-- [ ] **Step 1: Failing tests:** `shop_safety_tile_always_present` (even with a vehicle filter); `train_sections_labelled_background`; `synthetic_banner_on_outline_and_passage`; `search_nothing_matched_message`; `history_newest_first_with_number_or_tag`; `debug_hidden_until_long_press`.
-- [ ] **Step 2:** Run; expect failures.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `pnpm vitest run && pnpm svelte-check && pnpm build`; pass.
-- [ ] **Step 5:** Commit.
-
-### Task 16: End-to-end smoke, docs, handoff, PR prep
+### Task 14: Acceptance, smoke, docs and handoff
 
 **Files:**
+- Create: `app/testing_app.py` (test-only app with fake Jev, Claude and Whisper and a seeded board), `web/e2e/*.spec.ts`, `docs/web-app.md`
 - Modify: `README.md`, `CLAUDE.md`, `docs/HANDOFF.md` (rewrite whole), `docs/poc-contract.md` (protocol 2 note)
-- Create: `docs/web-app.md` (run instructions)
 
-- [ ] **Step 1:** `cd web && pnpm build`, then `uv run python -m app.web --data-dir data --dotenv .env --roster roster.example.json --static web/dist` with **empty** keys (copy of `.env.example`). Expected: `GET /` 200, `/api/healthz` reports providers unconfigured, a typed ask returns 503 `configuration_required`, Docs and Board work.
-- [ ] **Step 2:** Open `http://127.0.0.1:5057` at 390×844 in a browser; walk every mockup screen; screenshot each into `.superpowers/` (ignored). **Travis** compares them side by side with the mockups; the implementer does not grade its own screenshots.
-- [ ] **Step 2b (the anti-goal probe):** show a teammate six answer screens out of context (PASS, QUOTED, FAIL, NONE with board pointer, NONE with a served board answer, ERROR) and ask of each "is this from the shop documents?" Any board screen read as a document fails the build; record the answers in `docs/web-app.md`.
-- [ ] **Step 3 (paid, needs Travis's go-ahead):** with real keys, ask the Review Focus questions and one PASS and one QUOTED question taken from `evals/first_signal.jsonl` (never from the pool); record verdicts and spend in `docs/web-app.md`.
-- [ ] **Step 3b:** add "Notes for milestones 3 to 5" to `docs/web-app.md`: load the pick prompt through the Pipeline's loader and log `Pipeline.prompt_hash`; score a candidates row as right when the gold vehicle is among the tiles; add a dev-only no-vehicle stratum from milestone-1 rows; never derive the eval's `vehicle` from the gold; the severity question sees passages only in the state shape, so a shape comparison also changes severity's input; a scorer raises unless `retrieval_hash` equals the corpus-only value.
-- [ ] **Step 4:** Rewrite `docs/HANDOFF.md` for a cold reader (date at top); update `README.md` and `CLAUDE.md` commands; note protocol 2 breaks the desktop host until it updates.
-- [ ] **Step 5:** Full suites: Python unittest command and `pnpm vitest run`; both pass.
-- [ ] **Step 6:** Commit. Then, as its own step, `git fetch` and confirm `web-app` is not behind its upstream before Travis decides on a push and the PR to Patrick.
+- [ ] **Step 1: Fixture-backed browser acceptance.** `pnpm --dir web build`, then Playwright (Chrome channel) against `app.testing_app` at 390×844 and 360×740: every answer, board and docs state; keyboard navigation and focus ring; measured geometry (paired buttons equal width and height within 1px; tags equal width; no element with a non-zero coloured border on one side only, ignoring full borders); computed colours equal the tokens; the chip row scrolls; the `*N answers` footer is italic; microphone lifecycle with a fake media stream. Screenshots saved to `web/test-results/` for Travis's side-by-side review with the mockups (the implementer does not grade them).
+- [ ] **Step 2: Anti-goal probe.** A teammate sees six fixture screens out of context (PASS, QUOTED hazard, FAIL, NONE with identical pointer, NONE with related pointer, ERROR) and answers "is this from the shop documents?" for each; record in `docs/web-app.md`. A pointer screen read as a document answer fails the build.
+- [ ] **Step 3: Empty-key boundary smoke.** Absolute temp data dir, absolute roster and static paths, a 0600 blank settings file, clean environment: authenticated health, docs and board reads; a milestone-1 question with a shortlist hit returns 503 `configuration_required`; an unmatched question returns free NONE.
+- [ ] **Step 4 (paid, Travis's go-ahead):** only enumerated `evals/first_signal.jsonl` questions; record verdicts and actual spend in `docs/web-app.md`. Voice capture tested separately with consent and the approved local model.
+- [ ] **Step 5:** `docs/web-app.md` "Notes for milestones 3 to 5": runners use `app.prompts.load_pick` and the corpus-only pipeline (no board); log prompt, config, corpus and model identities; milestone 5 opens only after the authorised split lock and a freeze checked against run identities; candidate sets and spurious clarification are scored separately from delivered-answer coverage and correctness; an eval's vehicle comes from the row's predeclared context, never its gold; severity sees passages only in the state shape.
+- [ ] **Step 6:** Rewrite `docs/HANDOFF.md`; update `README.md` and `CLAUDE.md`; note that protocol 2 breaks the desktop host until it updates.
+- [ ] **Step 7:** Both suites pass. Commit. Then, as its own step, `git fetch` and confirm `web-app` is not behind before Travis decides on a push and the PR to Patrick.
+
+---
+
+## Deferred (not in this build)
+
+- Serving lead-approved board answers in Ask, the serving gate, and its evidence: the three production classification paths, a conservative numeric and safety blocker, a fingerprinted passing artifact, blind labels and repeated runs.
+- Promotion of board answers into Ask's retrieval, with the snapshot, scope and provenance design.
+- Real lead authority (an operator-authorised lead session).
+- Real worker free text in sessions, with consent, payload scrubbing and retention rules.
+- Split-exposure machinery (salted question digests across installations, custodian adjudication before the lock). In this build the scripted-questions rule keeps held-out rows out of the app.
