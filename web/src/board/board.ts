@@ -18,6 +18,9 @@ export interface Draft {
   job: string | null;
   /** The Ask request whose answer this draft came from, so that answer can point at the post. */
   from?: string | null;
+  /** The text that Ask request sent (the catalog line in session mode), to tell whether the post
+   * is the same question. */
+  asked?: string | null;
 }
 
 export type BoardView =
@@ -88,6 +91,18 @@ export function noteTargets(post: Pick<Post, "vehicle" | "system" | "job">, docs
   );
 }
 
+
+/** The board's question match key (app/board.py `normalise`): lower-case, whitespace collapsed;
+ * punctuation, numbers, units, negation and sides stay. */
+export const boardKey = (question: string) => question.toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+
+/** Whether `post`, made from `draft`, is the very question its Ask request asked, by the board's
+ * own match: the same normalised question with the same vehicle and job (the system follows the
+ * job on both sides). An edited question or a removed tag is a different question. */
+export function sameAsAsked(draft: Draft, post: Pick<Post, "question" | "vehicle" | "job">): boolean {
+  const asked = draft.asked ?? draft.question;
+  return boardKey(post.question) === boardKey(asked) && post.vehicle === draft.vehicle && post.job === draft.job;
+}
 
 // --- labels -------------------------------------------------------------------------------
 

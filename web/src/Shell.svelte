@@ -9,7 +9,7 @@
   import DebugDrawer from "./ask/DebugDrawer.svelte";
   import Docs from "./docs/Docs.svelte";
   import { contentWords, type DocsView, type Highlight } from "./docs/docs";
-  import { readSeen, unseenCount, type BoardView, type Draft } from "./board/board";
+  import { readSeen, sameAsAsked, unseenCount, type BoardView, type Draft } from "./board/board";
   import { ApiError } from "./lib/api";
   import type { OperationRecorder, SavedQuestion } from "./lib/operation";
   import type { Session } from "./lib/session";
@@ -133,7 +133,9 @@
   function postToBoard(q: SavedQuestion, r: AskResponse) {
     view = {
       kind: "confirm",
-      draft: { question: q.text, vehicle: r.vehicle ?? q.context.vehicle, job: r.job ?? q.context.job, from: r.request_id },
+      draft: {
+        question: q.text, vehicle: r.vehicle ?? q.context.vehicle, job: r.job ?? q.context.job, from: r.request_id, asked: q.sent ?? q.text,
+      },
     };
     returnTab = tab;
     tab = "board";
@@ -176,8 +178,12 @@
     view = { kind: "feed" }; // nothing of the previous person's draft or thread carries over
     tab = "board";
   }
+  // The post is the Ask question's own thread only if it is the same question in the same scope;
+  // after an edit or a removed tag it is a related thread, and the answer still offers Post to board.
   function posted(draft: Draft, post: Post) {
-    if (draft.from) session.markPosted(draft.from, { post_id: post.id, severity: post.severity, status: post.status, identical: true });
+    if (draft.from) {
+      session.markPosted(draft.from, { post_id: post.id, severity: post.severity, status: post.status, identical: sameAsAsked(draft, post) });
+    }
   }
 
   const TABS: [Tab, string][] = [["ask", "Ask"], ["board", "Board"], ["docs", "Docs"]];

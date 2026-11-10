@@ -8,7 +8,7 @@ import BoardFeed from "./BoardFeed.svelte";
 import ThreadView from "./ThreadView.svelte";
 import NoteDialog from "./NoteDialog.svelte";
 import Shell from "../Shell.svelte";
-import { SEEN_KEY, markSeen, noteTargets, readSeen, sortAnswers, unseenCount } from "./board";
+import { SEEN_KEY, markSeen, noteTargets, readSeen, sameAsAsked, sortAnswers, unseenCount } from "./board";
 import { ApiError, createApi } from "../lib/api";
 import { createSession, EMPLOYEE_KEY } from "../lib/session";
 import type {
@@ -839,6 +839,17 @@ describe("badge", () => {
   });
 });
 
+describe("identical pointer", () => {
+  it("compares the post with the Ask wire text (the catalog line in session mode), by the board's match", () => {
+    const draft = { question: "whats the torque on the rear wheel bearing nut", vehicle: "Tarn sedan", job: null, from: "r1", asked: "What's the torque on the rear wheel bearing nut?" };
+    expect(sameAsAsked(draft, { question: "what's the torque on the  rear wheel bearing nut?", vehicle: "Tarn sedan", job: null })).toBe(true);
+    // punctuation, sides and numbers are part of the board's key
+    expect(sameAsAsked(draft, { question: "What's the torque on the rear wheel bearing nut", vehicle: "Tarn sedan", job: null })).toBe(false);
+    expect(sameAsAsked(draft, { question: draft.asked, vehicle: null, job: null })).toBe(false);
+    expect(sameAsAsked(draft, { question: draft.asked, vehicle: "Tarn sedan", job: "front-brake-pads" })).toBe(false);
+  });
+});
+
 // --- the app shell ------------------------------------------------------------------------
 
 function shell(f: Fake, o: { storage?: Storage; signedIn?: Employee; pollMs?: number } = {}) {
@@ -853,6 +864,11 @@ function shell(f: Fake, o: { storage?: Storage; signedIn?: Employee; pollMs?: nu
   return { ...r, session, storage, clock, recorder, el: r.container };
 }
 const tab = (name: RegExp) => screen.getByRole("tab", { name });
+
+/** The created post as the server returns it: what was sent, under the fixture's id. */
+const echo = (req: PostRequest, over: Partial<Post> = {}): Post => ({
+  ...POST, question: req.question, vehicle: req.vehicle ?? null, job: req.job ?? null, ...over,
+});
 
 /** Ask a typed question that the docs miss (request `i` of the fake), so the answer offers Post to board. */
 async function askMiss(f: Fake, i: number, q: string) {
@@ -1035,7 +1051,7 @@ describe("app shell", () => {
     await fireEvent.click(postButton());
     await flush();
     expect(f.creates[0].req).toMatchObject({ question: "rear wheel bearing nut torque", vehicle: "Tarn sedan", job: "front-brake-pads" });
-    f.creates[0].d.resolve({ ...POST, severity: "high" });
+    f.creates[0].d.resolve(echo(f.creates[0].req, { severity: "high" }));
     await flush();
     expect(text(s.el)).toContain("High severity · ask the simulated lead to review");
     await fireEvent.click(screen.getByRole("button", { name: "Back to job" }));
@@ -1048,6 +1064,51 @@ describe("app shell", () => {
     await flush();
     expect(f.api.post).toHaveBeenLastCalledWith(POST.id);
     expect(f.creates.length).toBe(1);
+  });
+
+  for (const [change, edit] of [
+    ["an edited question", async () => fireEvent.input(question(), { target: { value: "rear wheel bearing nut torque on the Tarn" } })],
+    ["a removed vehicle tag", async () => fireEvent.click(screen.getByRole("button", { name: "Remove Tarn sedan" }))],
+    ["a removed job tag", async () => fireEvent.click(screen.getByRole("button", { name: "Remove Front brake pad replacement" }))],
+  ] as const) {
+    it(`a post with ${change} is not marked identical to the Ask question`, async () => {
+      const f = fakeApi();
+      const s = shell(f, { signedIn: JORDAN });
+      await flush();
+      await askMiss(f, 0, "rear wheel bearing nut torque");
+      await fireEvent.click(screen.getByRole("button", { name: "Post to board" }));
+      await flush();
+      await edit();
+      await fireEvent.click(postButton());
+      await flush();
+      f.creates[0].d.resolve(echo(f.creates[0].req));
+      await flush();
+      await fireEvent.click(screen.getByRole("button", { name: "Back to job" }));
+      await flush();
+      expect(s.session.get().history[0].posted).toMatchObject({ post_id: POST.id, identical: false });
+      // the answer offers the related thread and still offers Post to board, not Open on board
+      expect(screen.queryByRole("button", { name: "Open on board" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Post to board" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "View thread" })).toBeTruthy();
+    });
+  }
+
+  it("a post that differs only in case and spacing is still identical (the board's own match)", async () => {
+    const f = fakeApi();
+    const s = shell(f, { signedIn: JORDAN });
+    await flush();
+    await askMiss(f, 0, "rear wheel bearing nut torque");
+    await fireEvent.click(screen.getByRole("button", { name: "Post to board" }));
+    await flush();
+    await fireEvent.input(question(), { target: { value: "  Rear wheel   BEARING nut torque " } });
+    await fireEvent.click(postButton());
+    await flush();
+    f.creates[0].d.resolve(echo(f.creates[0].req));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Back to job" }));
+    await flush();
+    expect(s.session.get().history[0].posted).toMatchObject({ identical: true });
+    expect(screen.getByRole("button", { name: "Open on board" })).toBeTruthy();
   });
 
   it("a post that completes after Cancel leaves the next draft's view alone", async () => {
