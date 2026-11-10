@@ -1,0 +1,142 @@
+<script lang="ts">
+  import type { SavedQuestion } from "../lib/operation";
+  import type { AskResponse, Mode, Source } from "../lib/types";
+  import Chooser from "./Chooser.svelte";
+  import { BOARD_LINES, answerState, heroValue, sourcePath, type Shown } from "./answer";
+
+  let {
+    outcome,
+    pilot = "team",
+    onAskAgain,
+    onReask,
+    onOpenPassage,
+    onPostToBoard,
+    onBrowseDocs,
+    onOpenBoard,
+    onChooseLine,
+  }: {
+    outcome: Shown;
+    pilot?: Mode;
+    onAskAgain?: () => void;
+    onReask?: (q: SavedQuestion) => void;
+    onOpenPassage?: (chunkId: string) => void;
+    onPostToBoard?: (q: SavedQuestion, response: AskResponse) => void;
+    onBrowseDocs?: (q: SavedQuestion) => void;
+    onOpenBoard?: (postId: number) => void;
+    onChooseLine?: () => void;
+  } = $props();
+
+  const state = $derived(answerState(outcome));
+  const question = $derived(outcome.question);
+  const response = $derived(outcome.kind === "answer" ? outcome.response : null);
+  const sources = $derived(response?.sources ?? []);
+  const first: Source | null = $derived(sources[0] ?? null);
+  const synthetic = $derived(sources.some((s) => s.synthetic));
+  const hero = $derived(response ? heroValue(response.answer) : null);
+  // The scope the request ran with (the response echoes it) and the cited source's own vehicle.
+  const scope = $derived(response ? (response.vehicle ?? null) : question.context.vehicle);
+  const sourceVehicle = $derived(
+    first && first.vehicle.toLowerCase() !== (scope ?? "").toLowerCase() ? first.vehicle : null,
+  );
+  const quoted = $derived(new Set(sources.map((s) => s.section_body)));
+  const warnings = $derived(
+    (response?.warnings ?? []).filter((w) => !(state === "quoted_hazard" && quoted.has(w))),
+  );
+  const busy = $derived(outcome.kind === "failed" && outcome.reason === "busy");
+</script>
+
+<section class="answer" aria-label="Answer">
+  <p class="st-heard">Heard: <b>"{question.text}"</b></p>
+
+  {#if state === "error"}
+    <span class="st-status is-danger">Couldn't reach the answer service</span>
+    <p class="body">This isn't a no, it just didn't finish. Your question is kept.</p>
+    {#if busy}
+      <p class="body">ShopTalk is still finishing another question. Ask again in a moment.</p>
+    {/if}
+    <div class="st-actions is-single">
+      <button type="button" class="st-btn is-primary" onclick={() => onAskAgain?.()}>Ask again</button>
+    </div>
+  {:else if state === "chooser" && response}
+    <Chooser candidates={response.candidates} {question} {pilot} {onReask} {onOpenPassage} {onChooseLine} />
+  {:else if (state === "none" || state === "none_board") && response}
+    <span class="st-status is-caution">Not in your shop's documents</span>
+    <p class="body">ShopTalk won't guess. Nothing in your shop's documents covers this question.</p>
+    {#if response.board?.identical}
+      <p class="pointer">
+        <span class="st-status is-board">{BOARD_LINES[response.board.status]}</span>
+        <span class="st-tag {response.board.severity === 'high' ? 'is-high' : 'is-level'}">{response.board.severity}</span>
+      </p>
+    {:else if response.board}
+      <p class="pointer">
+        <span class="st-source">A related question is on the board</span>
+        <button type="button" class="link" onclick={() => onOpenBoard?.(response.board!.post_id)}>View thread</button>
+      </p>
+    {/if}
+    <div class="st-actions">
+      {#if response.board?.identical}
+        <button type="button" class="st-btn is-primary" onclick={() => onOpenBoard?.(response.board!.post_id)}>Open on board</button>
+      {:else}
+        <button type="button" class="st-btn is-primary" onclick={() => onPostToBoard?.(question, response)}>Post to board</button>
+      {/if}
+      <button type="button" class="st-btn" onclick={() => onBrowseDocs?.(question)}>Browse docs</button>
+    </div>
+  {:else if response}
+    {#if state === "quoted_hazard"}
+      <span class="st-status is-safety"><span aria-hidden="true">⚠ </span>Safety rule · read word for word</span>
+      {#each sources.length ? sources : [null] as s}
+        <div class="st-panel is-signal">{s ? s.section_body : response.answer}</div>
+      {/each}
+    {:else if state === "quoted_steps"}
+      <span class="st-status is-safety">Steps from the document, word for word</span>
+      <ol class="st-panel is-plain steps">
+        {#each sources as s (s.chunk_id)}
+          <li><b>{s.section}</b> {s.section_body}</li>
+        {/each}
+      </ol>
+    {:else if state === "fail"}
+      <span class="st-status is-caution">Unconfirmed · closest passage</span>
+      <div class="st-panel is-caution">{first ? first.section_body : response.answer}</div>
+      <p class="st-source">Couldn't confirm a short answer, so here's the passage itself.</p>
+    {:else}
+      <div class="st-hero">
+        {#if hero}
+          <div class="st-hero-number">{hero.number}{" "}<span>{hero.unit}</span></div>
+        {/if}
+        {#if synthetic}<span class="synth">Invented test value</span>{/if}
+        <p class="st-hero-line">{response.answer}</p>
+      </div>
+    {/if}
+
+    {#if first}
+      <p class="st-source">
+        <button type="button" class="link" onclick={() => onOpenPassage?.(first.chunk_id)}><u>{sourcePath(first)}</u></button>
+        {#if synthetic && state !== "pass"} · <span class="synth">Invented test value</span>{/if}
+      </p>
+    {/if}
+
+    {#each warnings as w}
+      <div class="st-panel is-signal"><strong>Warning</strong>{w}</div>
+    {/each}
+  {/if}
+
+  {#if state !== "chooser"}
+    <p class="st-source scope">
+      Vehicle: <b>{scope ?? "Any vehicle"}</b>{#if sourceVehicle} · Source: <b>{sourceVehicle}</b>{/if}
+    </p>
+  {/if}
+</section>
+
+<style>
+  .answer { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); }
+  .answer > .st-status { align-self: flex-start; }
+  .answer p { margin: 0; }
+  .body { font: 400 14px/1.4 var(--font-sans); color: var(--ink-muted); }
+  .pointer { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+  .steps { margin: 0; padding-left: 28px; display: flex; flex-direction: column; gap: 6px; }
+  .steps b { display: block; font-weight: 700; }
+  .synth { font: 800 9px/1.2 var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--caution); }
+  .st-hero .synth { align-self: flex-start; }
+  .link { background: none; border: 0; padding: 0; font: inherit; color: var(--link); cursor: pointer; text-align: left; }
+  .scope b { color: var(--ink-muted); font-weight: 700; }
+</style>
