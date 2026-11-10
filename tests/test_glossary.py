@@ -1,6 +1,8 @@
 import json
 import re
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import closing
@@ -34,6 +36,7 @@ class GlossaryTests(unittest.TestCase):
 
     def test_load_refuses_bad_terms(self):
         stop = sorted(retrieve.STOPWORDS)[0]
+        alias = sorted(retrieve.ALIASES)[0]
         bad = {
             "multiword": {"term": "brake juice", "means": ["fluid"]},
             "uppercase": {"term": "Juice", "means": ["fluid"]},
@@ -41,18 +44,51 @@ class GlossaryTests(unittest.TestCase):
             "empty means": {"term": "juice", "means": []},
             "punctuation": {"term": "juice", "means": ["flu.id"]},
             "quote": {"term": "juice", "means": ['flu"id']},
+            "alias": {"term": alias, "means": ["fluid"]},
+            "no term": {"means": ["fluid"]},
+            "no means": {"term": "juice"},
         }
-        cases = {k: [v] for k, v in bad.items()}
-        cases["duplicate"] = [
-            {"term": "juice", "means": ["fluid"]},
-            {"term": "juice", "means": ["oil"]},
-        ]
-        for name, terms in cases.items():
+        good = {"version": "glossary-v1", "note": "", "terms": []}
+        cases = {k: {**good, "terms": [v]} for k, v in bad.items()}
+        cases["duplicate"] = {
+            **good,
+            "terms": [
+                {"term": "juice", "means": ["fluid"]},
+                {"term": "juice", "means": ["oil"]},
+            ],
+        }
+        cases["wrong version"] = {**good, "version": "glossary-v2"}
+        for key in good:
+            cases[f"no {key}"] = {k: v for k, v in good.items() if k != key}
+        for name, raw in cases.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
                 path = Path(tmp) / "g.json"
-                path.write_text(json.dumps({"version": "t", "note": "", "terms": terms}))
+                path.write_text(json.dumps(raw), encoding="utf-8")
                 with self.assertRaises(ValueError):
                     glossary.load(path)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "g.json"
+            path.write_text(json.dumps(good), encoding="utf-8")
+            self.assertEqual(glossary.load(path).terms, {})
+
+    def test_load_names_its_encoding(self):
+        """A read that leans on the locale's encoding raises EncodingWarning under this flag."""
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-X",
+                "warn_default_encoding",
+                "-W",
+                "error::EncodingWarning",
+                "-c",
+                "from app import glossary; glossary.load()",
+            ],
+            cwd=Path(__file__).resolve().parents[1],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_ask_paths_are_untouched(self):
         g = glossary.load()
@@ -61,6 +97,10 @@ class GlossaryTests(unittest.TestCase):
         self.assertNotIn(
             "fluid", gates.request("how much brake juice", [], gates.VOCAB).parts
         )
+        root = Path(__file__).resolve().parents[1]
+        for source in ("app/retrieve.py", "app/gates.py"):
+            text = (root / source).read_text(encoding="utf-8")
+            self.assertFalse("glossary" in text.lower(), f"{source} mentions the glossary")
 
 
 if __name__ == "__main__":
