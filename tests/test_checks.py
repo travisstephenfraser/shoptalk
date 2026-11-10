@@ -1,6 +1,6 @@
 import unittest
 
-from app import checks
+from app import checks, gates
 from app.checks import check_answer
 
 TEXT = "Rear bracket bolts: 58 ft-lb. Slide pin bolts: 20 ft-lb."
@@ -637,6 +637,62 @@ class NumberBoundTests(unittest.TestCase):
         ]
         sources = [{"id": "demo#1", "text": source}]
         self.assertFalse(checks.number_bound(content, sources, {"bracket", "bolt"}))
+
+    def test_draft_side_and_vehicle_must_match_the_source(self):
+        # The source clause says "rear" and the header says "Tarn sedan".
+        for text in (
+            "Tighten the front caliper bracket bolts to 58 ft-lb.",
+            "Tighten the Larch pickup rear caliper bracket bolts to 58 ft-lb.",
+        ):
+            with self.subTest(text=text):
+                content, sources = broad(text)
+                self.assertFalse(checks.number_bound(content, sources, self.PARTS))
+        # A bare vehicle name binds only when the caller knows the corpus vehicles.
+        content, sources = broad(
+            "On the Larch, tighten the caliper bracket bolts to 58 ft-lb."
+        )
+        corpus = [{"vehicle": "Tarn sedan"}, {"vehicle": "Larch pickup"}]
+        self.assertFalse(
+            checks.number_bound(content, sources, self.PARTS, vehicles=corpus)
+        )
+        content, sources = broad(
+            "On the Tarn sedan, tighten the rear caliper bracket bolts to 58 ft-lb."
+        )
+        self.assertTrue(
+            checks.number_bound(content, sources, self.PARTS, vehicles=corpus)
+        )
+
+    def test_unitless_number_must_be_the_asked_kind(self):
+        source = (
+            "Tarn sedan | Demo | 1. Torque\n"
+            "Use the 15 mm socket on the bracket bolts and tighten the bracket bolts to 79 ft-lb."
+        )
+        asked = gates.request("how tight do the bracket bolts go", [], gates.VOCAB)
+        self.assertIn("torque", asked.kinds)
+
+        def draft(text):
+            content = [
+                {
+                    "type": "text",
+                    "text": text,
+                    "citations": [
+                        {
+                            "type": "char_location",
+                            "document_index": 0,
+                            "start_char_index": 0,
+                            "end_char_index": len(source),
+                            "cited_text": source,
+                        }
+                    ],
+                }
+            ]
+            return content, [{"id": "demo#1", "text": source}]
+
+        parts = {"bracket", "bolt"}
+        content, sources = draft("Use 15 on the bracket bolts.")
+        self.assertFalse(checks.number_bound(content, sources, parts, asked=asked))
+        content, sources = draft("Tighten the bracket bolts to 79.")
+        self.assertTrue(checks.number_bound(content, sources, parts, asked=asked))
 
     def test_no_numbers_is_bound(self):
         content, sources = broad("Refit the caliper.")

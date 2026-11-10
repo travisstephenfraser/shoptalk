@@ -173,7 +173,13 @@ def _clauses(text: str, offset: int = 0) -> list[tuple[int, int]]:
 
 
 def number_bound(
-    answer: list[dict], citations: list[dict], part_words, *, modifiers=(), asked=None
+    answer: list[dict],
+    citations: list[dict],
+    part_words,
+    *,
+    modifiers=(),
+    asked=None,
+    vehicles=(),
 ) -> bool:
     """Every number in a generated clause sits, in a cited source clause, beside its part.
 
@@ -191,8 +197,13 @@ def number_bound(
     parsed question (`asked`, a `gates.Request`), a duration binds only where the gates'
     duration rule lets it (`gates.duration_binds`): a step's duration question takes a duration
     only from a clause that says what it times, and only a question that names the job and
-    nothing else takes the overview's whole-job minutes. Run it after `check_answer`; it raises
-    the same ValueError on a bad citation.
+    nothing else takes the overview's whole-job minutes. The answer's clause must also keep the
+    source's side and vehicle: a side it says must be the source clause's side (or the source
+    title's, when the clause says none), and a vehicle it names must be the source header's (an
+    `all vehicles` source fits any). `vehicles` (corpus chunks with a "vehicle") lets a bare name
+    such as "the Larch" count; the cited sources' vehicles are always known. A number the answer
+    gives without a unit must, for a question that asks a measured kind, be a source value of
+    that kind. Run it after `check_answer`; it raises the same ValueError on a bad citation.
     """
     from app import gates  # gates reads checks.sentences, so import here
 
@@ -200,12 +211,23 @@ def number_bound(
     parts = set(part_words)
     modifiers = set(modifiers)
     duration = re.compile(rf"\b(?:{gates.UNITS['time']})\b", re.IGNORECASE)
-    vehicles = [
+    cited_vehicles = [
         {"vehicle": m.group().split("|")[0].strip()}
         for source in citations
         if (m := HEADER.match(source["text"]))
     ]
-    parts_vocab = gates.part_vocabulary(vocab, vehicles)
+    parts_vocab = gates.part_vocabulary(vocab, cited_vehicles)
+    known_vehicles = cited_vehicles + [{"vehicle": c["vehicle"]} for c in vehicles]
+    # A unitless answer number must be a source value of an asked measured kind ("count" takes
+    # any noun, so it sets no unit rule).
+    measured = (
+        [gates.UNITS[k] for k in asked.kinds if k in gates.UNITS and k != "count"]
+        if asked is not None and "count" not in asked.kinds
+        else []
+    )
+    kind_unit = (
+        re.compile(rf"(?:{'|'.join(measured)})", re.IGNORECASE) if measured else None
+    )
     text = "".join(b["text"] for b in answer)
     blocks, offset = [], 0
     for block in answer:
@@ -213,7 +235,7 @@ def number_bound(
         blocks.append((offset, end, [c for c, _ in citation_spans(block, citations)]))
         offset = end
 
-    def bound(quantity, said, cited):
+    def bound(quantity, said, sides, named, cited):
         unit = (quantity.group("unit") or "").strip().lower()
         for c in cited:
             source = citations[c["document_index"]]["text"]
@@ -221,6 +243,9 @@ def number_bound(
             # duration answers only a question whose job phrase names this document's job.
             header = HEADER.match(source)
             title = gates.words(header.group().split("|")[1]) if header else set()
+            vehicle = header.group().split("|")[0].strip().lower() if header else ""
+            if named and vehicle != "all vehicles" and named != {vehicle}:
+                continue
             for a, b, sentence in _source_sentences(source):
                 if not parts <= gates.words(sentence):
                     continue
@@ -230,7 +255,12 @@ def number_bound(
                         clause.lower(), parts, parts_vocab, vocab
                     ):
                         continue
-                    if not (said | modifiers) <= gates.words(clause):
+                    clause_words = gates.words(clause)
+                    if not (said | modifiers) <= clause_words:
+                        continue
+                    if not sides <= (
+                        (clause_words & gates.SIDES) or (title & gates.SIDES)
+                    ):
                         continue
                     timed = asked is None or gates.duration_binds(
                         asked, gates.words(clause), title
@@ -243,8 +273,12 @@ def number_bound(
                             and m.end("atom") <= c["end_char_index"]
                             and m.group("atom") == quantity.group("atom")
                             and (
-                                not unit
-                                or (m.group("unit") or "").strip().lower() == unit
+                                (m.group("unit") or "").strip().lower() == unit
+                                if unit
+                                else kind_unit is None
+                                or bool(
+                                    kind_unit.fullmatch((m.group("unit") or "").strip())
+                                )
                             )
                             and (timed or not duration.search(m.group()))
                         ):
@@ -256,11 +290,16 @@ def number_bound(
         start = text.index(sentence, cursor)
         end = cursor = start + len(sentence)
         cited = [c for a, b, cs in blocks if a < end and b > start for c in cs]
+        # "On the Larch, tighten ..." and "At the rear, tighten ..." split off the vehicle or side
+        # as a clause of their own, so a clause that says neither takes its sentence's.
+        whole = gates.request(sentence, known_vehicles, vocab)
         for ca, cb in _clauses(sentence, start):
             clause = text[ca:cb]
-            request = gates.request(clause, vehicles, vocab)
+            request = gates.request(clause, known_vehicles, vocab)
             said = set(request.parts | request.literal)
+            sides = set(request.sides or whole.sides)
+            named = set(request.named | whole.named)
             for quantity in NUMBER.finditer(clause):
-                if not bound(quantity, said, cited):
+                if not bound(quantity, said, sides, named, cited):
                     return False
     return True

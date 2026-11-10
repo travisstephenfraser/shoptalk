@@ -982,6 +982,38 @@ class ContextPipelineTests(unittest.TestCase):
         self.assertEqual(len(self.c.calls), 1)
         self.assertEqual(result.debug.reasons, [])
 
+    def test_cited_number_keeps_its_side_and_vehicle(self):
+        # Codex backend review P1: a draft citing the front-bracket sentence passed with an
+        # accepting verifier while it gave the 79 ft-lb to the rear bracket or the Larch pickup.
+        for draft in (
+            "Tighten the rear caliper bracket bolts to 79 ft-lb.",
+            "Tighten the Larch pickup front caliper bracket bolts to 79 ft-lb.",
+            "On the Larch, tighten the front caliper bracket bolts to 79 ft-lb.",
+        ):
+            with self.subTest(draft=draft):
+                self.c.answer, self.c.calls = draft, []
+                result = self.ask(vehicle="Tarn sedan")
+                self.assertNotIn(result.verdict, ("PASS", "RERUN_PASS"))
+                self.assertIn("number_not_bound", result.debug.reasons)
+        # The cited side and vehicle still bind.
+        for draft in (
+            BRACKET_SENTENCE,
+            "On the Tarn sedan, tighten the front caliper bracket bolts to 79 ft-lb.",
+        ):
+            with self.subTest(draft=draft):
+                self.c.answer, self.c.calls = draft, []
+                self.assertEqual(self.ask(vehicle="Tarn sedan").verdict, "PASS")
+
+    def test_model_hazard_label_never_quotes_a_step(self):
+        # Codex backend review P1: Jev's type=hazard on a step pick quoted the whole step, slide-pin
+        # torque included, with no generation. Only a corpus hazard chunk takes the safety quote.
+        self.j.kind = "hazard"
+        result = self.ask(vehicle="Tarn sedan")
+        self.assertEqual(result.verdict, "NONE")
+        self.assertEqual(result.debug.reasons, ["hazard_type_mismatch"])
+        self.assertEqual((result.answer, result.sources), ("", []))
+        self.assertEqual(self.c.calls, [])
+
     def test_shortlist_and_gate_receive_the_vehicle(self):
         with (
             patch.object(retrieve, "shortlist", wraps=retrieve.shortlist) as shortlist,

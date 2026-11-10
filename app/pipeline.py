@@ -430,7 +430,12 @@ class Pipeline:
                 return response
             document = [c for c in self.chunks if c["doc"] == chunk["doc"]]
             warnings = [c["body"] for c in document if c["type"] == "hazard"]
-            if response.type == "hazard" or chunk["type"] == "hazard":
+            # Only a corpus hazard takes the safety quote. Jev's hazard label on any other chunk
+            # is a disagreement, refused before any definitive quote (Codex backend review P1).
+            if response.type == "hazard" and chunk["type"] != "hazard":
+                reasons.append("hazard_type_mismatch")
+                return response
+            if chunk["type"] == "hazard":
                 quote([chunk], "QUOTED")
                 response.warnings = warnings
                 return response
@@ -520,6 +525,7 @@ class Pipeline:
                     asked.parts,
                     modifiers=asked.literal,
                     asked=asked,
+                    vehicles=self.chunks,
                 ):
                     failure.append("number_not_bound")
                 if not failure:
