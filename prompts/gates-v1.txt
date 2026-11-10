@@ -1,0 +1,97 @@
+# gates-v1: the context gates' vocabulary, versioned and hashed into Pipeline.prompt_hash.
+# Copied once on 2026-11-09 from evals/exempt.txt at 0da966d (which is never edited: it is the
+# paraphrase rule's instrument and part of the split-lock hash), then extended below.
+# One word per line is a vocabulary word. Two words on a line are a corpus plural and the word it
+# folds to. Lines starting with # are comments.
+# vehicles and sides
+tarn
+larch
+sedan
+pickup
+truck
+car
+front
+rear
+inner
+outer
+upper
+# brakes and wheels
+brake
+pad
+shoe
+rotor
+drum
+caliper
+bracket
+piston
+slide
+pin
+bolt
+nut
+lug
+wheel
+hose
+shim
+sensor
+spring
+adjuster
+# engine, fluids and electrics
+engine
+oil
+filter
+cartridge
+cap
+plug
+washer
+ring
+gasket
+dipstick
+skid
+plate
+coolant
+radiator
+fluid
+reservoir
+transmission
+airbox
+battery
+cable
+terminal
+alternator
+belt
+tensioner
+asbestos
+# tools and shop things
+jack
+stand
+socket
+wrench
+tank
+can
+vacuum
+respirator
+# added for the gates: the other two sides
+left
+right
+# corpus plurals of vocabulary words, folded to the singular
+cars car
+brakes brake
+pads pad
+shoes shoe
+drums drum
+calipers caliper
+pistons piston
+pins pin
+bolts bolt
+nuts nut
+wheels wheel
+shims shim
+springs spring
+filters filter
+washers washer
+rings ring
+batteries battery
+cables cable
+stands stand
+sockets socket
+wrenches wrench

@@ -9,7 +9,7 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-from app import checks, claude, db, jev, retrieve
+from app import checks, claude, db, gates, jev, retrieve
 from app.config import (
     ConfigurationRequired,
     Settings,
@@ -21,6 +21,8 @@ from app.paths import DataPaths, resource_path
 from app.request_log import record
 from app.schemas import AskResponse, Citation, ErrorDetail, Source, UsageEntry
 
+# Patrick's whole-job binding still uses his word lists; the context and ambiguity gates moved to
+# app/gates.py with the versioned vocabulary in prompts/gates-v1.txt.
 PARTS = frozenset(
     [
         "brake",
@@ -129,52 +131,16 @@ class Pipeline:
         self.verify_prompt = json.loads(
             resource_path("prompts/verify-v1.json").read_text()
         )
+        self.gate_vocab = gates.load_vocab()
         self.prompt_hash = hashlib.sha256(
             (
                 json.dumps(self.pick_prompt, sort_keys=True)
                 + self.answer_prompt
                 + json.dumps(self.verify_prompt, sort_keys=True)
+                + self.gate_vocab.text
             ).encode()
         ).hexdigest()
         self.budget: Budget | None = None
-
-    def _context(self, text: str, chunk: dict) -> bool:
-        words = set(retrieve.terms(text))
-        context = set(retrieve.terms(jev.passage_text(chunk)))
-        if not (words & (PARTS | SIDES)) <= context:
-            return False
-        vehicle = chunk["vehicle"].lower()
-        # Full explicit vehicle patterns, including unknown vehicles, fail closed.
-        named = re.findall(
-            r"\b([a-z]+\s+(?:sedan|pickup|truck|van|suv))\b", text.lower()
-        )
-        generic_vehicle = vehicle == "all vehicles"
-        named = [v for v in named if v.split()[0] not in retrieve.STOPWORDS]
-        if not generic_vehicle and named and any(v != vehicle for v in named):
-            return False
-        for other in self.chunks:
-            for name in other["vehicle"].lower().split():
-                if (
-                    not generic_vehicle
-                    and name
-                    not in {"sedan", "pickup", "truck", "van", "suv", "all", "vehicles"}
-                    and name in words
-                    and name not in vehicle.split()
-                ):
-                    return False
-        return True
-
-    def _unambiguous(self, text: str, chunk: dict) -> bool:
-        words = set(retrieve.terms(text))
-        targets = words & PARTS
-        docs = {
-            c["doc"]
-            for c in self.chunks
-            if c["type"] != "hazard"
-            and self._context(text, c)
-            and targets <= set(retrieve.terms(jev.passage_text(c)))
-        }
-        return len(docs) <= 1 and (not docs or chunk["doc"] in docs)
 
     def _whole_job_matches(self, text: str, chunk: dict) -> bool:
         def words(value):
@@ -342,14 +308,13 @@ class Pipeline:
                 return response
             chunk = next(c for c in candidates if c["id"] == tags[chosen])
             selected = [chunk["id"]]
-            if not self._context(text, chunk):
-                reasons.append("context_mismatch")
+            # Applicability runs before hazard or whole-job quotation and before generation.
+            gate = gates.check(text, chunk, self.chunks, self.gate_vocab)
+            if not gate.ok:
+                reasons.append(gate.reason)
                 return response
             document = [c for c in self.chunks if c["doc"] == chunk["doc"]]
             warnings = [c["body"] for c in document if c["type"] == "hazard"]
-            if chunk["type"] != "hazard" and not self._unambiguous(text, chunk):
-                reasons.append("ambiguous_job")
-                return response
             if response.type == "hazard" or chunk["type"] == "hazard":
                 quote([chunk], "QUOTED")
                 response.warnings = warnings
@@ -433,6 +398,12 @@ class Pipeline:
                     reasons.append("generated_none")
                     return response
                 failure = checks.check_answer(completion.content, evidence)
+                if not failure and not checks.number_bound(
+                    completion.content,
+                    evidence,
+                    gates.part_words(text, self.gate_vocab, self.chunks),
+                ):
+                    failure.append("number_not_bound")
                 if not failure:
                     claims = checks.answer_claims(completion.content, evidence)
                     questions = {

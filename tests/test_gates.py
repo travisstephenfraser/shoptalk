@@ -1,0 +1,502 @@
+"""The rebuilt context gates, on the real 16-document corpus, measured against Patrick's frozen gates.
+
+Every value in `corpus/` is invented. The replay rows in `tests/fixtures/gate_cases.jsonl` were
+written from the corpus text, not from the gate's output; see the fixture's `note` fields.
+"""
+
+import hashlib
+import json
+import re
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from app import db, gates, retrieve
+from evals import confusers
+from tests.fixtures import gates_baseline
+
+ROOT = Path(__file__).resolve().parent.parent
+FIXTURE = ROOT / "tests" / "fixtures" / "gate_cases.jsonl"
+FLIPS = ROOT / "docs" / "results" / "gate-flips.md"
+# `evals/exempt.txt` is the paraphrase rule's instrument and part of the split-lock hash. Its bytes
+# at 0da966d; the gate vocabulary was copied from it once and it is never edited.
+EXEMPT_SHA256 = "87a90f112535fcebbf3f0ecd0e595d583a9913cd0d99b88bf181f5e4a661ff85"
+TARN, LARCH = "Tarn sedan", "Larch pickup"
+
+
+def load_index(directory):
+    path = Path(directory) / "index.sqlite3"
+    db.ingest(ROOT / "corpus", path)
+    conn = sqlite3.connect(path)
+    conn.row_factory = sqlite3.Row
+    chunks = [dict(r) for r in conn.execute("select * from chunks")]
+    conn.row_factory = None
+    return conn, chunks
+
+
+def baseline_text(text, vehicle):
+    """Patrick's gates take no chip, so a chip is said aloud for them: a set vehicle counts as named."""
+    return text if vehicle is None else f"{text} on the {vehicle.lower()}"
+
+
+def flip_rows(section):
+    """(case, context, pick) for each table row under `## <section>` in gate-flips.md."""
+    text = FLIPS.read_text()
+    match = re.search(rf"^## {section}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if match is None:
+        raise AssertionError(f"gate-flips.md has no '## {section}' section")
+    rows = set()
+    for line in match.group(1).splitlines():
+        cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+        if (
+            line.startswith("|")
+            and len(cells) >= 3
+            and cells[0] not in ("case", "")
+            and not set(cells[0]) <= set("-: ")
+        ):
+            rows.add((cells[0], cells[1], cells[2]))
+    return rows
+
+
+class GateTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.dir.cleanup)
+        cls.conn, cls.chunks = load_index(cls.dir.name)
+        cls.addClassCleanup(cls.conn.close)
+        cls.by_id = {c["id"]: c for c in cls.chunks}
+        cls.vocab = gates.load_vocab()
+
+    def check(self, text, pick, vehicle=None, chunks=None):
+        chunks = self.chunks if chunks is None else chunks
+        chunk = next(c for c in chunks if c["id"] == pick)
+        return gates.check(text, chunk, chunks, self.vocab, vehicle=vehicle)
+
+    def docs(self, result):
+        return {c["doc"] for c in result.candidates}
+
+    def test_vocabulary_versioned(self):
+        exempt = ROOT / "evals" / "exempt.txt"
+        self.assertEqual(hashlib.sha256(exempt.read_bytes()).hexdigest(), EXEMPT_SHA256)
+        path = ROOT / "prompts" / "gates-v1.txt"
+        self.assertTrue(path.is_file())
+        listed = {
+            line.strip()
+            for line in exempt.read_text().splitlines()
+            if line.strip() and not line.startswith("#")
+        }
+        self.assertLessEqual(listed, set(self.vocab.words))
+        self.assertLessEqual({"left", "right"}, set(self.vocab.words))
+        self.assertEqual(self.vocab.plurals["pads"], "pad")
+        self.assertEqual(self.vocab.plurals["batteries"], "battery")
+        self.assertEqual(self.vocab.text, path.read_text())
+
+    def test_plural_folding(self):
+        self.assertEqual(gates.words("bolts"), gates.words("bolt"))
+        self.assertEqual(gates.words("batteries"), {"battery"})
+        self.assertLessEqual(
+            {"brake", "pad", "shoe", "nut", "lug", "wrench", "plug", "caliper"},
+            gates.words(
+                "Brakes, pads and shoes; lug nuts, wrenches, spark plugs, calipers"
+            ),
+        )
+        # Folding is the same on both sides, so a word never folds into another vocabulary word.
+        self.assertNotIn("glas", gates.words("glass"))
+
+    def test_same_job_two_vehicles(self):
+        result = self.check("front caliper bracket bolt torque", "front-brake-pads#6")
+        self.assertFalse(result.ok)
+        self.assertEqual(result.reason, "ambiguous_job")
+        self.assertEqual(
+            self.docs(result), {"front-brake-pads", "front-brake-pads-larch"}
+        )
+        self.assertEqual(
+            {c["chunk_id"] for c in result.candidates},
+            {"front-brake-pads#6", "front-brake-pads-larch#6"},
+        )
+        for candidate in result.candidates:
+            self.assertEqual(
+                set(candidate), {"doc", "title", "vehicle", "section", "chunk_id"}
+            )
+
+    def test_side_ambiguity_kept(self):
+        result = self.check(
+            "caliper bracket bolt torque on the tarn sedan", "front-brake-pads#6"
+        )
+        self.assertEqual(result.reason, "ambiguous_job")
+        self.assertIn("rear-brake-pads", self.docs(result))
+        self.assertNotIn("front-brake-pads-larch", self.docs(result))
+
+    def test_lug_nuts_no_vehicle(self):
+        result = self.check("what's the torque on the lug nuts", "rear-brake-shoes#7")
+        self.assertEqual(result.reason, "ambiguous_job")
+        self.assertFalse(result.ok)
+
+    def test_chip_resolves_vehicle(self):
+        result = self.check(
+            "front caliper bracket bolt torque", "front-brake-pads#6", vehicle=TARN
+        )
+        self.assertTrue(result.ok)
+        self.assertEqual((result.reason, result.candidates), ("ok", []))
+        larch = self.check(
+            "front caliper bracket bolt torque",
+            "front-brake-pads-larch#6",
+            vehicle=LARCH,
+        )
+        self.assertTrue(larch.ok)
+        # The chip also rules out a pick from the other vehicle.
+        self.assertEqual(
+            self.check(
+                "front caliper bracket bolt torque",
+                "front-brake-pads-larch#6",
+                vehicle=TARN,
+            ).reason,
+            "context_mismatch",
+        )
+
+    def test_conflicting_chip_and_spoken_vehicle(self):
+        text = "larch pickup front caliper bracket bolt torque"
+        for pick in ("front-brake-pads#6", "front-brake-pads-larch#6"):
+            with self.subTest(pick=pick):
+                result = self.check(text, pick, vehicle=TARN)
+                self.assertEqual(result.reason, "context_mismatch")
+                self.assertEqual(result.candidates, [])
+        # The conflict needs no pick, so the pipeline can refuse before an empty shortlist return.
+        self.assertTrue(gates.vehicle_conflict(text, self.chunks, TARN))
+        self.assertTrue(
+            gates.vehicle_conflict("torque on my ford truck", self.chunks, TARN)
+        )
+        self.assertFalse(gates.vehicle_conflict(text, self.chunks, LARCH))
+        self.assertFalse(gates.vehicle_conflict(text, self.chunks, None))
+        self.assertFalse(
+            gates.vehicle_conflict("lug nuts on my truck", self.chunks, TARN)
+        )
+        self.assertTrue(self.check(text, "front-brake-pads-larch#6", vehicle=LARCH).ok)
+
+    def test_no_quantity_no_candidate(self):
+        text = "what's the coolant capacity"
+        with patch.object(gates, "PATRICK_VETO", False):
+            result = self.check(text, "coolant-drain-refill#1")
+        self.assertNotIn("shop-waste", self.docs(result))
+        self.assertTrue(result.ok, result)
+        # Patrick's gates refuse it ("coolant" is not one of his parts), so until the flip is
+        # reviewed the shipped gate refuses it too, and offers no chooser.
+        self.assertEqual(gates.patrick(text, self.by_id["coolant-drain-refill#1"], self.chunks), "ambiguous_job")
+        self.assertEqual(
+            (self.check(text, "coolant-drain-refill#1").reason, self.check(text, "coolant-drain-refill#1").candidates),
+            ("ambiguous_job", []),
+        )
+        # Shop waste mentions coolant without a capacity, so it cannot be the pick either.
+        for pick in ("shop-waste#7", "shop-waste#2"):
+            with self.subTest(pick=pick):
+                self.assertEqual(self.check(text, pick).reason, "context_mismatch")
+
+    def test_front_question_rejects_rear_pick(self):
+        for vehicle in (None, TARN):
+            with self.subTest(vehicle=vehicle):
+                result = self.check(
+                    "how tight do the front caliper bracket bolts go",
+                    "rear-brake-pads#6",
+                    vehicle=vehicle,
+                )
+                self.assertEqual(result.reason, "context_mismatch")
+
+    def test_fixture_ids_hold_their_values(self):
+        expected = {
+            "front-brake-pads#6": "79",
+            "front-brake-pads-larch#6": "129",
+            "rear-brake-pads#7": "76",
+            "rear-brake-shoes#7": "98",
+        }
+        for chunk_id, value in expected.items():
+            with self.subTest(chunk_id=chunk_id):
+                found = {
+                    (q.kind, q.value, q.unit)
+                    for sentence in gates.spans(self.by_id[chunk_id]["body"])
+                    for q in gates.quantities(sentence)
+                }
+                self.assertIn(("torque", value, "ft-lb"), found)
+        numeric = [
+            json.loads(line)
+            for line in FIXTURE.read_text().splitlines()
+            if line.strip()
+        ]
+        numeric = [
+            r
+            for r in numeric
+            if r.get("numeric")
+            and r["pick"] in expected
+            and ("bracket" in r["numeric"]["part"] or "lug" in r["numeric"]["part"])
+        ]
+        self.assertTrue(numeric)
+        for row in numeric:
+            self.assertEqual(row["numeric"]["value"], expected[row["pick"]], row)
+            self.assertIn(
+                f"{row['numeric']['value']} {row['numeric']['unit']}",
+                self.by_id[row["pick"]]["body"],
+            )
+
+    def test_socket_size_is_not_torque_evidence(self):
+        doc = {
+            "doc": "demo",
+            "title": "Bracket service",
+            "vehicle": TARN,
+            "section": "1. Remove",
+            "type": "step",
+            "synthetic": 1,
+            "system": "",
+        }
+        chunks = [
+            {
+                **doc,
+                "id": "demo#1",
+                "body": "Remove the bracket bolts with a 17 mm socket. Tighten the slide pin bolts to 25 ft-lb.",
+            }
+        ]
+        for text in (
+            "what's the bracket bolt torque",
+            "how thick is the bracket",
+            "how tight do the bracket bolts go",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(
+                    self.check(text, "demo#1", chunks=chunks).reason,
+                    "context_mismatch",
+                )
+        self.assertTrue(
+            self.check(
+                "what socket size for the bracket bolts", "demo#1", chunks=chunks
+            ).ok
+        )
+        # A number in the heading is not evidence either.
+        heading = [
+            {
+                **chunks[0],
+                "section": "Bracket bolts 40 ft-lb",
+                "body": "Tighten the bracket bolts.",
+            }
+        ]
+        self.assertEqual(
+            self.check("bracket bolt torque", "demo#1", chunks=heading).reason,
+            "context_mismatch",
+        )
+
+    def test_mixed_scope_lug_nuts(self):
+        result = self.check("what's the torque on the lug nuts", "front-brake-pads#7")
+        self.assertEqual(result.reason, "ambiguous_job")
+        self.assertEqual(
+            self.docs(result),
+            {
+                "front-brake-pads",
+                "front-brake-pads-larch",
+                "rear-brake-pads",
+                "rear-brake-shoes",
+            },
+        )
+        vehicles = [c["vehicle"] for c in result.candidates]
+        self.assertEqual(set(vehicles), {TARN, LARCH})
+        # Two candidates share a vehicle, so a vehicle choice alone cannot settle it.
+        self.assertGreater(len(vehicles), len(set(vehicles)))
+        tarn = self.check(
+            "what's the torque on the lug nuts", "front-brake-pads#7", vehicle=TARN
+        )
+        self.assertEqual(tarn.reason, "ambiguous_job")
+        self.assertEqual(self.docs(tarn), {"front-brake-pads", "rear-brake-pads"})
+
+    def test_hazard_and_whole_job_picks_still_need_evidence(self):
+        # Hazard picks skip the competition (they are quoted word for word) but not the binding.
+        self.assertTrue(
+            self.check(
+                "can i blow brake dust off with compressed air", "front-brake-pads#8"
+            ).ok
+        )
+        self.assertEqual(
+            self.check(
+                "what's the torque for the spark plugs", "oil-change#3", vehicle=TARN
+            ).reason,
+            "context_mismatch",
+        )
+        self.assertEqual(
+            self.check(
+                "how do i replace the timing belt", "alternator-replacement#3"
+            ).reason,
+            "context_mismatch",
+        )
+
+
+class ReplayTests(unittest.TestCase):
+    """Every first_signal case, its gold, its empty-gold rows and every top-k pick, in three contexts."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.dir.cleanup)
+        cls.conn, cls.chunks = load_index(cls.dir.name)
+        cls.addClassCleanup(cls.conn.close)
+        cls.by_id = {c["id"]: c for c in cls.chunks}
+        cls.vocab = gates.load_vocab()
+        cls.rows = [
+            json.loads(line)
+            for line in FIXTURE.read_text().splitlines()
+            if line.strip()
+        ]
+        cls.signal = [
+            json.loads(line)
+            for line in (ROOT / "evals" / "first_signal.jsonl").read_text().splitlines()
+            if line.strip()
+        ]
+
+    def shortlist(self, row):
+        return [
+            c["id"]
+            for c in retrieve.shortlist(
+                self.conn, row["question"], k=12, vehicle=row["vehicle"]
+            )
+        ]
+
+    def test_fixture_covers_every_case_context_gold_and_pick(self):
+        keys = {(r["case"], r["context"], r["pick"]) for r in self.rows}
+        self.assertEqual(len(keys), len(self.rows), "duplicate fixture rows")
+        cases = {r["case"]: r for r in self.rows}
+        for signal in self.signal:
+            for context in ("none", "compatible", "conflicting"):
+                with self.subTest(case=signal["id"], context=context):
+                    rows = [
+                        r
+                        for r in self.rows
+                        if r["case"] == signal["id"] and r["context"] == context
+                    ]
+                    self.assertTrue(rows)
+                    self.assertEqual({r["question"] for r in rows}, {signal["text"]})
+                    picks = {r["pick"] for r in rows}
+                    shortlist = self.shortlist(rows[0])
+                    expected = set(shortlist) | set(signal["gold"])
+                    self.assertEqual(picks - {None}, expected)
+                    if not expected:
+                        self.assertEqual(picks, {None})
+        generated = {q["question"] for q in confusers.generate(self.chunks)}
+        self.assertTrue(generated)
+        self.assertLessEqual(generated, {r["question"] for r in cases.values()})
+
+    def replay(self, field="expect"):
+        """(mismatches, loosened, withdrawn) of the current gate against the fixture rows."""
+        mismatches, loosened, withdrawn = [], {}, set()
+        for row in self.rows:
+            if row["pick"] is None:
+                continue
+            chunk = self.by_id[row["pick"]]
+            new = gates.check(row["question"], chunk, self.chunks, self.vocab, vehicle=row["vehicle"])
+            got = {"reason": new.reason, "candidates": sorted({c["doc"] for c in new.candidates})}
+            expect = row.get(field, row["expect"])
+            want = {"reason": expect["reason"], "candidates": sorted(expect["candidates"])}
+            key = (row["case"], row["context"], row["pick"])
+            if got != want:
+                mismatches.append((*key, want, got))
+            for candidate in new.candidates:
+                # A candidate is represented by a chunk of its own document that can carry an
+                # answer, never a hazard (the evidence spans are checked in GateTests).
+                rep = self.by_id[candidate["chunk_id"]]
+                self.assertEqual((rep["doc"], rep["vehicle"]), (candidate["doc"], candidate["vehicle"]))
+                self.assertNotEqual(rep["type"], "hazard")
+            # No accepted wrong pick, even where the baseline accepted it too.
+            if new.ok:
+                self.assertEqual(row["mechanic"], "answer", row)
+            old = gates_baseline.gate(baseline_text(row["question"], row["vehicle"]), chunk, self.chunks)
+            if old != "ok" and new.ok:
+                loosened[key] = old
+            if old == "ok" and not new.ok and row["mechanic"] == "answer":
+                withdrawn.add(key)
+        return mismatches, loosened, withdrawn
+
+    def test_replay_per_case(self):
+        for row in self.rows:
+            shortlist = self.shortlist(row)
+            if row["pick"] is None:
+                self.assertEqual(shortlist, [], row)
+                self.assertEqual(row["expect"]["reason"], "empty_shortlist")
+                continue
+            # Shortlist membership is recorded separately from the gate outcome.
+            self.assertEqual(row["in_shortlist"], row["pick"] in shortlist, row)
+        mismatches, loosened, withdrawn = self.replay()
+        self.assertEqual(mismatches, [])
+        # A pick the baseline refused may be answered only with an approved row.
+        self.assertLessEqual(set(loosened), flip_rows("Approved"))
+        # A right answer the baseline gave and the new gates withhold is listed for review.
+        self.assertLessEqual(withdrawn, flip_rows("Withdrawn answers") | flip_rows("Approved"))
+
+    def test_rule_without_veto_and_proposed_flips(self):
+        # The rebuilt rule alone must match the hand-written expectations too, and every pick it
+        # would answer where Patrick's gates refuse is listed under Proposed, and nothing else is.
+        with patch.object(gates, "PATRICK_VETO", False):
+            mismatches, loosened, _ = self.replay("unvetoed")
+        self.assertEqual(mismatches, [])
+        self.assertTrue(loosened)
+        self.assertEqual(set(loosened), flip_rows("Proposed"))
+        self.assertEqual(flip_rows("Approved"), set())
+
+    def test_planted_errors_are_caught(self):
+        # A replay that cannot see a broken rule proves nothing: break each rule in turn and the
+        # rows written for it must disagree.
+        real_quantities = gates.quantities
+
+        def sizes_as_lengths(span):
+            return [
+                gates.Quantity("length" if q.kind == "size" else q.kind, q.value, q.unit, q.clause)
+                for q in real_quantities(span)
+            ]
+
+        jobs = iter(range(10**6))
+        mutations = {
+            "s1": patch.object(gates, "_sides", lambda span, parts, vocab: set(gates.SIDES)),
+            "s2": patch.object(gates, "quantities", sizes_as_lengths),
+            "s3": patch.object(gates, "FASTENERS", gates.part_vocabulary(self.vocab, self.chunks)),
+            "p05": patch.object(gates, "_job", lambda title, vocab: frozenset([next(jobs)])),
+        }
+        rows = self.rows
+        for case, mutation in mutations.items():
+            with self.subTest(case=case):
+                self.rows = [r for r in rows if r["case"] == case]
+                try:
+                    with patch.object(gates, "PATRICK_VETO", False), mutation:
+                        mismatches, _, _ = self.replay("unvetoed")
+                except AssertionError:  # it accepted a wrong pick: caught
+                    mismatches = ["accepted a wrong pick"]
+                finally:
+                    self.rows = rows
+                self.assertTrue(mismatches, f"breaking the rule behind {case} went unseen")
+
+    def test_veto_is_patricks_rule(self):
+        for row in self.rows:
+            if row["pick"] is None:
+                continue
+            chunk = self.by_id[row["pick"]]
+            self.assertEqual(
+                gates.patrick(row["question"], chunk, self.chunks, row["vehicle"]),
+                gates_baseline.gate(baseline_text(row["question"], row["vehicle"]), chunk, self.chunks),
+                (row["case"], row["context"], row["pick"]),
+            )
+
+    def test_numeric_rows_carry_their_evidence(self):
+        for row in self.rows:
+            if not row.get("numeric") or row["expect"]["reason"] not in (
+                "ok",
+                "ambiguous_job",
+            ):
+                continue
+            with self.subTest(
+                case=row["case"], context=row["context"], pick=row["pick"]
+            ):
+                found = {
+                    (q.kind, q.value, q.unit)
+                    for sentence in gates.spans(self.by_id[row["pick"]]["body"])
+                    for q in gates.quantities(sentence)
+                }
+                n = row["numeric"]
+                self.assertIn((n["quantity"], n["value"], n["unit"]), found)
+
+
+if __name__ == "__main__":
+    unittest.main()

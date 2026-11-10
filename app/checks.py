@@ -149,3 +149,67 @@ def check_answer(content: list[dict], sources: list[dict]) -> list[str]:
                 break
         offset = end
     return list(dict.fromkeys(reasons))
+
+
+# The first line of a passage is its "vehicle | title | heading" header, never evidence.
+HEADER = re.compile(r"\A[^\n|]*\|[^\n|]*\|[^\n]*\n")
+
+
+def _source_sentences(text: str) -> list[tuple[int, int, str]]:
+    start = m.end() if (m := HEADER.match(text)) else 0
+    found, cursor = [], start
+    for sentence in sentences(text[start:]):
+        a = text.index(sentence, cursor)
+        found.append((a, a + len(sentence), sentence))
+        cursor = a + len(sentence)
+    return found
+
+
+def number_bound(answer: list[dict], citations: list[dict], part_words) -> bool:
+    """Every number in a generated sentence sits, in a cited source sentence, beside its part.
+
+    `answer` is the generated content blocks and `citations` the cited sources (`{"id", "text"}`,
+    as for `check_answer`). For each answer sentence, each number (with its unit when the answer
+    gives one) must appear inside one of that sentence's citations, in one source sentence that
+    names every question part word the answer sentence names, or every question part word when it
+    names none. So a citation that covers two sentences cannot lend the slide-pin value to the
+    bracket bolts. Run it after `check_answer`; it raises the same ValueError on a bad citation.
+    """
+    from app import gates  # gates reads checks.sentences, so import here
+
+    parts = set(part_words)
+    text = "".join(b["text"] for b in answer)
+    blocks, offset = [], 0
+    for block in answer:
+        end = offset + len(block["text"])
+        blocks.append((offset, end, [c for c, _ in citation_spans(block, citations)]))
+        offset = end
+    cursor = 0
+    for sentence in sentences(text):
+        start = text.index(sentence, cursor)
+        end = cursor = start + len(sentence)
+        cited = [
+            c for a, b, cs in blocks if a < end and b > start for c in cs
+        ]
+        named = parts & gates.words(sentence)
+        required = named or parts
+        for quantity in NUMBER.finditer(sentence):
+            unit = (quantity.group("unit") or "").strip().lower()
+            if not any(
+                required <= gates.words(source_sentence)
+                and any(
+                    c["start_char_index"] <= m.start("atom")
+                    and m.end("atom") <= c["end_char_index"]
+                    and a <= m.start()
+                    and m.end("atom") <= b
+                    and m.group("atom") == quantity.group("atom")
+                    and (not unit or (m.group("unit") or "").strip().lower() == unit)
+                    for m in NUMBER.finditer(citations[c["document_index"]]["text"])
+                )
+                for c in cited
+                for a, b, source_sentence in _source_sentences(
+                    citations[c["document_index"]]["text"]
+                )
+            ):
+                return False
+    return True

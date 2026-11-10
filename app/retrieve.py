@@ -47,20 +47,25 @@ def build_query(question):
     return " OR ".join(f'"{term}"' for term in found) if found else None
 
 
-def shortlist(conn, question, k=12):
-    """Up to `k` chunks for the question, best match first. Empty when no content word matches."""
+def shortlist(conn, question, k=12, *, vehicle=None):
+    """Up to `k` chunks for the question, best match first. Empty when no content word matches.
+
+    With `vehicle`, only that vehicle's chunks and the chunks written for all vehicles are kept,
+    before the cap, so the filter never shortens the list below what the vehicle has to offer.
+    """
     query = build_query(question)
     if query is None:
         return []
+    scope = "" if vehicle is None else "and (c.vehicle = ? or c.vehicle = 'all vehicles')"
     rows = conn.execute(
-        """
+        f"""
         select c.id, c.doc, c.title, c.vehicle, c.section, c.type, c.body, c.system, c.synthetic
         from chunks_fts join chunks c on c.id = chunks_fts.id
-        where chunks_fts match ?
+        where chunks_fts match ? {scope}
         order by chunks_fts.rank
         limit ?
         """,
-        (query, k),
+        (query, k) if vehicle is None else (query, vehicle, k),
     ).fetchall()
     keys = ("id", "doc", "title", "vehicle", "section", "type", "body", "system", "synthetic")
     return [{**dict(zip(keys, row)), "synthetic": bool(row[8])} for row in rows]

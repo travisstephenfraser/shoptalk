@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sqlite3
 import tempfile
@@ -9,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-from app import claude, db, jev, retrieve
+from app import claude, db, gates, jev, retrieve
 from app.config import load_settings
 from app.pipeline import Pipeline
 
@@ -286,13 +287,54 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(self.ask(text).verdict, "NONE", text)
         self.assertEqual(self.c.calls, [])
 
-    def test_ambiguous_detail_without_side_and_wrong_part_refuse(self):
-        for text in (
-            "bracket bolt torque on the Tarn sedan",
-            "rear battery terminal torque on the Tarn sedan",
-        ):
-            self.assertEqual(self.ask(text).verdict, "NONE")
+    def logged_reasons(self):
+        with closing(sqlite3.connect(self.pipeline.paths.logs)) as connection:
+            rows = connection.execute("select metadata from requests").fetchall()
+        return json.loads(rows[-1][0])["reasons"]
+
+    def gate(self, text, pick="rear#3"):
+        chunk = next(c for c in self.pipeline.chunks if c["id"] == pick)
+        return gates.check(text, chunk, self.pipeline.chunks, self.pipeline.gate_vocab)
+
+    def test_ambiguous_detail_without_side_refuses_as_ambiguous(self):
+        text = "bracket bolt torque on the Tarn sedan"
+        result = self.gate(text)
+        self.assertEqual(result.reason, "ambiguous_job")
+        self.assertEqual({c["doc"] for c in result.candidates}, {"front", "rear"})
+        self.assertEqual(self.ask(text).verdict, "NONE")
+        self.assertEqual(self.logged_reasons(), ["ambiguous_job"])
         self.assertEqual(self.c.calls, [])
+
+    def test_wrong_part_refuses_as_context_mismatch(self):
+        text = "rear battery terminal torque on the Tarn sedan"
+        result = self.gate(text)
+        self.assertEqual((result.reason, result.candidates), ("context_mismatch", []))
+        self.assertEqual(self.ask(text).verdict, "NONE")
+        self.assertEqual(self.logged_reasons(), ["context_mismatch"])
+        self.assertEqual(self.c.calls, [])
+
+    def test_prompt_hash_covers_gate_vocabulary(self):
+        expected = hashlib.sha256(
+            (
+                json.dumps(self.pipeline.pick_prompt, sort_keys=True)
+                + self.pipeline.answer_prompt
+                + json.dumps(self.pipeline.verify_prompt, sort_keys=True)
+                + self.pipeline.gate_vocab.text
+            ).encode()
+        ).hexdigest()
+        self.assertEqual(self.pipeline.prompt_hash, expected)
+        self.assertIn("left", self.pipeline.gate_vocab.words)
+
+    def test_answer_number_must_sit_beside_the_question_part(self):
+        # Let the draft through the context gate to show the verifier's own binding check: the
+        # cited sentence holds 58 ft-lb, but for the bracket bolts, not the slide pins asked about.
+        with patch.object(
+            gates, "check", return_value=gates.GateResult(True, "ok", [])
+        ):
+            result = self.ask("what is the rear slide pin torque on the Tarn sedan")
+        self.assertNotIn(result.verdict, ("PASS", "RERUN_PASS"))
+        self.assertIn("number_not_bound", self.logged_reasons())
+        self.assertEqual(len(self.c.calls), 2)
 
     def test_spelled_teen_drafts_block_before_verification(self):
         original = self.c.complete
@@ -473,13 +515,20 @@ class PipelineTests(unittest.TestCase):
                 self.ask("rear bracket torque on " + vehicle).verdict, "PASS"
             )
         chunk = {**self.pipeline.chunks[0], "vehicle": "all vehicles", "type": "hazard"}
+        chunks = self.pipeline.chunks + [chunk]
+        vocab = self.pipeline.gate_vocab
         self.assertTrue(
-            self.pipeline._context("brake warning on the Tarn sedan", chunk)
+            gates.check("brake warning on the Tarn sedan", chunk, chunks, vocab).ok
         )
-        self.assertFalse(
-            self.pipeline._context(
-                "rear bracket torque on Larch pickup", self.pipeline.chunks[-2]
-            )
+        self.assertEqual(self.pipeline.chunks[-2]["id"], "rear#4")
+        self.assertEqual(
+            gates.check(
+                "rear bracket torque on Larch pickup",
+                self.pipeline.chunks[-2],
+                chunks,
+                vocab,
+            ).reason,
+            "context_mismatch",
         )
 
     def test_literal_valid_generation_none_is_not_failed_quote(self):

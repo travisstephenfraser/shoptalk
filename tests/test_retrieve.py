@@ -102,11 +102,47 @@ class Shortlist(unittest.TestCase):
         )
         self.assertEqual(retrieve.shortlist(self.conn, "what is it?"), [])
 
+    def test_vehicle_filter(self):
+        question = "front caliper bracket bolt torque"
+        everything = retrieve.shortlist(self.conn, question, k=200)
+        self.assertIn("Larch pickup", {c["vehicle"] for c in everything})
+        for vehicle, other in (
+            ("Tarn sedan", "Larch pickup"),
+            ("Larch pickup", "Tarn sedan"),
+        ):
+            with self.subTest(vehicle=vehicle):
+                rows = retrieve.shortlist(self.conn, question, k=200, vehicle=vehicle)
+                self.assertTrue(rows)
+                self.assertNotIn(other, {c["vehicle"] for c in rows})
+                self.assertIn(vehicle, {c["vehicle"] for c in rows})
+                # The filter only removes rows; it keeps the rank order and the projection.
+                kept = [
+                    c for c in everything if c["vehicle"] in (vehicle, "all vehicles")
+                ]
+                self.assertEqual(rows, kept)
+        # Documents for every vehicle stay in a filtered shortlist.
+        rows = retrieve.shortlist(self.conn, "jack stands", k=200, vehicle="Tarn sedan")
+        self.assertIn("all vehicles", {c["vehicle"] for c in rows})
+        self.assertEqual(
+            retrieve.shortlist(self.conn, question, k=3, vehicle="Tarn sedan"),
+            retrieve.shortlist(self.conn, question, k=200, vehicle="Tarn sedan")[:3],
+        )
+
     def test_rows_carry_what_the_later_steps_need(self):
         row = retrieve.shortlist(self.conn, "crush washer")[0]
         self.assertEqual(
             sorted(row),
-            ["body", "doc", "id", "section", "synthetic", "system", "title", "type", "vehicle"],
+            [
+                "body",
+                "doc",
+                "id",
+                "section",
+                "synthetic",
+                "system",
+                "title",
+                "type",
+                "vehicle",
+            ],
         )
 
 

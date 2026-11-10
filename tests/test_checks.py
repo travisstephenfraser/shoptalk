@@ -349,3 +349,78 @@ class AnswerChecksTests(unittest.TestCase):
         self.assertEqual(check_answer(content, sources), [])
         content[0]["text"] = "Use 12 bolts."
         self.assertIn("number_or_unit_mismatch", check_answer(content, sources))
+
+
+
+REAR = (
+    "Tarn sedan | Rear brake pad replacement | 5. Fit new pads and torque\n"
+    "Fit the new pads, then refit the caliper. Tighten the rear caliper bracket bolts to 58 ft-lb. "
+    "Tighten the rear slide pin bolts to 20 ft-lb."
+)
+
+
+def broad(text, source=REAR):
+    """One generated block cited by a single span that covers both torque sentences."""
+    start = source.index("Tighten the rear caliper")
+    return [
+        {
+            "type": "text",
+            "text": text,
+            "citations": [
+                {
+                    "type": "char_location",
+                    "document_index": 0,
+                    "start_char_index": start,
+                    "end_char_index": len(source),
+                    "cited_text": source[start:],
+                }
+            ],
+        }
+    ], [{"id": "rear-brake-pads#6", "text": source}]
+
+
+class NumberBoundTests(unittest.TestCase):
+    PARTS = {"caliper", "bracket", "bolt"}
+
+    def test_broad_citation_swap_blocked(self):
+        # Offline generation fixture: the slide-pin value given for the bracket bolts. The
+        # existing check passes it, because 20 ft-lb is inside the one broad citation.
+        content, sources = broad("Tighten the rear caliper bracket bolts to 20 ft-lb.")
+        self.assertEqual(check_answer(content, sources), [])
+        self.assertFalse(checks.number_bound(content, sources, self.PARTS))
+
+    def test_right_value_beside_its_part_passes(self):
+        content, sources = broad("Tighten the rear caliper bracket bolts to 58 ft-lb.")
+        self.assertTrue(checks.number_bound(content, sources, self.PARTS))
+        content, sources = broad("Tighten the rear slide pin bolts to 20 ft-lb.")
+        self.assertTrue(checks.number_bound(content, sources, {"slide", "pin", "bolt"}))
+
+    def test_answer_without_a_part_needs_every_question_part(self):
+        content, sources = broad("It takes 20 ft-lb.")
+        self.assertFalse(checks.number_bound(content, sources, self.PARTS))
+        content, sources = broad("It takes 58 ft-lb.")
+        self.assertTrue(checks.number_bound(content, sources, self.PARTS))
+
+    def test_heading_number_does_not_bind(self):
+        source = "Tarn sedan | Bracket bolts | 58 ft-lb bracket bolts\nTighten the bracket bolts."
+        content = [
+            {
+                "type": "text",
+                "text": "Tighten the bracket bolts to 58 ft-lb.",
+                "citations": [
+                    {
+                        "type": "char_location",
+                        "document_index": 0,
+                        "start_char_index": 0,
+                        "end_char_index": len(source),
+                        "cited_text": source,
+                    }
+                ],
+            }
+        ]
+        sources = [{"id": "demo#1", "text": source}]
+        self.assertFalse(checks.number_bound(content, sources, {"bracket", "bolt"}))
+
+    def test_no_numbers_is_bound(self):
+        content, sources = broad("Refit the caliper.")
+        self.assertTrue(checks.number_bound(content, sources, self.PARTS))
