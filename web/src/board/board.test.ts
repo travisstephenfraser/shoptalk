@@ -107,6 +107,7 @@ function fakeApi(o: { mode?: "team" | "session"; thread?: Thread; posts?: Post[]
       return d.promise;
     }),
     posts: vi.fn(async () => ({ posts: o.posts ?? [POST] })),
+    contacts: vi.fn(async () => ({ contacts: [], synthetic: true as const })),
     post: vi.fn(async (_id: number) => thread),
     answer: vi.fn(async (_id: number, t: string): Promise<Answer> => ({ ...fx<Answer>("answer"), id: 99, text: t })),
     vote: vi.fn(async (id: number) => ({ answer_id: id, votes: 7 })),

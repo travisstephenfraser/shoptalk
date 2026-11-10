@@ -3,9 +3,10 @@
   // their own heading, apart from the documents.
   import { onMount } from "svelte";
   import type { Api } from "../lib/api";
-  import type { DocSummary, Post } from "../lib/types";
+  import type { Contact, DocSummary, Post } from "../lib/types";
   import BoardCard from "../board/BoardCard.svelte";
-  import { docCounts, docFits } from "./docs";
+  import ContactList from "./ContactList.svelte";
+  import { SYNTHETIC_CONTACTS, docCounts, docFits } from "./docs";
 
   let {
     api,
@@ -16,7 +17,7 @@
     onOpenDoc,
     onOpenBoard,
   }: {
-    api: Pick<Api, "posts">;
+    api: Pick<Api, "posts" | "contacts">;
     system: string;
     docs: DocSummary[];
     vehicle: string | null;
@@ -26,10 +27,12 @@
   } = $props();
 
   let posts = $state<Post[]>([]);
+  let contacts = $state<Contact[]>([]);
   const jobs = $derived(docs.filter((d) => d.system === system && docFits(d, vehicle)));
 
   onMount(() => {
     api.posts({ system, ...(vehicle ? { vehicle } : {}) }).then((r) => (posts = r.posts), () => {});
+    api.contacts({ system, ...(vehicle ? { vehicle } : {}) }).then((r) => (contacts = r.contacts), () => {});
   });
 </script>
 
@@ -46,6 +49,13 @@
       <span class="m">{docCounts(d)}</span>
     </button>
   {/each}
+  {#if contacts.length}
+    <section class="contact-block" aria-labelledby="who-to-call">
+      <h3 class="lbl" id="who-to-call">Who to call</h3>
+      <span class="st-status is-board">{SYNTHETIC_CONTACTS}</span>
+      <ContactList {contacts} />
+    </section>
+  {/if}
   {#if posts.length}
     <section class="board-block" aria-label="On the board">
       <h3 class="lbl">On the board · {system}</h3>
@@ -71,5 +81,7 @@
   .job .m { font: 400 11px/1.3 var(--font-sans); color: var(--ink-faint); }
   .board-block { margin-top: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
   .lbl { margin: 0; font: 800 10px/1.2 var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); }
+  .contact-block { margin-top: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+  .contact-block .st-status { align-self: flex-start; }
   .cards { display: flex; flex-direction: column; gap: var(--space-2); }
 </style>

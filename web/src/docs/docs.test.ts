@@ -8,7 +8,7 @@ import RETRIEVE from "../../../app/retrieve.py?raw";
 import { createSession } from "../lib/session";
 import type { ShellApi } from "../shell";
 import type {
-  AskRequest, AskResponse, DocDetail, DocSummary, Note, Post, SearchResponse, WebTranscriptionResponse,
+  AskRequest, AskResponse, ContactsResponse, DocDetail, DocSummary, Note, Post, SearchResponse, WebTranscriptionResponse,
 } from "../lib/types";
 
 const FIXTURES = import.meta.glob("../../../tests/fixtures/web/*.json", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -31,6 +31,7 @@ const SEARCH = fx<SearchResponse>("search");
 const PASS = fx<AskResponse>("ask-pass");
 const NONE_BOARD = fx<AskResponse>("ask-none-board");
 const POST = fx<Post>("post");
+const CONTACTS = fx<ContactsResponse>("contacts");
 
 function details(): Record<string, DocDetail> {
   const osha = DOCS.find((d) => !d.synthetic)!;
@@ -47,7 +48,7 @@ function details(): Record<string, DocDetail> {
   };
 }
 
-function fakeApi(o: { docs?: DocSummary[]; search?: SearchResponse; details?: Record<string, DocDetail>; posts?: Post[] } = {}) {
+function fakeApi(o: { docs?: DocSummary[]; search?: SearchResponse; details?: Record<string, DocDetail>; posts?: Post[]; contacts?: ContactsResponse | Error } = {}) {
   const det = o.details ?? details();
   return {
     docs: vi.fn(async () => ({ documents: o.docs ?? DOCS })),
@@ -57,6 +58,10 @@ function fakeApi(o: { docs?: DocSummary[]; search?: SearchResponse; details?: Re
     }),
     search: vi.fn(async (_q: string, _v?: string) => o.search ?? SEARCH),
     posts: vi.fn(async () => ({ posts: o.posts ?? [] })),
+    contacts: vi.fn(async (_p?: { system?: string; vehicle?: string }) => {
+      if (o.contacts instanceof Error) throw o.contacts;
+      return o.contacts ?? CONTACTS;
+    }),
   };
 }
 
@@ -469,5 +474,79 @@ describe("Ask hand-offs", () => {
     expect(screen.getByRole("tab", { name: /Board/ }).getAttribute("aria-selected")).toBe("true");
     // Not signed in yet: the board asks who you are first, and the draft waits behind it.
     expect(document.body.textContent).toMatch(/Who are you|Sign in|ID/i);
+  });
+});
+
+describe("contacts", () => {
+  it("the Contacts row opens the directory, grouped by kind, labelled Synthetic contacts, with no tel: link", async () => {
+    const h = mountDocs();
+    await flush();
+    expect(tileNames(h.el)).toEqual(["Brakes", "Fluids & filters", "Electrical", "Shop safety"]);
+    const row = screen.getByRole("button", { name: /Contacts · who to call/ });
+    expect(text(row)).toContain("Synthetic contacts");
+    await fireEvent.click(row);
+    expect(h.onView).toHaveBeenCalledWith({ kind: "contacts" });
+    await flush();
+    expect(screen.getByRole("heading", { name: "Contacts" })).toBeTruthy();
+    expect(screen.getByText("Synthetic contacts")).toBeTruthy();
+    for (const c of CONTACTS.contacts) {
+      expect(screen.getByText(c.name)).toBeTruthy();
+      expect(screen.getByText(c.phone)).toBeTruthy();
+      expect(screen.getByText(c.note)).toBeTruthy();
+    }
+    expect(screen.getAllByText("Kept by Jordan R.").length).toBe(2);
+    const groups = [...h.el.querySelectorAll(".group")].map(text);
+    expect(groups).toEqual(CONTACTS.contacts.map((c) => c.kind));
+    expect(h.el.querySelector('a[href^="tel:"]')).toBeNull();
+    expect(h.el.querySelector("a")).toBeNull();
+  });
+
+  it("the Docs vehicle filter scopes the directory", async () => {
+    const h = mountDocs({ view: { kind: "contacts" } });
+    await flush();
+    expect(h.api.contacts).toHaveBeenLastCalledWith({ vehicle: "Tarn sedan" });
+    await fireEvent.click(screen.getByRole("button", { name: "Larch pickup" }));
+    await flush();
+    expect(h.api.contacts).toHaveBeenLastCalledWith({ vehicle: "Larch pickup" });
+    await fireEvent.click(screen.getByRole("button", { name: "All vehicles" }));
+    await flush();
+    expect(h.api.contacts).toHaveBeenLastCalledWith({});
+  });
+
+  it("a system page lists who to call for its system and the current vehicle filter", async () => {
+    const rows = CONTACTS.contacts.filter((c) => c.systems.includes("Brakes"));
+    const api = fakeApi({ contacts: { contacts: rows, synthetic: true } });
+    mountDocs({ view: { kind: "system", system: "Brakes" }, api });
+    await flush();
+    expect(api.contacts).toHaveBeenCalledWith({ system: "Brakes", vehicle: "Tarn sedan" });
+    const block = screen.getByRole("region", { name: "Who to call" });
+    expect(within(block).getByRole("heading", { name: "Who to call" })).toBeTruthy();
+    expect(within(block).getByText("Synthetic contacts")).toBeTruthy();
+    for (const c of rows) expect(within(block).getByText(c.name)).toBeTruthy();
+    expect(within(block).getAllByText(/^Kept by /).length).toBe(rows.length);
+    cleanup();
+    const none = fakeApi({ contacts: { contacts: [], synthetic: true } });
+    mountDocs({ view: { kind: "system", system: "Brakes" }, api: none });
+    await flush();
+    expect(screen.queryByText("Who to call")).toBeNull();
+    expect(screen.queryByText("Synthetic contacts")).toBeNull();
+  });
+
+  it("a system page with All vehicles sends no vehicle", async () => {
+    const api = fakeApi();
+    mountDocs({ view: { kind: "system", system: "Brakes" }, api, vehicle: null });
+    await flush();
+    expect(api.contacts).toHaveBeenCalledWith({ system: "Brakes" });
+  });
+
+  it("a failed directory load shows the outage pattern inside the view only", async () => {
+    const api = fakeApi({ contacts: new Error("down") });
+    const h = mountDocs({ view: { kind: "contacts" }, api });
+    await flush();
+    expect(screen.getByText("Couldn't load the contacts.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Contacts" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Docs/ })).toBeTruthy();
+    expect(screen.queryByText("Couldn't load the documents.")).toBeNull();
+    expect(h.el.querySelector(".group")).toBeNull();
   });
 });

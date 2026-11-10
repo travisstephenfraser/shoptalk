@@ -5,6 +5,7 @@ import type { Citation, DocSummary, SourceType } from "../lib/types";
 
 export const SHOP_SAFETY = "Shop safety";
 export const ALL_VEHICLES = "all vehicles";
+export const SYNTHETIC_CONTACTS = "Synthetic contacts";
 export const SYNTHETIC_BANNER = "Synthetic test document · invented values";
 
 /** Where the Docs tab is. The shell owns it so Ask can open a passage or a search directly. */
@@ -13,6 +14,7 @@ export type DocsView =
   | { kind: "system"; system: string }
   | { kind: "outline"; doc: string }
   | { kind: "passage"; doc: string; chunk: string; highlight?: Highlight }
+  | { kind: "contacts" }
   | { kind: "search"; q: string; vehicle: string | null };
 
 /** The citations of one Ask answer, with the offset that maps them into the section body. */

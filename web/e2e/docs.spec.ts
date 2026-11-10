@@ -48,6 +48,27 @@ for (const mode of ["team", "session"] as Mode[]) {
       await shot(page, info, `${mode}-docs-passage`);
     });
 
+    test("contacts: the directory and who to call on a system page", async ({ page }, info) => {
+      await open(page, mode);
+      await page.getByRole("tab", { name: "Docs" }).click();
+      await page.getByRole("button", { name: /Contacts · who to call/ }).click();
+      await expect(page.getByRole("heading", { name: "Contacts" })).toBeVisible();
+      await expect(page.getByText("Synthetic contacts")).toBeVisible();
+      await expect(page.locator(".contact").filter({ hasText: "555-01" }).first()).toBeVisible();
+      await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
+      await expectClean(page);
+      await expectNoRed(page);
+      await shot(page, info, `${mode}-docs-contacts`);
+
+      await page.getByRole("button", { name: "‹ Docs" }).click();
+      await page.locator(".st-tile").filter({ hasText: "Brakes" }).click();
+      await expect(page.getByRole("heading", { name: "Who to call" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Who to call" }).getByText("Synthetic contacts")).toBeVisible();
+      await expectClean(page);
+      await expectNoRed(page);
+      await shot(page, info, `${mode}-docs-system-contacts`);
+    });
+
     test("search finds passages", async ({ page }, info) => {
       await open(page, mode);
       await page.getByRole("tab", { name: "Docs" }).click();

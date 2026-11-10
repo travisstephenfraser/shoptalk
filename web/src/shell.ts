@@ -8,7 +8,7 @@ export type BoardApi = Pick<
   | "mode" | "script" | "docs" | "roster" | "signin" | "setEmployee" | "signout" | "createPost" | "posts" | "post" | "answer" | "vote" | "approve"
   | "addNote" | "removeNote" | "transcribe" | "cancel"
 >;
-export type DocsApi = Pick<Api, "docs" | "doc" | "search" | "posts">;
+export type DocsApi = Pick<Api, "docs" | "doc" | "search" | "posts" | "contacts">;
 export type ShellApi = AskApi & BoardApi & DocsApi;
 
 export type Tab = "ask" | "board" | "docs";

@@ -338,6 +338,25 @@ export interface PostFilter {
   vehicle?: string;
   system?: string;
 }
+export interface Contact {
+  id: string;
+  name: string;
+  kind: string;
+  phone: string;
+  hours: string;
+  systems: string[];
+  vehicle: string;
+  owner: string;
+  note: string;
+}
+export interface ContactsResponse {
+  contacts: Contact[];
+  synthetic: true;
+}
+export interface ContactFilter {
+  system?: string;
+  vehicle?: string;
+}
 export interface DocFilter {
   vehicle?: string;
   system?: string;

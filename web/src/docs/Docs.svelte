@@ -8,6 +8,7 @@
   import type { DocsApi } from "../shell";
   import TooLoud from "../ask/TooLoud.svelte";
   import DocOutline from "./DocOutline.svelte";
+  import ContactsView from "./ContactsView.svelte";
   import DocsHome from "./DocsHome.svelte";
   import PassageView from "./PassageView.svelte";
   import SearchView from "./SearchView.svelte";
@@ -62,6 +63,7 @@
       onFilter={(v) => (filter = v)}
       onSearch={(q) => onView({ kind: "search", q, vehicle: filter })}
       onOpenSystem={(system) => onView({ kind: "system", system })}
+      onOpenContacts={() => onView({ kind: "contacts" })}
     />
   {:else if view.kind === "system"}
     {#key view.system}
@@ -75,6 +77,8 @@
         {onOpenBoard}
       />
     {/key}
+  {:else if view.kind === "contacts"}
+    <ContactsView {api} {vehicles} {filter} onFilter={(v) => (filter = v)} onBack={() => onView({ kind: "home" })} />
   {:else if view.kind === "outline"}
     {#key view.doc}
       <DocOutline

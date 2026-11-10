@@ -2,7 +2,7 @@
   // Docs home: search for people who know the word, systems for people who only know the area.
   // Shop safety is always a tile because it covers every vehicle.
   import type { DocSummary } from "../lib/types";
-  import { plural, systemTiles } from "./docs";
+  import { SYNTHETIC_CONTACTS, plural, systemTiles } from "./docs";
 
   let {
     docs,
@@ -11,6 +11,7 @@
     onFilter,
     onSearch,
     onOpenSystem,
+    onOpenContacts,
   }: {
     docs: DocSummary[];
     /** The vehicles that have documents, for the chips. */
@@ -19,6 +20,7 @@
     onFilter: (v: string | null) => void;
     onSearch: (q: string) => void;
     onOpenSystem: (system: string) => void;
+    onOpenContacts: () => void;
   } = $props();
 
   let q = $state("");
@@ -48,6 +50,10 @@
       </button>
     {/each}
   </div>
+  <button type="button" class="contacts-row" onclick={onOpenContacts}>
+    <b>Contacts · who to call</b>
+    <span>{SYNTHETIC_CONTACTS}</span>
+  </button>
 </div>
 
 <style>
@@ -56,5 +62,8 @@
   .st-input { flex: 1; min-width: 0; }
   .st-chip { cursor: pointer; font-family: inherit; }
   .st-tile { text-align: left; font: inherit; cursor: pointer; }
+  .contacts-row { display: flex; flex-direction: column; gap: 2px; text-align: left; font: inherit; cursor: pointer; padding: 11px 12px; min-height: var(--size-touch); box-sizing: border-box; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--line); }
+  .contacts-row b { font: 700 14px/1.2 var(--font-sans); color: var(--ink); }
+  .contacts-row span { font: 400 10px/1.3 var(--font-sans); color: var(--ink-faint); }
   .st-tile b, .st-tile span { display: block; }
 </style>

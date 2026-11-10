@@ -1,5 +1,5 @@
 import type {
-  Answer, AnswerRequest, ApproveResponse, AskRequest, AskResponse, CancelResponse, DocDetail, DocFilter,
+  Answer, AnswerRequest, ApproveResponse, AskRequest, AskResponse, CancelResponse, ContactFilter, ContactsResponse, DocDetail, DocFilter,
   DocsResponse, Employee, ErrorCode, HealthResponse, ModeResponse, Note, NoteRemoved, NoteRequest, Post,
   PostFilter, PostRequest, PostsResponse, RosterResponse, ScriptResponse, SearchResponse, Thread, VehiclesResponse,
   VocabularyResponse, VoteResponse, WebTranscriptionResponse,
@@ -85,6 +85,7 @@ export function createApi(fetchImpl: typeof fetch = (...a) => fetch(...a), doc: 
     docs: (f: DocFilter = {}) => get<DocsResponse>("/api/docs", { ...f }),
     doc: (docId: string) => get<DocDetail>(`/api/docs/${id(docId)}`),
     search: (q: string, vehicle?: string) => get<SearchResponse>("/api/search", { q, vehicle }),
+    contacts: (f: ContactFilter = {}) => get<ContactsResponse>("/api/contacts", { ...f }),
     roster: () => get<RosterResponse>("/api/roster"),
     /** Looks a person up on the roster. Side-effect free: the caller commits the person with
      * `setEmployee`, and only for the sign-in attempt that is still current, so a lookup that
