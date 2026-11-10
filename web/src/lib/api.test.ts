@@ -49,8 +49,8 @@ const KEYS: Record<string, string[]> = {
   doc: ["doc", "title", "vehicle", "system", "synthetic", "sections", "notes"],
   search: ["results", "related", "nothing_matched", "searched_for"],
   signin: ["id", "name", "role", "bay"],
-  post: ["id", "author", "question", "severity", "severity_classified", "vehicle", "job", "system",
-    "created_at", "answer_count", "latest_answer_at", "approved", "status"],
+  post: ["id", "kind", "author", "question", "severity", "severity_classified", "vehicle", "job",
+    "system", "created_at", "answer_count", "latest_answer_at", "latest_reply_at", "approved", "status"],
   posts: ["posts"],
   answer: ["id", "post_id", "author", "text", "votes", "approved", "created_at"],
   vote: ["answer_id", "votes"],
@@ -73,6 +73,13 @@ describe("fixtures match types.ts", () => {
     for (const n of ["ask-pass", "ask-candidates", "ask-none-board"]) {
       expect(Object.keys(fx<object>(n)).sort()).toEqual([...keys].sort());
     }
+  });
+  it("posts and a tip carry the post keys", () => {
+    for (const p of fx<{ posts: object[] }>("posts").posts) {
+      expect(Object.keys(p).sort()).toEqual([...KEYS.post].sort());
+    }
+    expect(Object.keys(fx<object>("tip")).sort()).toEqual([...KEYS.post].sort());
+    expect(fx<{ kind: string }>("tip").kind).toBe("tip");
   });
   it("thread is a post plus answers, approval and its notes", () => {
     const t = fx<Thread>("thread");

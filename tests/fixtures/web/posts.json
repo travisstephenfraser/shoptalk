@@ -2,6 +2,7 @@
   "posts": [
     {
       "id": 1,
+      "kind": "question",
       "author": {
         "id": "4417",
         "name": "Jordan R.",
@@ -16,6 +17,7 @@
       "created_at": "2026-11-10T05:03:05.325309+00:00",
       "answer_count": 2,
       "latest_answer_at": "2026-11-10T05:03:05.327537+00:00",
+      "latest_reply_at": "2026-11-10T05:03:05.327537+00:00",
       "approved": true,
       "status": "approved"
     }

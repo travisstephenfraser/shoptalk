@@ -40,6 +40,8 @@ API = {"Authorization": f"Bearer {TOKEN}", "X-ShopTalk": "1"}
 JORDAN, DANA, CHRIS = "4417", "5120", "3301"
 IN_SCRIPT = "what's the torque on the rear caliper bracket bolts"
 MISS = "What's the torque on the rear wheel bearing nut?"
+TIP = "Back the rear slide pins out by hand first; they strip if you rush them."
+CONFLICT = "This draft key was used for another draft."
 REPLY = None  # first scripted reply, read from the catalog in setUp
 INDEX = (
     "<!doctype html><html><head><title>ShopTalk</title></head>"
@@ -225,6 +227,21 @@ class WebHarness(unittest.TestCase):
             **fields,
         }
         return self.post("/api/board/posts", who=who, json=body)
+
+    def new_tip(self, text=TIP, who=JORDAN, key=None, **fields):
+        body = {
+            "text": text,
+            "vehicle": "Tarn sedan",
+            "job": "rear-brake-pads",
+            "system": None,
+            "idempotency_key": key or uuid4().hex,
+            **fields,
+        }
+        return self.post("/api/board/tips", who=who, json=body)
+
+    def answer_count(self):
+        with closing(sqlite3.connect(self.store.path)) as conn:
+            return conn.execute("select count(*) from answers").fetchone()[0]
 
     def fixture(self, name, data):
         RESPONSES[name].model_validate(data)
@@ -720,6 +737,23 @@ class SessionTests(WebHarness):
         self.assert_refused(self.new_post(text), text)
         self.assertEqual(self.store.list_posts(), [])
 
+    def test_session_refuses_tips(self):
+        # Session mode accepts only scripted lines; a tip is never one, even with scripted words.
+        text = self.catalog.board_questions[0].text
+        with (
+            patch.object(
+                self.services, "classify_severity", side_effect=AssertionError("severity")
+            ),
+            patch("app.config.make_jev_client", side_effect=AssertionError("jev client")),
+            patch("app.services.make_jev_client", side_effect=AssertionError("jev client")),
+        ):
+            for who in (JORDAN, None):
+                with self.subTest(who=who):
+                    self.assert_refused(self.new_tip(text, who=who), text)
+        self.assertEqual(self.store.list_posts(), [])
+        self.assertEqual(self.answer_count(), 0)
+        self.assertEqual(self.logged(), [])
+
     def test_session_rejects_board_reply(self):
         post = self.new_post(MISS).json()
         self.j.calls.clear()
@@ -1014,6 +1048,87 @@ class RouteTests(WebHarness):
         changed = self.new_post("What's the torque for the spark plugs?", key="draft-1")
         self.assertEqual(changed.status_code, 409)
         self.assertEqual(len(self.store.list_posts()), 2)
+
+    def test_post_route_conflicts_on_scope(self):
+        # Codex backend review P2: a retry compared only the question, so the same key with a
+        # changed vehicle returned 200 and the original vehicle.
+        first = self.new_post(key="draft-s")
+        self.assertEqual(first.status_code, 200)
+        paid = len(self.j.calls)
+        for change in (
+            {"vehicle": "Larch pickup"},
+            {"vehicle": None},
+            {"job": "front-brake-pads"},
+            {"system": "Brakes"},
+        ):
+            with self.subTest(change=change):
+                response = self.new_post(key="draft-s", **change)
+                self.assertEqual(response.status_code, 409)
+                self.assertEqual(
+                    response.json(),
+                    {"error": {"code": "invalid_input", "message": CONFLICT}},
+                )
+        # Across kinds, both ways, and never with a severity call first.
+        tip = self.new_tip(MISS, key="draft-t", job=None)
+        self.assertEqual(tip.status_code, 200)
+        self.assertEqual(self.new_post(MISS, key="draft-t").status_code, 409)
+        self.assertEqual(self.new_tip(MISS, key="draft-s", job=None).status_code, 409)
+        self.assertEqual(len(self.j.calls), paid)
+        # Same text in another case and spacing is the same draft.
+        again = self.new_post("  what's the TORQUE on the rear wheel bearing   nut?", key="draft-s")
+        self.assertEqual(again.json()["id"], first.json()["id"])
+        self.assertEqual(len(self.j.calls), paid)
+        # A replay that slips past the pre-check is still refused inside the write.
+        with patch.object(self.store, "post_for_key", return_value=None):
+            raced = self.new_post(key="draft-s", vehicle="Larch pickup")
+        self.assertEqual(raced.status_code, 409)
+        self.assertEqual(raced.json()["error"]["message"], CONFLICT)
+        self.assertEqual(len(self.store.list_posts()), 2)
+        self.assertEqual(self.store.get_post(first.json()["id"])["vehicle"], "Tarn sedan")
+
+    def test_tip_note_stays_out_of_ask_and_search(self):
+        sentinel = "TIPSENTINEL"
+        text = f"Wedge the {sentinel} block under the caliper before the slide pins come out."
+        tip = self.new_tip(text)
+        self.assertEqual(tip.status_code, 200)
+        self.assertEqual((tip.json()["job"], tip.json()["system"]), ("rear-brake-pads", "Brakes"))
+        thread = self.get(f"/api/board/posts/{tip.json()['id']}").json()
+        self.assertEqual(thread["kind"], "tip")
+        [own] = thread["answers"]
+        self.assertEqual((own["author"]["id"], own["text"]), (JORDAN, text))
+        self.assertEqual(
+            self.post(f"/api/board/answers/{own['id']}/approve", who=DANA).status_code, 200
+        )
+        scope = {"vehicle": "Tarn sedan", "system": "Brakes", "job": "rear-brake-pads"}
+        note = self.post(
+            f"/api/board/answers/{own['id']}/note",
+            who=DANA,
+            json={"target_doc": "rear-brake-pads", "confirmed_scope": scope},
+        )
+        self.assertEqual(note.status_code, 200)
+        self.fixture("thread", self.get(f"/api/board/posts/{tip.json()['id']}").json())
+        detail = self.get("/api/docs/rear-brake-pads").json()
+        self.assertEqual([n["text"] for n in detail["notes"]], [text])
+        found = self.get("/api/search", params={"q": sentinel})
+        self.assertEqual(found.status_code, 200)
+        self.assertNotIn(
+            sentinel, json.dumps([found.json()["results"], found.json()["related"]])
+        )
+        self.j.calls.clear()
+        self.c.calls.clear()
+        response = self.ask(BRACKET, vehicle="Tarn sedan")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["verdict"], "PASS")
+        self.assertTrue(self.j.calls)
+        self.assertEqual(len(self.c.calls), 1)
+        self.assertNotIn(sentinel, BRACKET)
+        for seen in (
+            response.text,
+            json.dumps(self.j.calls, default=str),
+            json.dumps(self.c.calls, default=str),
+            self.log_bytes().decode("utf-8", "replace"),
+        ):
+            self.assertNotIn(sentinel, seen)
 
     def test_technician_approve_403(self):
         post = self.new_post(job="front-brake-pads").json()
@@ -1426,6 +1541,58 @@ class UnconfiguredTests(WebHarness):
             self.assertEqual(post.status_code, 503)
             self.assertEqual(post.json()["error"]["code"], "configuration_required")
             self.assertEqual(self.store.list_posts(), [])
+
+
+class TipRouteTests(WebHarness):
+    configured = False  # clients=None and empty settings: any provider setup would fail loudly
+
+    def test_team_tip_route_makes_no_provider_call(self):
+        refuse = AssertionError("a tip touched a provider")
+        with (
+            patch("app.config.make_jev_client", side_effect=refuse),
+            patch("app.config.make_claude_client", side_effect=refuse),
+            patch("app.services.make_jev_client", side_effect=refuse),
+            patch("app.pipeline.make_jev_client", side_effect=refuse),
+            patch("app.pipeline.make_claude_client", side_effect=refuse),
+            patch("app.jev.Client", side_effect=refuse),
+            patch("app.claude.Client", side_effect=refuse),
+            patch("app.http_transport.open_request", side_effect=refuse),
+            patch.object(self.services, "classify_severity", side_effect=refuse),
+        ):
+            response = self.new_tip()
+            self.assertEqual(response.status_code, 200)
+            body = response.json()
+            self.fixture("tip", body)
+            self.assertEqual(
+                (body["kind"], body["answer_count"], body["severity"]), ("tip", 1, "high")
+            )
+            self.assertEqual(
+                (body["severity_classified"], body["status"], body["latest_reply_at"]),
+                (False, "answered", None),
+            )
+            self.assertEqual((body["question"], body["system"]), (TIP, "Brakes"))
+            self.assertEqual(body["author"]["id"], JORDAN)
+            for text in ("", " ", "  \n\t "):
+                with self.subTest(text=text):
+                    blank = self.new_tip(text)
+                    self.assertEqual(blank.status_code, 422)
+                    self.assertEqual(blank.json()["error"]["code"], "invalid_input")
+            for fields, status in (
+                ({"vehicle": "Zephyr van"}, 422),
+                ({"job": "../corpus/x"}, 422),
+                ({"system": "Electrical"}, 422),
+                ({"job": None, "system": "Engines"}, 422),
+                ({"who": None}, 401),
+                ({"who": "9999"}, 401),
+            ):
+                with self.subTest(fields=fields):
+                    self.assertEqual(self.new_tip(**fields).status_code, status)
+            repeat = self.new_tip(key="tip-k")
+            self.assertEqual(self.new_tip(key="tip-k").json()["id"], repeat.json()["id"])
+        self.assertEqual(len(self.store.list_posts()), 2)
+        self.assertEqual(self.answer_count(), 2)
+        self.assertEqual(self.logged(), [])
+        self.assertEqual(self.log_bytes(), b"")
 
 
 class FixtureTests(unittest.TestCase):

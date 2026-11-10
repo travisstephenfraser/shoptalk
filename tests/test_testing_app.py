@@ -193,6 +193,75 @@ class SessionStates(Harness):
         self.assertEqual(response.json()["error"]["detail"], "not_in_script")
 
 
+class SessionBoardIsolation(unittest.TestCase):
+    def build(self, mode, data_dir, static):
+        built = testing_app.build(mode, data_dir=data_dir, static=static, port=PORT)
+        self.addCleanup(built.services.close)
+        client = TestClient(built.app, base_url=BASE)
+        self.addCleanup(client.close)
+        page = client.get("/").text
+        token = page.split('name="shoptalk-token" content="', 1)[1].split('"', 1)[0]
+        return built, client, {"Authorization": f"Bearer {token}", "X-ShopTalk": "1"}
+
+    def test_testing_app_session_board_is_separate(self):
+        # Codex plan review P1: the test app opened one board file for both modes, so a team tip and
+        # its note would show in the scripted session's feed, threads and Docs.
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        static, data = make_static(root), root / "data"
+        sentinel = "TIPSENTINEL7781"
+        text = f"Wedge the {sentinel} block under the caliper first."
+        team, tc, tapi = self.build("team", data, static)
+        tip = tc.post(
+            "/api/board/tips",
+            headers={**tapi, "X-Employee-Id": "4417"},
+            json={
+                "text": text,
+                "vehicle": TARN,
+                "job": "rear-brake-pads",
+                "system": None,
+                "idempotency_key": uuid4().hex,
+            },
+        )
+        self.assertEqual(tip.status_code, 200)
+        thread = tc.get(f"/api/board/posts/{tip.json()['id']}", headers=tapi).json()
+        answer = thread["answers"][0]["id"]
+        lead = {**tapi, "X-Employee-Id": "5120"}
+        self.assertEqual(
+            tc.post(f"/api/board/answers/{answer}/approve", headers=lead).status_code, 200
+        )
+        noted = tc.post(
+            f"/api/board/answers/{answer}/note",
+            headers=lead,
+            json={
+                "target_doc": "rear-brake-pads",
+                "confirmed_scope": {
+                    "vehicle": TARN,
+                    "system": "Brakes",
+                    "job": "rear-brake-pads",
+                },
+            },
+        )
+        self.assertEqual(noted.status_code, 200)
+        self.assertIn(sentinel, tc.get("/api/docs/rear-brake-pads", headers=tapi).text)
+
+        session, sc, sapi = self.build("session", data, static)
+        self.assertNotEqual(session.board.path, team.board.path)
+        self.assertEqual(session.data_dir, team.data_dir)
+        feed = sc.get("/api/board/posts", headers=sapi)
+        self.assertEqual(feed.status_code, 200)
+        self.assertNotIn(sentinel, feed.text)
+        self.assertNotIn("tip", {p["kind"] for p in feed.json()["posts"]})
+        read = sc.get(f"/api/board/posts/{tip.json()['id']}", headers=sapi)
+        self.assertNotIn(sentinel, read.text)
+        for doc in ("rear-brake-pads", "front-brake-pads"):
+            self.assertNotIn(sentinel, sc.get(f"/api/docs/{doc}", headers=sapi).text)
+        # The seed is the same for both; no tip is seeded.
+        self.assertEqual(team.seeded, session.seeded)
+        self.assertNotIn("tip", {p["kind"] for p in session.board.list_posts()})
+
+
 class NeverInTheProduct(unittest.TestCase):
     def test_launchers_do_not_import_it(self):
         code = (

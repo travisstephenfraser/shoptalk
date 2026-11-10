@@ -3,6 +3,10 @@
 Board text is metadata-only for everything outside this module: `identical` and `related` return
 pointers (ids and scope), never question or answer text, and nothing here feeds retrieval or Ask.
 No vendor or network call happens here; every write is one transaction.
+
+A post is a question or a tip. A tip is a worker's own knowledge: its text is stored in the post's
+`question` column, with one answer by the author carrying the same text, so the vote, lead approval
+and Docs-note path work unchanged. Tips are never an Ask pointer.
 """
 
 import re
@@ -27,6 +31,7 @@ create table if not exists posts (
     severity text not null, severity_classified integer not null,
     vehicle text, job text, system text,
     idempotency_key text not null, created_at text not null,
+    kind text not null default 'question',
     unique (author_id, idempotency_key)
 );
 create table if not exists answers (
@@ -57,6 +62,10 @@ create table if not exists notes (
 """
 
 
+class DraftConflict(ValueError):
+    """This author's draft key already names a different draft (kind, text or scope)."""
+
+
 def _now():
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
@@ -64,6 +73,15 @@ def _now():
 def normalise(question: str) -> str:
     """Lower-case and collapse whitespace; punctuation, numbers, units, negation and sides stay."""
     return " ".join(question.lower().split())
+
+
+def same_draft(existing, kind, text, vehicle, job, system) -> bool:
+    """Whether a stored post (a row or a post dict) is this draft: kind, normalised text, scope."""
+    return (
+        existing["kind"] == kind
+        and normalise(existing["question"]) == normalise(text)
+        and (existing["vehicle"], existing["job"], existing["system"]) == (vehicle, job, system)
+    )
 
 
 def _groups(question):
@@ -94,6 +112,14 @@ class SqliteBoardStore:
         self.path = Path(path)
         with closing(self._connect()) as conn, conn:
             conn.executescript(SCHEMA)
+        # A board from before tips has no `kind` column. Check and add it under one write lock so
+        # two stores opening the same old file cannot both try the ALTER.
+        with self._write() as conn:
+            columns = {r["name"] for r in conn.execute("pragma table_info(posts)")}
+            if "kind" not in columns:
+                conn.execute(
+                    "alter table posts add column kind text not null default 'question'"
+                )
 
     def _connect(self):
         conn = sqlite3.connect(self.path)
@@ -129,8 +155,15 @@ class SqliteBoardStore:
         latest = conn.execute(
             "select max(created_at) from answers where post_id = ?", (row["id"],)
         ).fetchone()[0]
+        # The newest answer by someone other than the post's author (a tip's own answer is not a
+        # reply), or None.
+        latest_reply = conn.execute(
+            "select max(created_at) from answers where post_id = ? and author_id != ?",
+            (row["id"], row["author_id"]),
+        ).fetchone()[0]
         return {
             "id": row["id"],
+            "kind": row["kind"],
             "author": {"id": row["author_id"], "name": row["author_name"]},
             "question": row["question"],
             "severity": row["severity"],
@@ -141,6 +174,7 @@ class SqliteBoardStore:
             "created_at": row["created_at"],
             "answer_count": count,
             "latest_answer_at": latest,
+            "latest_reply_at": latest_reply,
             "approved": approved is not None,
             "status": status_of(count, approved is not None),
         }
@@ -151,19 +185,47 @@ class SqliteBoardStore:
             raise ValueError("unknown severity")
         if not question or not question.strip():
             raise ValueError("question is empty")
-        with closing(self._connect()) as conn, conn:
-            conn.execute(
-                "insert or ignore into posts (author_id, author_name, question, question_norm,"
-                " severity, severity_classified, vehicle, job, system, idempotency_key,"
-                " created_at) values (?,?,?,?,?,?,?,?,?,?,?)",
-                (author.id, author.name, question, normalise(question), severity,
-                 int(bool(severity_classified)), vehicle, job, system, idempotency_key, _now()),
-            )
-            row = conn.execute(
-                "select * from posts where author_id = ? and idempotency_key = ?",
-                (author.id, idempotency_key),
-            ).fetchone()
+        with self._write() as conn:
+            row, _ = self._claim(conn, "question", author, question, severity,
+                                 severity_classified, vehicle, job, system, idempotency_key)
             return self._post(row, conn)
+
+    def create_tip(self, author, text, vehicle, job, system, idempotency_key):
+        """A tip: no severity call, so stored high and unclassified, with the author's own answer.
+
+        The post and its answer are one transaction; a repeat of the same draft adds nothing."""
+        if not text or not text.strip():
+            raise ValueError("tip is empty")
+        with self._write() as conn:
+            row, new = self._claim(conn, "tip", author, text, "high", False,
+                                   vehicle, job, system, idempotency_key)
+            if new:
+                conn.execute(
+                    "insert into answers (post_id, author_id, author_name, text, created_at)"
+                    " values (?,?,?,?,?)",
+                    (row["id"], author.id, author.name, text, row["created_at"]),
+                )
+            return self._post(row, conn)
+
+    @staticmethod
+    def _claim(conn, kind, author, text, severity, classified, vehicle, job, system, key):
+        """Under the caller's write lock: this author's row for the key, or a new one.
+
+        Raises DraftConflict when the key already names another draft; returns (row, inserted)."""
+        found = "select * from posts where author_id = ? and idempotency_key = ?"
+        row = conn.execute(found, (author.id, key)).fetchone()
+        if row is not None:
+            if not same_draft(row, kind, text, vehicle, job, system):
+                raise DraftConflict("this draft key was used for another draft")
+            return row, False
+        conn.execute(
+            "insert into posts (author_id, author_name, question, question_norm, severity,"
+            " severity_classified, vehicle, job, system, idempotency_key, created_at, kind)"
+            " values (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (author.id, author.name, text, normalise(text), severity, int(bool(classified)),
+             vehicle, job, system, key, _now(), kind),
+        )
+        return conn.execute(found, (author.id, key)).fetchone(), True
 
     def post_for_key(self, author_id, idempotency_key):
         """The post this author already made under this key, or None (read before any paid call)."""
@@ -372,8 +434,8 @@ class SqliteBoardStore:
     def identical(self, question, vehicle, job, system):
         with closing(self._connect()) as conn:
             row = conn.execute(
-                "select * from posts where question_norm = ? and vehicle is ? and job is ?"
-                " and system is ? order by id desc limit 1",
+                "select * from posts where kind = 'question' and question_norm = ?"
+                " and vehicle is ? and job is ? and system is ? order by id desc limit 1",
                 (normalise(question), vehicle, job, system),
             ).fetchone()
             return self._pointer(conn, row) if row else None
@@ -385,7 +447,9 @@ class SqliteBoardStore:
         with closing(self._connect()) as conn:
             best, best_n = None, 1
             for row in conn.execute(
-                "select * from posts where vehicle is ? order by id desc", (vehicle,)
+                "select * from posts where kind = 'question' and vehicle is ?"
+                " order by id desc",
+                (vehicle,),
             ):
                 theirs = set(terms(row["question"]))
                 n = sum(1 for group in mine.values() if group & theirs)

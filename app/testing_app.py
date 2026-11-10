@@ -296,10 +296,12 @@ def build(
     settings = load_settings(environ={}).model_copy(
         update={"session_token": SecretStr(secrets.token_hex(32))}
     )
-    data_dir = DataPaths.create(Path(data_dir)).root
+    paths = DataPaths.create(Path(data_dir))
+    data_dir = paths.root
     fakes = Fakes()
     jev_fake, claude_fake = ScriptedJev(fakes), ScriptedClaude(fakes)
-    board = SqliteBoardStore(Path(data_dir) / "board.sqlite3")
+    # As `launch` does: session mode gets its own board file and never sees team posts or notes.
+    board = SqliteBoardStore(paths.session_board if mode == "session" else paths.board)
     pipeline = ScriptedPipeline(
         settings,
         Path(data_dir),

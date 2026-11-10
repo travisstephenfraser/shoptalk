@@ -169,6 +169,14 @@ export interface PostRequest {
   system?: string | null;
   idempotency_key: string;
 }
+/** A worker's own knowledge for the board; no severity (stored high, unclassified). Team mode only. */
+export interface TipRequest {
+  text: string;
+  vehicle?: string | null;
+  job?: string | null;
+  system?: string | null;
+  idempotency_key: string;
+}
 export interface AnswerRequest {
   text: string;
 }
@@ -284,8 +292,10 @@ export interface Employee {
 export interface RosterResponse {
   roster: Employee[];
 }
+export type PostKind = "question" | "tip";
 export interface Post {
   id: number;
+  kind: PostKind;
   author: Person;
   question: string;
   severity: Severity;
@@ -296,6 +306,8 @@ export interface Post {
   created_at: string;
   answer_count: number;
   latest_answer_at: string | null;
+  /** The newest answer not by the post's author, or null (a tip's own answer is not a reply). */
+  latest_reply_at: string | null;
   approved: boolean;
   status: Status;
 }

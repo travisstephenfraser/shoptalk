@@ -11,7 +11,8 @@ when one is sent. There are no CORS headers.
 
 `--mode session` is for outside participants: Ask, board posts and board replies accept only lines
 from the server-owned script (`prompts/session-catalog-v1.json`), checked before any provider call
-or board write. `--mode team` (the default) accepts the team's own free text.
+or board write, and tips are refused. `--mode team` (the default) accepts the team's own free text.
+A tip (`POST /api/board/tips`) is stored locally with no provider call of any kind.
 
 Model payloads (Jev, Claude) are built from question and corpus text only: never roster data,
 tokens, keys or board text.
@@ -43,7 +44,7 @@ from app import catalog as catalog_module
 from app import contacts as contacts_module
 from app import db
 from app import roster as roster_module
-from app.board import SqliteBoardStore
+from app.board import DraftConflict, SqliteBoardStore, same_draft
 from app.config import Settings, load_settings
 from app.paths import DataPaths, resource_path
 from app.pipeline import Pipeline
@@ -83,6 +84,7 @@ from app.web_models import (
     SigninRequest,
     Status,
     Thread,
+    TipRequest,
     VehiclesResponse,
     VocabularyResponse,
     VoteResponse,
@@ -238,6 +240,8 @@ def create_web_app(
             raise Refused(
                 404, "invalid_input", "No such post, answer or note."
             ) from None
+        except DraftConflict:
+            raise draft_conflict() from None
         except ValueError:
             raise Refused(422, "invalid_input", invalid) from None
         except Exception:  # noqa: BLE001
@@ -245,6 +249,9 @@ def create_web_app(
 
     def not_in_script():
         return Refused(422, "invalid_input", NOT_IN_SCRIPT, "not_in_script")
+
+    def draft_conflict():
+        return Refused(409, "invalid_input", "This draft key was used for another draft.")
 
     def employee(request: Request):
         """Role-play identity: exactly one X-Employee-Id naming a roster entry."""
@@ -264,6 +271,23 @@ def create_web_app(
             raise Refused(
                 422, "invalid_input", "System is not one of the shop's systems."
             )
+
+    def scope_system(vehicle, job, system):
+        """Check a draft's vehicle, job and system; the system is the job document's when set."""
+        context(vehicle, system)
+        if job is None:
+            return system
+        if job not in documents:
+            raise Refused(
+                422,
+                "invalid_input",
+                "Job is not a document in the shop's documents.",
+            )
+        if system is not None and system != documents[job]["system"]:
+            raise Refused(
+                422, "invalid_input", "System does not match the job's document."
+            )
+        return documents[job]["system"]
 
     def who(ref) -> Person:
         person = people.get(ref["id"])
@@ -476,28 +500,15 @@ def create_web_app(
             if line is None:
                 raise not_in_script()
             question = line.text
-        context(body.vehicle, body.system)
-        system = body.system
-        if body.job is not None:
-            if body.job not in documents:
-                raise Refused(
-                    422,
-                    "invalid_input",
-                    "Job is not a document in the shop's documents.",
-                )
-            if system is not None and system != documents[body.job]["system"]:
-                raise Refused(
-                    422, "invalid_input", "System does not match the job's document."
-                )
-            system = documents[body.job]["system"]
+        system = scope_system(body.vehicle, body.job, body.system)
+        # A replay is answered (or refused) before the paid severity call; the store rechecks the
+        # same rule inside its write transaction for a replay that races this one.
         existing = await board_call(board.post_for_key, author.id, body.idempotency_key)
         if existing is not None:
-            if existing["question"] != question:
-                raise Refused(
-                    409,
-                    "invalid_input",
-                    "This draft key was used for another question.",
-                )
+            if not same_draft(
+                existing, "question", question, body.vehicle, body.job, system
+            ):
+                raise draft_conflict()
             return as_post(existing)
         # Severity is the server's: one Jev call on the exact text, before the write transaction.
         severity, classified = await call(
@@ -509,6 +520,25 @@ def create_web_app(
             question,
             severity,
             classified,
+            body.vehicle,
+            body.job,
+            system,
+            body.idempotency_key,
+        )
+        return as_post(created)
+
+    @app.post("/api/board/tips", response_model=Post)
+    async def create_tip(body: TipRequest, request: Request):
+        # Session mode accepts only scripted lines, and a tip is never one: refused before anything
+        # else. A tip makes no provider call and writes no request-log row (board text stays local).
+        if session:
+            raise not_in_script()
+        author = employee(request)
+        system = scope_system(body.vehicle, body.job, body.system)
+        created = await board_call(
+            board.create_tip,
+            author,
+            body.text,
             body.vehicle,
             body.job,
             system,

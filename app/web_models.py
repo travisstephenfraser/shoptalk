@@ -25,6 +25,7 @@ from app.schemas import (
 Mode = Literal["team", "session"]
 Role = Literal["technician", "lead"]
 Status = Literal["open", "answered", "approved"]
+Kind = Literal["question", "tip"]
 Key = Annotated[
     str, StringConstraints(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
 ]
@@ -45,6 +46,16 @@ class PostRequest(WireModel):
     """No severity field: severity is set by the server at post time."""
 
     question: Question
+    vehicle: Name | None = None
+    job: Name | None = None
+    system: Name | None = None
+    idempotency_key: Key
+
+
+class TipRequest(WireModel):
+    """A worker's own knowledge for the board. No severity: a tip is stored high, unclassified."""
+
+    text: Reply
     vehicle: Name | None = None
     job: Name | None = None
     system: Name | None = None
@@ -215,6 +226,7 @@ class RosterResponse(WireModel):
 
 class Post(WireModel):
     id: int
+    kind: Kind
     author: Person
     question: str
     severity: Severity
@@ -225,6 +237,8 @@ class Post(WireModel):
     created_at: str
     answer_count: int = Field(ge=0)
     latest_answer_at: str | None
+    # The newest answer not written by the post's author, or None (a tip's own answer is not one).
+    latest_reply_at: str | None
     approved: bool
     status: Status
 
@@ -294,6 +308,7 @@ RESPONSES: dict[str, type[WireModel]] = {
     "signin": Employee,
     "roster": RosterResponse,
     "post": Post,
+    "tip": Post,
     "posts": PostsResponse,
     "thread": Thread,
     "answer": Answer,

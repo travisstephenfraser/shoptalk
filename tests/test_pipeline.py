@@ -1593,6 +1593,26 @@ class BoardPointerTests(unittest.TestCase):
         )
         self.assertNotIn(self.SENT_Q, quiet)
 
+    def test_a_tip_is_never_a_pointer(self):
+        # A tip on the exact scope, with text equal to the Ask: a question there would be identical.
+        scope = {"vehicle": "Tarn sedan", "job": "rear-brake-pads"}
+        self.store.create_tip(self.jordan, self.ASK, *scope.values(), "Brakes", "t1")
+        self.store.create_tip(
+            self.jordan, "weather zeppelin forecast", "Tarn sedan", None, None, "t2"
+        )
+        for text, context in ((self.ASK, scope), ("weather zeppelin radar", scope),
+                              (self.ASK, {"vehicle": "Tarn sedan"})):
+            with self.subTest(text=text, context=context):
+                result = self.ask(text, **context)
+                self.assertEqual(result.verdict, "NONE")
+                self.assertIsNone(result.board)
+                self.assertNotIn("board_unavailable", result.debug.reasons)
+        question = self.post(self.ASK, job="rear-brake-pads", system="Brakes")
+        result = self.ask(**scope)
+        self.assertEqual(
+            (result.board.post_id, result.board.identical), (question["id"], True)
+        )
+
     def test_no_board_read_except_on_plain_none(self):
         from unittest.mock import MagicMock
 
