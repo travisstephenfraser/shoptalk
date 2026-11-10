@@ -33,3 +33,7 @@ class DataPaths:
     @property
     def logs(self) -> Path:
         return self.root / "requests.sqlite3"
+
+    @property
+    def board(self) -> Path:
+        return self.root / "board.sqlite3"
