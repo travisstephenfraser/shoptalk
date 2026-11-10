@@ -1,6 +1,6 @@
-# ShopTalk web app: Codex fixes and the needs-gaps build done on `web-app`; next is Travis's merge to `main`
+# ShopTalk web app: merged to `main` (2026-11-10); next is telling Patrick and the human checks
 
-_Last updated: 2026-11-10 12:40 PST on Travis's laptop (`Travis's MacBook Pro`). Supersedes: the earlier 2026-11-10 version of this file.
+_Last updated: 2026-11-10 13:05 PST on Travis's laptop (`Travis's MacBook Pro`). Supersedes: the earlier 2026-11-10 version of this file.
 Audience: Travis's next session, a fresh agent, Patrick or a teammate. Pick-up notes._
 
 _This file keeps one name and is rewritten in place whenever the state changes. It is never
@@ -8,11 +8,11 @@ appended to and never copied to a dated file._
 
 ## Pick up here
 
-- **First action:** `git switch web-app && git log --oneline -1`; expect `b563f24 Needs gaps final fix 8: …` or a later handoff commit.
+- **First action:** `git switch main && git pull --ff-only && git log --oneline -1`; expect this handoff's commit or later.
 - **Resume prompt** (paste into a fresh session):
-  > Read `docs/HANDOFF.md`. Then do the open item Travis names (default: the merge checklist in Open items 1, only on his word). Never read `.env`, never open `evals/pool.jsonl`, run nothing paid, and never push without fetching first as its own step.
-- **Human-only steps:** say go on the merge; approve the session script; run the custodian tests; review the gate flips with Patrick; the teammate probe, screenshot comparison, paid smoke and voice test (Open items).
-- **Session rules:** fetch immediately before any push and confirm the target is not behind, as its own step. `web-app` tracks `origin/uv-fastapi`, so a bare `git push` would land on that branch: always name the branch. Agents prepare human steps; they never perform them.
+  > Read `docs/HANDOFF.md`. Then do the open item Travis names (default: Open item 1). Never read `.env`, never open `evals/pool.jsonl`, run nothing paid, and never push without fetching first as its own step.
+- **Human-only steps:** tell Patrick about the merge; approve the session script; run the custodian tests; review the gate flips with Patrick; the teammate probe, screenshot comparison, paid smoke and voice test (Open items).
+- **Session rules:** fetch immediately before any push and confirm the target is not behind, as its own step. `web-app` (merged, kept) tracks `origin/uv-fastapi`, so a bare `git push` from it would land on that branch: always name the branch; new work starts on a branch off `main`. Agents prepare human steps; they never perform them.
 
 ## What this is
 
@@ -21,17 +21,17 @@ ShopTalk (CS 160 Team 20) lets a hands-on worker ask a question by voice or text
 
 ## Status
 
-- **Git:** branch `web-app`, HEAD `b563f24`, 93 ahead of its upstream `origin/uv-fastapi`, unpushed. Against `origin/main` (fetched 12:38): 0 behind, 98 ahead, so the merge is a fast-forward. Remote `git@github.com:travisstephenfraser/cs160-delightfully-ai.git` (private). Uncommitted: this file only.
+- **Git:** `main` fast-forwarded to `web-app` and pushed to `origin/main` at `cfec09f` (2026-11-10 13:00, 0 ahead / 0 behind after the push; this handoff commit follows). `web-app` is unchanged and not pushed to its own upstream `origin/uv-fastapi`. Remote `git@github.com:travisstephenfraser/cs160-delightfully-ai.git` (private). Uncommitted: this file only.
 - **This file:** tracked; the devbox sees it after it is committed and pushed. The repo is private.
-- **Tests (2026-11-10, at `1d2a02b`, docs-only commits since):** `uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t .` 532 OK, 11 skipped (custodian); `pnpm --dir web test` 306 passed; `pnpm --dir web check` 0 errors; `pnpm --dir web build && pnpm --dir web e2e` 231 passed (77 per viewport: 390×844, 360×740, 1180×820).
+- **Tests (2026-11-10 on `main` at `cfec09f`, after the merge):** `uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t .` 532 OK, 11 skipped (custodian); `pnpm --dir web test` 306 passed; `pnpm --dir web check` 0 errors; `pnpm --dir web build && pnpm --dir web e2e` 231 passed (77 per viewport: 390×844, 360×740, 1180×820).
 - **Live surface:** none. No paid call, real speech or participant session has run on this branch. Mockups: https://shoptalk-mockups.vercel.app. Design system: https://claude.ai/artifact/3s2V5ALvMspxjHouaqtmgr.
 - **Environment:** laptop, repo root `~/Developer/UID/group-backend` (devbox root per `wiki-vault/_meta/machine-parity.md`). Python 3.13 via `uv` (`.venv`); Node 26 + pnpm (`web/node_modules`). Secrets: `.env` (names only; never read it). An unrelated python process listens on 127.0.0.1:8765. Not in Git: `.env`, `data/`, `web/node_modules/`, `web/dist/`, `web/test-results/`, Whisper models, `.superpowers/` (build ledgers and task reports).
 
 ## Verify on pick-up
 
 ```bash
-git switch web-app && git log --oneline -1                      # expect: b563f24 or a later handoff commit
-git fetch -q && git rev-list --left-right --count origin/main...web-app   # expect: 0  98 (or more on the right)
+git switch main && git log --oneline -1                         # expect: this handoff's commit or later
+git fetch -q && git rev-list --left-right --count origin/main...main   # expect: 0  0
 uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t . ; echo "exit $?"   # expect: OK (skipped=11), exit 0
 grep -n "PATRICK_VETO = " app/gates.py                          # expect: True
 grep -c '"phone": "555-01' corpus/contacts.json                 # expect: 7 (all contacts fictional)
@@ -48,7 +48,7 @@ Known-answer probe: `tests/test_gates.py::test_fixture_ids_hold_their_values` pi
 
 In order. Owner in brackets.
 
-1. **Merge to `main`** [Travis says when]. `git fetch`; confirm `origin/main` has not moved past `web-app`'s base; `git switch main && git merge --ff-only web-app`; run both suites; `git push origin main` (never a bare push). Then tell Patrick, since his `uv-fastapi` work is included.
+1. **Tell Patrick about the merge** [Travis]: `main` now carries his `uv-fastapi` work plus the web app, at `cfec09f`.
 2. **Next needs build** [Travis]: need 3 (capture as a byproduct of work) is still open. The cheapest real test is one capture point inside an existing routine, such as a job wrap-up, observed with a user. `docs/results/needs-trace.md` lists the rest of the future work.
 3. **Approve `prompts/session-catalog-v1.json`** before any participant session [Travis]. `q-steps-rear-pads` and `q-fail-crush-washer` cannot reach their written state under the shipped gate; "walk me through the rear brake pad replacement" with the Tarn chip works (`docs/web-app.md`).
 4. **Run the custodian tests** [Travis]: `SHOPTALK_CUSTODIAN=1 uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t . -v`; report pass or fail only.
@@ -98,5 +98,6 @@ In order. Owner in brackets.
 
 ## Changelog
 
+- 2026-11-10 13:05: merged `web-app` into `main` (fast-forward) and pushed; all three suites passed on `main` first.
 - 2026-11-10 12:40: Codex code-review P0/P1 fixes and the needs-gaps plan (contacts, tablet viewport, crew words, Record a tip, needs trace) built and reviewed; merge pending Travis.
 - 2026-11-10 09:39: final review fix wave done; merge target set to Travis's `main`.
