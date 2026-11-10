@@ -73,13 +73,18 @@ def parse_doc(text, stem):
     return chunks
 
 
-def ingest(corpus_dir, db_path):
-    """Rebuild the database from every .md file in `corpus_dir`. Returns the chunk count for each type."""
-    chunks = [
+def read_corpus(corpus_dir):
+    """Every chunk of every .md file directly inside `corpus_dir`, in file-name order."""
+    return [
         c
         for path in sorted(Path(corpus_dir).glob("*.md"))
         for c in parse_doc(path.read_text(encoding="utf-8"), path.stem)
     ]
+
+
+def ingest(corpus_dir, db_path):
+    """Rebuild the database from every .md file in `corpus_dir`. Returns the chunk count for each type."""
+    chunks = read_corpus(corpus_dir)
     conn = sqlite3.connect(db_path)
     try:
         with conn:

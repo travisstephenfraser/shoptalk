@@ -13,3 +13,7 @@ dist/
 models/
 artifacts/
 .uv-cache/
+.superpowers/
+web/node_modules/
+web/dist/
+web/test-results/

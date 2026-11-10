@@ -5,6 +5,15 @@ someone doing maintenance work could type or speak a question and get a short an
 linked to the shop’s own documents. This is a prototype, not a finished product or a
 decision about the team’s final users or design.
 
+## This branch: ShopTalk web app
+
+The `web-app` branch builds a browser-based ShopTalk app on top of this backend and the
+milestone-2 corpus and question sets. The plan is
+[`docs/superpowers/plans/2026-11-09-shoptalk-web-app.md`](docs/superpowers/plans/2026-11-09-shoptalk-web-app.md)
+and the design is in
+[`docs/superpowers/specs/2026-11-09-shoptalk-web-app-design.md`](docs/superpowers/specs/2026-11-09-shoptalk-web-app-design.md).
+It is work in progress; the sections below describe the `uv-fastapi` backend it starts from.
+
 ## What’s different from `main`?
 
 Compared with the local `main` branch as of 2026-10-29:

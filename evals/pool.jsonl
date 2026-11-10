@@ -1,0 +1,175 @@
+{"id": "p01", "kind": "paraphrase", "type": "step", "text": "how tight do the front caliper bracket bolts go on the tarn", "gold": ["front-brake-pads#6"], "by": "m1"}
+{"id": "p02", "kind": "direct", "type": "step", "text": "what do i hang the front caliper from once it's off on the tarn", "gold": ["front-brake-pads#3"], "by": "m1"}
+{"id": "p03", "kind": "paraphrase", "type": "step", "text": "how thin can the front rotor get before i swap it on the tarn", "gold": ["front-brake-pads#4"], "by": "m1"}
+{"id": "p04", "kind": "direct", "type": "step", "text": "how much oil does the engine take on the tarn", "gold": ["oil-change#1", "oil-change#5"], "by": "m1"}
+{"id": "p05", "kind": "direct", "type": "step", "text": "do i use a wrench to snug up the new oil filter on the tarn", "gold": ["oil-change#4"], "by": "m1"}
+{"id": "p06", "kind": "direct", "type": "step", "text": "which battery cable comes off first on the tarn", "gold": ["battery-replacement#3", "battery-replacement#8"], "by": "m1"}
+{"id": "p07", "kind": "direct", "type": "step", "text": "how do i keep the radio stations from getting wiped when i swap the battery on the tarn", "gold": ["battery-replacement#2"], "by": "m1"}
+{"id": "p08", "kind": "direct", "type": "train", "text": "why does the inside pad on the front wear out faster on the tarn", "gold": ["front-brake-pads#10"], "by": "m1"}
+{"id": "p09", "kind": "paraphrase", "type": "task", "text": "walk me through changing the rear pads on the tarn", "gold": ["rear-brake-pads#1"], "by": "m1", "job": "rear-brake-pads"}
+{"id": "p10", "kind": "direct", "type": "hazard", "text": "where does the old oil go when i'm done on the tarn", "gold": ["oil-change#7", "shop-waste#1"], "by": "m1"}
+{"id": "d01", "kind": "direct", "type": "step", "text": "what is the drain plug torque on the tarn", "gold": ["oil-change#3"], "by": "m1"}
+{"id": "d02", "kind": "direct", "type": "step", "text": "what is the lug nut torque on the tarn", "gold": ["front-brake-pads#7", "rear-brake-pads#7"], "by": "m1"}
+{"id": "d03", "kind": "direct", "type": "task", "text": "what tools do i need for the battery replacement on the tarn", "gold": ["battery-replacement#1"], "by": "m1"}
+{"id": "d04", "kind": "direct", "type": "train", "text": "why is the crush washer replaced on the tarn", "gold": ["oil-change#8"], "by": "m1"}
+{"id": "d05", "kind": "direct", "type": "hazard", "text": "can i blow brake dust off with compressed air on the tarn", "gold": ["front-brake-pads#8"], "by": "m1"}
+{"id": "c01", "kind": "confuser", "type": "step", "text": "what's the torque on the rear caliper bracket bolts on the tarn", "gold": ["rear-brake-pads#6"], "by": "m1", "sub": "front_rear"}
+{"id": "c02", "kind": "confuser", "type": "step", "text": "what's the torque on the front slide pin bolts on the tarn", "gold": ["front-brake-pads#6"], "by": "m1", "sub": "front_rear"}
+{"id": "c03", "kind": "confuser", "type": "step", "text": "do i press the rear piston straight back on the tarn", "gold": ["rear-brake-pads#5"], "by": "m1", "sub": "front_rear"}
+{"id": "c04", "kind": "confuser", "type": "step", "text": "minimum thickness for the rear rotor on the tarn", "gold": ["rear-brake-pads#4"], "by": "m1", "sub": "front_rear"}
+{"id": "c05", "kind": "confuser", "type": "hazard", "text": "can i work under the car on just the jack on the tarn", "gold": ["front-brake-pads#9", "shop-safety#2"], "by": "m1", "sub": "same_part_other_job"}
+{"id": "u01", "kind": "unanswerable", "type": "other", "text": "what's the weather going to be tomorrow", "gold": [], "by": "m1", "sub": "off_topic"}
+{"id": "u02", "kind": "unanswerable", "type": "task", "text": "how do i replace the timing belt on the tarn", "gold": [], "by": "m1", "sub": "job_absent"}
+{"id": "u03", "kind": "unanswerable", "type": "step", "text": "what's the torque for the spark plugs on the tarn", "gold": [], "by": "m1", "sub": "job_absent"}
+{"id": "u04", "kind": "unanswerable", "type": "step", "text": "what brand of brake pads should i order for the front on the tarn", "gold": [], "by": "m1", "sub": "detail_absent"}
+{"id": "u05", "kind": "unanswerable", "type": "task", "text": "how do i rotate the tires on the tarn", "gold": [], "by": "m1", "sub": "job_absent"}
+{"id": "q001", "kind": "direct", "type": "train", "text": "why can't i just mix all this junk together?", "gold": ["shop-waste#7"], "by": "blind"}
+{"id": "q002", "kind": "direct", "type": "train", "text": "who do i ask about the disposal rules for this stuff?", "gold": ["shop-safety#5"], "by": "blind"}
+{"id": "q003", "kind": "direct", "type": "step", "text": "how long do i let the engine run to get that fluid warm enough for the pickup? on the larch", "gold": ["transmission-fluid-service#2"], "by": "blind"}
+{"id": "q004", "kind": "direct", "type": "step", "text": "do i need to vacuum out the intake on this larch pickup first?", "gold": ["engine-air-filter#3"], "by": "blind"}
+{"id": "q005", "kind": "direct", "type": "train", "text": "why do i have to swap out those o-rings on the larch pickup?", "gold": ["oil-change-larch#8"], "by": "blind"}
+{"id": "q006", "kind": "direct", "type": "hazard", "text": "am i allowed to use a wet cleaning method on these old pads?", "gold": ["osha-brake-clutch-asbestos#3", "osha-brake-clutch-asbestos#5", "osha-brake-clutch-asbestos#6"], "by": "blind"}
+{"id": "q007", "kind": "paraphrase", "type": "hazard", "text": "where do i put the leftover transmission fluid?", "gold": ["shop-waste#1"], "by": "blind"}
+{"id": "q008", "kind": "direct", "type": "step", "text": "did i tighten the terminals enough on this tarn sedan?", "gold": ["battery-replacement#5"], "by": "blind"}
+{"id": "q009", "kind": "direct", "type": "step", "text": "wait, does the piston on this tarn sedan just push back or do i have to screw it in?", "gold": ["rear-brake-pads#5", "rear-brake-pads#9", "rear-brake-pads#1", "front-brake-pads#5"], "by": "blind"}
+{"id": "q010", "kind": "direct", "type": "step", "text": "how do i know if i've bled enough air out of the tarn sedan?", "gold": ["coolant-drain-refill#4", "brake-fluid-flush#4"], "by": "blind"}
+{"id": "q011", "kind": "direct", "type": "step", "text": "is there a specific tool for pressing that piston back on the tarn sedan?", "gold": ["front-brake-pads#5", "front-brake-pads#1", "rear-brake-pads#5"], "by": "blind"}
+{"id": "q012", "kind": "direct", "type": "train", "text": "who do i need to ask if i can't find something?", "gold": ["shop-safety#5"], "by": "blind"}
+{"id": "q013", "kind": "unanswerable", "type": "step", "text": "did i tighten those hold-down pins enough? on the larch", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q014", "kind": "direct", "type": "step", "text": "did i remember to clean the terminals on the tarn sedan?", "gold": ["battery-replacement#4"], "by": "blind"}
+{"id": "q015", "kind": "direct", "type": "train", "text": "how do i tell if it's actually an alternator fault or just a bad battery on this tarn sedan?", "gold": ["alternator-replacement#9"], "by": "blind"}
+{"id": "q016", "kind": "unanswerable", "type": "hazard", "text": "how do i check for hydrogen gas around the tarn sedan?", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q017", "kind": "unanswerable", "type": "step", "text": "did i leave any trash inside the airbox on the pickup? on the larch", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q018", "kind": "direct", "type": "train", "text": "is there an equivalent method to the wet method for this job?", "gold": ["osha-brake-clutch-asbestos#7"], "by": "blind"}
+{"id": "q019", "kind": "unanswerable", "type": "step", "text": "is this the right belt for the tarn sedan?", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q020", "kind": "direct", "type": "hazard", "text": "do i need to double-check the locks before i go under?", "gold": ["shop-safety#1", "lift-operation#3"], "by": "blind"}
+{"id": "q021", "kind": "direct", "type": "hazard", "text": "do i need a specific bucket for the scrap metal and filters?", "gold": ["shop-waste#5"], "by": "blind"}
+{"id": "q022", "kind": "direct", "type": "step", "text": "did i remember to disconnect the battery on this tarn sedan yet?", "gold": ["alternator-replacement#2"], "by": "blind"}
+{"id": "q023", "kind": "unanswerable", "type": "train", "text": "why do these pads wear down unevenly on this pickup? on the larch", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q024", "kind": "direct", "type": "step", "text": "do i need a screwdriver to get this airbox open on the larch pickup?", "gold": ["engine-air-filter#2", "engine-air-filter#1"], "by": "blind"}
+{"id": "q025", "kind": "paraphrase", "type": "step", "text": "is there a specific torque spec for the sedan's oil filter? on the tarn", "gold": ["oil-change#4"], "by": "blind"}
+{"id": "q026", "kind": "direct", "type": "step", "text": "did i tighten the caliper bolts enough? on the larch", "gold": ["front-brake-pads-larch#6"], "by": "blind"}
+{"id": "q027", "kind": "direct", "type": "hazard", "text": "is it safe to work under this larch pickup while it's up?", "gold": ["front-brake-pads-larch#9", "shop-safety#1", "shop-safety#2"], "by": "blind"}
+{"id": "q028", "kind": "direct", "type": "step", "text": "what's the specific torque spec for these battery bolts? on the tarn", "gold": ["battery-replacement#5"], "by": "blind"}
+{"id": "q029", "kind": "direct", "type": "hazard", "text": "am i allowed to use this jack stand for this weight?", "gold": ["shop-safety#2"], "by": "blind"}
+{"id": "q030", "kind": "unanswerable", "type": "step", "text": "is there any leak on the sedan's engine after i put it back together? on the tarn", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q031", "kind": "unanswerable", "type": "hazard", "text": "what's the procedure if i see a leak in the lift line?", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q032", "kind": "unanswerable", "type": "step", "text": "is there a specific drain plug location for this tarn sedan?", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q033", "kind": "unanswerable", "type": "hazard", "text": "is there a risk of a spill if i mix these up?", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q034", "kind": "unanswerable", "type": "train", "text": "why do these springs need to be so stiff? on the larch", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q035", "kind": "paraphrase", "type": "hazard", "text": "where do i put this larch pickup so i can get under it safely?", "gold": ["lift-operation#5", "lift-operation#2"], "by": "blind"}
+{"id": "q036", "kind": "unanswerable", "type": "step", "text": "is this the right fan for the tarn sedan?", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q037", "kind": "unanswerable", "type": "hazard", "text": "is it okay to use a brush to clear out the debris in the intake? on the larch", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q038", "kind": "unanswerable", "type": "step", "text": "am i supposed to grease the mounting points on this tarn sedan?", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q039", "kind": "unanswerable", "type": "step", "text": "is the new alternator supposed to be this heavy? on the tarn", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q040", "kind": "unanswerable", "type": "train", "text": "how do i know if these rear pads are actually wearing unevenly on this tarn sedan?", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q041", "kind": "paraphrase", "type": "step", "text": "do i need to take the skid plate off the larch pickup first?", "gold": ["oil-change-larch#2"], "by": "blind"}
+{"id": "q042", "kind": "paraphrase", "type": "step", "text": "is there a specific order for the larch pickup's filter?", "gold": ["oil-change-larch#4", "engine-air-filter#3"], "by": "blind"}
+{"id": "q043", "kind": "unanswerable", "type": "step", "text": "should i use a bit of grease on the belt for this tarn sedan?", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q044", "kind": "paraphrase", "type": "step", "text": "hey, what's the oil temp for the larch pickup?", "gold": ["transmission-fluid-service#5"], "by": "blind"}
+{"id": "q045", "kind": "paraphrase", "type": "step", "text": "did i miss any other wires tucked behind the alternator? on the tarn", "gold": ["alternator-replacement#4"], "by": "blind"}
+{"id": "q046", "kind": "unanswerable", "type": "step", "text": "is there a specific order for these clips on the larch pickup?", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q047", "kind": "unanswerable", "type": "hazard", "text": "is there a risk of damaging the clips on the larch pickup airbox if i pull too hard?", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q048", "kind": "paraphrase", "type": "hazard", "text": "wait, is it safe to touch this belt on the tarn sedan without gloves?", "gold": ["alternator-replacement#8"], "by": "blind"}
+{"id": "q049", "kind": "unanswerable", "type": "step", "text": "is there anything else i should check inside the box while i'm in there? on the larch", "gold": [], "by": "blind", "sub": "detail_absent"}
+{"id": "q050", "kind": "paraphrase", "type": "step", "text": "do i need a specific socket for these alternator bolts on the tarn sedan?", "gold": ["alternator-replacement#4", "alternator-replacement#1"], "by": "blind"}
+{"id": "q051", "kind": "paraphrase", "type": "train", "text": "how often am i supposed to swap this filter out on the larch pickup?", "gold": ["engine-air-filter#6"], "by": "blind"}
+{"id": "q052", "kind": "paraphrase", "type": "hazard", "text": "where do i take the old coolant from this tarn sedan once i'm done?", "gold": ["coolant-drain-refill#7", "shop-waste#2"], "by": "blind"}
+{"id": "q053", "kind": "paraphrase", "type": "hazard", "text": "which container is for the old brake fluid?", "gold": ["shop-waste#3"], "by": "blind"}
+{"id": "q054", "kind": "paraphrase", "type": "step", "text": "how tight should these self-adjusters be set? on the larch", "gold": ["rear-brake-shoes#6"], "by": "blind"}
+{"id": "q055", "kind": "paraphrase", "type": "step", "text": "where do i find the oil filter for this tarn sedan?", "gold": ["oil-change#4"], "by": "blind"}
+{"id": "q056", "kind": "paraphrase", "type": "step", "text": "is this the right spot to put the jack stands for this sedan? on the tarn", "gold": ["front-brake-pads#2", "rear-brake-pads#2", "shop-safety#2"], "by": "blind"}
+{"id": "q057", "kind": "paraphrase", "type": "hazard", "text": "is it okay to work without goggles if i'm just doing a quick check?", "gold": ["shop-safety#3"], "by": "blind"}
+{"id": "q058", "kind": "paraphrase", "type": "step", "text": "what's the first step for the larch pickup air filter?", "gold": ["engine-air-filter#2"], "by": "blind"}
+{"id": "q059", "kind": "paraphrase", "type": "step", "text": "does the tarn sedan need a specific type of brake fluid?", "gold": ["brake-fluid-flush#1"], "by": "blind"}
+{"id": "q060", "kind": "paraphrase", "type": "step", "text": "hey, how do i get the back of this tarn sedan up off the ground?", "gold": ["rear-brake-pads#2"], "by": "blind"}
+{"id": "q061", "kind": "paraphrase", "type": "step", "text": "where do i put the jack stands for this larch pickup?", "gold": ["rear-brake-shoes#2", "front-brake-pads-larch#2"], "by": "blind"}
+{"id": "q062", "kind": "paraphrase", "type": "train", "text": "is there any chance of a leak with this larch pickup?", "gold": ["oil-change-larch#8"], "by": "blind"}
+{"id": "q063", "kind": "paraphrase", "type": "step", "text": "is there a way to tell if the drum is too thin to reuse? on the larch", "gold": ["rear-brake-shoes#4"], "by": "blind"}
+{"id": "q064", "kind": "paraphrase", "type": "hazard", "text": "do i need to keep the transmission fluid separate from the oil?", "gold": ["shop-waste#1"], "by": "blind"}
+{"id": "q065", "kind": "paraphrase", "type": "task", "text": "how much brake fluid do i need to grab for this tarn sedan?", "gold": ["brake-fluid-flush#1"], "by": "blind"}
+{"id": "q066", "kind": "paraphrase", "type": "step", "text": "am i supposed to keep the reservoir topped up while bleeding the tarn sedan?", "gold": ["brake-fluid-flush#2"], "by": "blind"}
+{"id": "q067", "kind": "paraphrase", "type": "step", "text": "how much fluid am i supposed to put in the reservoir for the tarn sedan?", "gold": ["brake-fluid-flush#2", "brake-fluid-flush#5"], "by": "blind"}
+{"id": "q068", "kind": "paraphrase", "type": "hazard", "text": "is there a specific bin for the leftover coolant?", "gold": ["shop-waste#2"], "by": "blind"}
+{"id": "q069", "kind": "paraphrase", "type": "step", "text": "did i put the shoes back in the right order? on the larch", "gold": ["rear-brake-shoes#5"], "by": "blind"}
+{"id": "q070", "kind": "paraphrase", "type": "step", "text": "is there a certain type of coolant i should be using for this tarn sedan?", "gold": ["coolant-drain-refill#1"], "by": "blind"}
+{"id": "q071", "kind": "paraphrase", "type": "step", "text": "which direction do these springs snap onto? on the larch", "gold": ["rear-brake-shoes#5"], "by": "blind"}
+{"id": "q072", "kind": "paraphrase", "type": "step", "text": "what's the best way to catch the oil without making a mess? on the larch", "gold": ["oil-change-larch#3", "oil-change-larch#1"], "by": "blind"}
+{"id": "q073", "kind": "paraphrase", "type": "step", "text": "what kind of fluid am i supposed to put in this larch pickup?", "gold": ["transmission-fluid-service#1"], "by": "blind"}
+{"id": "q074", "kind": "paraphrase", "type": "step", "text": "is there any specific oil grade i should be using for this larch pickup?", "gold": ["oil-change-larch#1", "oil-change-larch#5"], "by": "blind"}
+{"id": "q075", "kind": "paraphrase", "type": "step", "text": "do i need a specific socket for these tarn sedan caliper bolts?", "gold": ["front-brake-pads#3", "front-brake-pads#1", "rear-brake-pads#3", "rear-brake-pads#1"], "by": "blind"}
+{"id": "q076", "kind": "paraphrase", "type": "step", "text": "what's the oil capacity for this tarn sedan?", "gold": ["oil-change#1", "oil-change#5"], "by": "blind"}
+{"id": "q077", "kind": "paraphrase", "type": "step", "text": "do i need a specific wrench to get this terminal off the tarn sedan?", "gold": ["battery-replacement#1"], "by": "blind"}
+{"id": "q078", "kind": "paraphrase", "type": "step", "text": "did i miss a bolt on the caliper for this larch pickup?", "gold": ["front-brake-pads-larch#3", "front-brake-pads-larch#6"], "by": "blind"}
+{"id": "q079", "kind": "paraphrase", "type": "step", "text": "did i remember to put the wheel back on tight for this tarn sedan?", "gold": ["rear-brake-pads#7", "front-brake-pads#7"], "by": "blind"}
+{"id": "q080", "kind": "confuser", "type": "step", "text": "how tight do the front caliper bracket bolts go on the larch", "gold": ["front-brake-pads-larch#6"], "by": "author", "sub": "cross_vehicle"}
+{"id": "q081", "kind": "confuser", "type": "step", "text": "what's the thinnest the front rotor can be on the larch", "gold": ["front-brake-pads-larch#4"], "by": "author", "sub": "cross_vehicle"}
+{"id": "q082", "kind": "confuser", "type": "step", "text": "how much oil does the larch engine hold", "gold": ["oil-change-larch#1", "oil-change-larch#5"], "by": "author", "sub": "cross_vehicle"}
+{"id": "q083", "kind": "confuser", "type": "step", "text": "what torque for the engine oil drain plug on the larch", "gold": ["oil-change-larch#3"], "by": "author", "sub": "cross_vehicle"}
+{"id": "q084", "kind": "confuser", "type": "step", "text": "do i snug the oil filter by hand on the larch", "gold": ["oil-change-larch#4"], "by": "author", "sub": "cross_vehicle"}
+{"id": "q085", "kind": "confuser", "type": "step", "text": "what do i hang the front caliper from on the larch", "gold": ["front-brake-pads-larch#3"], "by": "author", "sub": "cross_vehicle"}
+{"id": "q086", "kind": "confuser", "type": "step", "text": "where do the jack stands go for a front brake job on the larch", "gold": ["front-brake-pads-larch#2"], "by": "author", "sub": "cross_vehicle"}
+{"id": "q087", "kind": "confuser", "type": "step", "text": "how worn can the front pads get on the tarn before they are done", "gold": ["front-brake-pads#4"], "by": "author", "sub": "cross_vehicle"}
+{"id": "q088", "kind": "confuser", "type": "step", "text": "what are the lug nuts torqued to on the larch", "gold": ["front-brake-pads-larch#7", "rear-brake-shoes#7"], "by": "author", "sub": "cross_vehicle"}
+{"id": "q089", "kind": "confuser", "type": "step", "text": "what size are the front slide pin bolts on the tarn", "gold": ["front-brake-pads#3"], "by": "author", "sub": "cross_vehicle"}
+{"id": "q090", "kind": "confuser", "type": "step", "text": "what's the slide pin bolt torque on the rear of the tarn", "gold": ["rear-brake-pads#6"], "by": "author", "sub": "front_rear"}
+{"id": "q091", "kind": "confuser", "type": "step", "text": "how thin can the rear pads get on the tarn", "gold": ["rear-brake-pads#4"], "by": "author", "sub": "front_rear"}
+{"id": "q092", "kind": "confuser", "type": "step", "text": "what do i hang the rear caliper from on the tarn", "gold": ["rear-brake-pads#3"], "by": "author", "sub": "front_rear"}
+{"id": "q093", "kind": "confuser", "type": "step", "text": "where do the jack stands go when the rear of the larch is up", "gold": ["rear-brake-shoes#2"], "by": "author", "sub": "front_rear"}
+{"id": "q094", "kind": "confuser", "type": "step", "text": "what's the torque on the transmission drain plug on the larch", "gold": ["transmission-fluid-service#3"], "by": "author", "sub": "same_part_other_job"}
+{"id": "q095", "kind": "confuser", "type": "step", "text": "what socket fits the engine oil drain plug on the larch", "gold": ["oil-change-larch#3", "oil-change-larch#1"], "by": "author", "sub": "same_part_other_job"}
+{"id": "q096", "kind": "confuser", "type": "step", "text": "how tight is the charge cable nut on the tarn alternator", "gold": ["alternator-replacement#5"], "by": "author", "sub": "same_part_other_job"}
+{"id": "q097", "kind": "confuser", "type": "step", "text": "what tool takes out the transmission drain plug on the larch", "gold": ["transmission-fluid-service#3", "transmission-fluid-service#1"], "by": "author", "sub": "same_part_other_job"}
+{"id": "q098", "kind": "confuser", "type": "hazard", "text": "where does used brake fluid go after a flush on the tarn", "gold": ["brake-fluid-flush#7", "shop-waste#3"], "by": "author", "sub": "same_part_other_job"}
+{"id": "q099", "kind": "confuser", "type": "step", "text": "how tight are the rear bleed screws on the tarn", "gold": ["brake-fluid-flush#4"], "by": "author", "sub": "two_values"}
+{"id": "q100", "kind": "confuser", "type": "step", "text": "what's the torque on the upper alternator bolt on the tarn", "gold": ["alternator-replacement#5"], "by": "author", "sub": "two_values"}
+{"id": "q101", "kind": "confuser", "type": "hazard", "text": "how much can the lift in bay 3 hold", "gold": ["lift-operation#5"], "by": "author", "sub": "two_values"}
+{"id": "q102", "kind": "confuser", "type": "step", "text": "what's the coldest the transmission pan can read for the level check on the larch", "gold": ["transmission-fluid-service#5"], "by": "author", "sub": "two_values"}
+{"id": "q103", "kind": "confuser", "type": "step", "text": "how tight are the battery hold-down nuts on the tarn", "gold": ["battery-replacement#5"], "by": "author", "sub": "two_values"}
+{"id": "q104", "kind": "confuser", "type": "step", "text": "how do i disconnect the battery before the alternator comes out on the tarn", "gold": ["alternator-replacement#2", "battery-replacement#2", "battery-replacement#3"], "by": "author", "sub": "cross_reference"}
+{"id": "q105", "kind": "confuser", "type": "step", "text": "how do the belt and battery cables go back on after the alternator on the tarn", "gold": ["alternator-replacement#6", "alternator-replacement#3", "alternator-replacement#2"], "by": "author", "sub": "cross_reference"}
+{"id": "q106", "kind": "confuser", "type": "step", "text": "how tight does the fill plug go back in after the level check on the larch", "gold": ["transmission-fluid-service#5", "transmission-fluid-service#4"], "by": "author", "sub": "cross_reference"}
+{"id": "q107", "kind": "confuser", "type": "hazard", "text": "can i use compressed air inside the vacuum enclosure", "gold": ["osha-brake-clutch-asbestos#4"], "by": "author", "sub": "synthetic_vs_real"}
+{"id": "q108", "kind": "confuser", "type": "hazard", "text": "what respirator do i need when i change the hepa vacuum filter", "gold": ["osha-brake-clutch-asbestos#4"], "by": "author", "sub": "synthetic_vs_real"}
+{"id": "q109", "kind": "confuser", "type": "hazard", "text": "do i need a respirator to clean brake parts on the tarn", "gold": ["front-brake-pads#8"], "by": "author", "sub": "synthetic_vs_real"}
+{"id": "q110", "kind": "unanswerable", "type": "other", "text": "what time does the parts store close", "gold": [], "by": "author", "sub": "off_topic"}
+{"id": "q111", "kind": "unanswerable", "type": "other", "text": "who won the game last night", "gold": [], "by": "author", "sub": "off_topic"}
+{"id": "q112", "kind": "unanswerable", "type": "other", "text": "what's the wifi password in the break room", "gold": [], "by": "author", "sub": "off_topic"}
+{"id": "q113", "kind": "unanswerable", "type": "other", "text": "how do i fill in my timesheet", "gold": [], "by": "author", "sub": "off_topic"}
+{"id": "q114", "kind": "unanswerable", "type": "other", "text": "can you tell my wife i'm running late", "gold": [], "by": "author", "sub": "off_topic"}
+{"id": "q115", "kind": "unanswerable", "type": "task", "text": "how do i replace the serpentine belt on the larch", "gold": [], "by": "author", "sub": "job_absent"}
+{"id": "q116", "kind": "unanswerable", "type": "task", "text": "how do i change the cabin air filter on the tarn", "gold": [], "by": "author", "sub": "job_absent"}
+{"id": "q117", "kind": "unanswerable", "type": "step", "text": "what's the wheel alignment spec for the tarn", "gold": [], "by": "author", "sub": "job_absent"}
+{"id": "q118", "kind": "unanswerable", "type": "task", "text": "how do i replace the wiper blades on the larch", "gold": [], "by": "author", "sub": "job_absent"}
+{"id": "q119", "kind": "unanswerable", "type": "task", "text": "how do i change a headlight bulb on the tarn", "gold": [], "by": "author", "sub": "job_absent"}
+{"id": "q120", "kind": "unanswerable", "type": "task", "text": "how do i bleed a hydraulic clutch", "gold": [], "by": "author", "sub": "job_absent"}
+{"id": "q121", "kind": "direct", "type": "task", "text": "what are the steps for the coolant drain and refill on the tarn", "gold": ["coolant-drain-refill#1"], "by": "author", "job": "coolant-drain-refill"}
+{"id": "q122", "kind": "direct", "type": "task", "text": "walk me through the brake fluid flush on the tarn", "gold": ["brake-fluid-flush#1"], "by": "author", "job": "brake-fluid-flush"}
+{"id": "q123", "kind": "direct", "type": "task", "text": "take me through the alternator replacement on the tarn", "gold": ["alternator-replacement#1"], "by": "author", "job": "alternator-replacement"}
+{"id": "q124", "kind": "direct", "type": "task", "text": "what are the steps to replace the front brake pads on the larch", "gold": ["front-brake-pads-larch#1"], "by": "author", "job": "front-brake-pads-larch"}
+{"id": "q125", "kind": "direct", "type": "task", "text": "walk me through the oil and filter change on the larch", "gold": ["oil-change-larch#1"], "by": "author", "job": "oil-change-larch"}
+{"id": "q126", "kind": "direct", "type": "task", "text": "what are the steps for the transmission fluid drain and fill on the larch", "gold": ["transmission-fluid-service#1"], "by": "author", "job": "transmission-fluid-service"}
+{"id": "q127", "kind": "direct", "type": "task", "text": "how do i replace the rear brake shoes on the larch start to finish", "gold": ["rear-brake-shoes#1"], "by": "author", "job": "rear-brake-shoes"}
+{"id": "q128", "kind": "direct", "type": "task", "text": "walk me through the engine air filter replacement on the larch", "gold": ["engine-air-filter#1"], "by": "author", "job": "engine-air-filter"}
+{"id": "q129", "kind": "paraphrase", "type": "step", "text": "why does the second piston pop when i squeeze only the first on the larch", "gold": ["front-brake-pads-larch#5"], "by": "author"}
+{"id": "q130", "kind": "paraphrase", "type": "train", "text": "can i reuse the pad sensor after the dash lamp lit up on the larch", "gold": ["front-brake-pads-larch#10"], "by": "author"}
+{"id": "q131", "kind": "paraphrase", "type": "train", "text": "what happens if i leave the worn rings on the filter cap on the larch", "gold": ["oil-change-larch#8"], "by": "author"}
+{"id": "q132", "kind": "paraphrase", "type": "step", "text": "which corner gets done last when flushing the brakes on the tarn", "gold": ["brake-fluid-flush#3"], "by": "author"}
+{"id": "q133", "kind": "paraphrase", "type": "train", "text": "how often does the brake fluid get swapped on the tarn", "gold": ["brake-fluid-flush#8"], "by": "author"}
+{"id": "q134", "kind": "paraphrase", "type": "step", "text": "how do i burp the cooling system on the tarn", "gold": ["coolant-drain-refill#4"], "by": "author"}
+{"id": "q135", "kind": "paraphrase", "type": "train", "text": "can i run straight antifreeze in the tarn", "gold": ["coolant-drain-refill#8"], "by": "author"}
+{"id": "q136", "kind": "paraphrase", "type": "train", "text": "what number on the meter tells me the tarn alternator is dead", "gold": ["alternator-replacement#9"], "by": "author"}
+{"id": "q137", "kind": "paraphrase", "type": "train", "text": "how long does an airbox filter last on the larch if i drive gravel roads", "gold": ["engine-air-filter#6"], "by": "author"}
+{"id": "q138", "kind": "paraphrase", "type": "train", "text": "does backing up take up the slack in the rear drums on the larch", "gold": ["rear-brake-shoes#10"], "by": "author"}
+{"id": "q139", "kind": "paraphrase", "type": "train", "text": "what's the harm in topping off the oil tank with old coolant", "gold": ["shop-waste#7"], "by": "author"}
+{"id": "q140", "kind": "paraphrase", "type": "train", "text": "what keeps a raised car from sinking if the hoist loses oil", "gold": ["lift-operation#7"], "by": "author"}
+{"id": "q141", "kind": "paraphrase", "type": "task", "text": "what has to happen before we lock up tonight", "gold": ["shop-safety#6"], "by": "author"}
+{"id": "q142", "kind": "paraphrase", "type": "step", "text": "how heavy is the tarn battery", "gold": ["battery-replacement#4"], "by": "author"}
+{"id": "q143", "kind": "paraphrase", "type": "hazard", "text": "what stops the tarn moving while the back end is up", "gold": ["rear-brake-pads#8", "rear-brake-pads#2"], "by": "author"}
+{"id": "q144", "kind": "paraphrase", "type": "step", "text": "why keep an eye on the brake fluid level when squeezing the front caliper on the tarn", "gold": ["front-brake-pads#5"], "by": "author"}
+{"id": "q145", "kind": "paraphrase", "type": "step", "text": "does a single service renew all the transmission fluid on the larch", "gold": ["transmission-fluid-service#1"], "by": "author"}
+{"id": "q146", "kind": "paraphrase", "type": "step", "text": "how do i bring a car back down off the hoist", "gold": ["lift-operation#4"], "by": "author"}
+{"id": "q147", "kind": "paraphrase", "type": "train", "text": "are modern brake pads free of asbestos", "gold": ["osha-brake-clutch-asbestos#2", "osha-brake-clutch-asbestos#1"], "by": "author"}
+{"id": "q148", "kind": "paraphrase", "type": "step", "text": "how many bolts hold the belly pan on the larch", "gold": ["oil-change-larch#2"], "by": "author"}
+{"id": "q149", "kind": "paraphrase", "type": "step", "text": "which way round does the larch airbox filter sit", "gold": ["engine-air-filter#3"], "by": "author"}
+{"id": "q150", "kind": "paraphrase", "type": "step", "text": "the rear drum is seized on the larch what now", "gold": ["rear-brake-shoes#3"], "by": "author"}

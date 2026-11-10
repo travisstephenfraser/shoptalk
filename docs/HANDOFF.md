@@ -1,336 +1,157 @@
-# Delightfully.ai — macOS Actions preparation; Linux r10 delivery still paused
+# Delightfully.ai voice Q&A spike: milestone 2 built up to the split, Travis away, every open step is a teammate's
 
-_Last updated: 2026-11-04, user-approved inline macOS packaging/CI preparation._
+_Last updated: 2026-10-16 19:05 PDT on Travis's laptop. Supersedes: none.
+Audience: a teammate picking this up while Travis is away, or anyone cloning or forking the repo. Pick-up notes._
 
-## Current state — start here
+_This file keeps one name and is rewritten in place whenever the state changes. It is never appended to and never copied to a dated file._
 
-The user requested a **full Apple Silicon macOS app/DMG via GitHub Actions** and
-approved implementation in both existing checkouts, preserving local work and
-initially leaving changes uncommitted. The user subsequently requested drafted
-messages and local commits for the macOS work only; earlier citation runtime/test
-edits and detailed local investigation/pause notes remain unstaged. This is a
-separate bounded task, **not a restart of the paused Linux r10 desktop build**.
-No Mac build or workflow dispatch has run;
-no Mac artifact/GUI/audio/live-provider acceptance is established.
+## Pick up here
 
-- The backend macOS commit has parent
-  `3f7ee41133906f2d08b2b119f457e57a2d33546b`, on `uv-fastapi`.
-  Existing citation diagnostic edits are preserved, unstaged. Backend commit changes are
-  `scripts/package_backend.py`, `packaging/backend.spec`,
-  `tests/test_package_backend.py` and current documentation only. Pipeline,
-  provider/model/prompt/corpus/protocol behavior is unchanged by this task.
-- The desktop macOS commit has parent
-  `2791ffc249f3370ba070090ad7e71f72c38d6060`, on `poc` (newer than
-  the paused handoff's `7e15253`; no branch was switched). New manual
-  workflow `.github/workflows/build-macos.yml` builds a native arm64 backend and
-  ad-hoc-signed desktop `.app`/DMG; no Developer-ID signing/notarization. Targeted
-  staging, manifest, macOS configuration and native-test portability changes are
-  included in the user-requested local commit. Existing untracked resume
-  documents/paused plan are preserved.
-- Backend packaging now accepts only Linux/x86_64 and Darwin/arm64, refuses
-  existing output directories and inventories Mac framework symlinks separately
-  with escape/dangling/cycle guards. Linux manifests stay compatible. The Mac
-  desktop override copies whole backend/notices directories, preserving links;
-  actual DMG verification rejects changed resources, target/architecture mismatch
-  or absent microphone purpose text. No integrity/signing exception is waived.
-- Fresh commit preflight: the exact staged macOS-only backend snapshot passes
-  **204 tests / 21.833 s / OK**; the working tree with preserved earlier citation
-  diagnostics passes **205 / 22.405 s / OK**, no skips. The earlier preparation's
-  205 / 22.765 s is working-tree evidence, not the committed snapshot's count.
-  **73 Vitest + 12 Node script groups** pass (one Node group runs **6 Python
-  package fixtures**); Svelte check zero errors/warnings; **31 default Rust +
-  5 desktop-feature lib tests, one shared = 35 unique**, Clippy/fmt pass. Python
-  Ruff/Ty LSP has no errors/warnings (two cleanup-flow hints); Rust LSP zero
-  diagnostics on the changed tests. All commands run on Linux with existing tools.
-- Existing staged Linux r10 manifest SHA256 remains
-  `446cb92191a2f3a72d817e762a02730b08b66016283393c46f3ac0abc2b80629`;
-  all **240 file hashes** rechecked unchanged. No backend/package rebuild,
-  restaging, installation, app restart, model inference/download, global install,
-  paid/model/vendor/evaluation call or CI dispatch. The subsequent local staging/
-  commits are user-requested; no push is authorized or performed.
-- Native Mac verification is still open. Workflow YAML/basic structure/action
-  pins and Bash syntax were checked; actionlint/full JSON Schema validation were
-  unavailable, not silently treated as passing. Framework/signature/DMG behavior,
-  macOS 14 compatibility (runner uses 15), physical GUI/microphone, live generated
-  PASS, independent review and legal/research gates remain unverified.
+- **Travis is away from 2026-10-16** (travelling; return date not recorded here). Nothing waits on him. Every step below is open to any teammate with repo access, and where [`how-to-help.md`](how-to-help.md) says "send it to me", read [While Travis is away](#while-travis-is-away).
+- **First action:** `git switch milestone-2 && .venv/bin/python -m evals.m2_check` (after the setup under Run). It should print `corpus: 131 chunks`, two tables, and four unticked boxes. Those four boxes are the work that is left.
+- **Human-only steps,** all needed before milestone 2 can close, any teammate:
+  - The group answers the four questions under Open questions and sets the date by which teammate questions are due. Travis drafted them with the brief on 2026-10-11; if the brief never reached the group chat, share `how-to-help.md` there first.
+  - Someone supplies a word that picks 20 answer labels, and reads those 20.
+  - Someone supplies a second word that locks the test set.
+  - Someone checks 8 answers against the OSHA PDF.
+  - Someone records 10 spoken questions.
+- **Rules while several people share the branch:**
+  - Claim a step in the group chat before starting it. The lock runs once: a second run with another word makes a different test set.
+  - Work on `milestone-2`, and `git pull --rebase` right before every push.
+  - A change to `README.md`, `CLAUDE.md` or `docs/` is committed on `milestone-2` and cherry-picked to `main`, so the two copies stay identical.
 
-### Next step for macOS — requires authorized publication and a manual run
+## While Travis is away
 
-Read desktop `docs/macos-build.md` and the plan
-`docs/superpowers/plans/2026-11-04-macos-arm64-actions-build.md`. Coordinate
-publication of both source revisions; backend pushes still need Travis's explicit
-request. Desktop Actions needs **`BACKEND_REPO_TOKEN`**, read-only Contents access
-to the private backend repository. A full backend commit SHA is required at manual
-workflow dispatch. No model or Apple secrets are needed. Private macOS Actions can
-consume billed minutes. Source edits here are not automatically available to CI.
-Do not dispatch/push merely because this handoff names the steps.
+The brief routes every job through Travis. Who takes his part now:
 
-The old Linux delivery pause and all consumed live-call permissions remain in
-force. Paid credit/citation failures are unresolved; their newer detailed local
-notes remain unstaged and are not part of this macOS-only commit. A Mac build
-does not fix them or renew any old allowance. Local details/rulings are in the desktop's
-ignored `.superpowers/sdd/2026-11-04-macos-arm64-actions-build/progress.md`.
+| Job | Travis's part, now done by | Watch for |
+|---|---|---|
+| A. Write questions | Whoever claims step 2 collects them and adds them to the pool | That person labels the rows from `corpus/`, so the writers must not be the one who adds them |
+| B. Check 20 answers | The checker, alone: choose a word, run `.venv/bin/python -m evals.m2_check --sample <word>` once, read the 20 | Rerunning with other words until the set looks easy defeats the check. Record verdicts as given, before any fix (step 3) |
+| C. Record questions | Whoever records keeps the audio on their own machine | The brief promises the audio goes to no AI service. `evals/spoken/*.wav` and `*.webm` are gitignored; commit only `manifest.jsonl` |
+| Anchor check | Any teammate, under their own name in `checked_by` | A row that fails is rewritten or dropped, then checked again from the start |
 
----
+## What this is
 
-## Historical committed handoff — 2026-10-29
+A side experiment for CS 160 Team 20. A worker with busy hands asks a question aloud and gets a short answer drawn only from a shop's own documents. Milestone 2 builds a harder test than milestone 1 had: 131 passages and 175 questions, with 100 held back so that later tuning cannot fit the answers.
 
-# Delightfully.ai — teammate README reorganized; source/packages unchanged
+**Scope:** this repo only. Background and milestone 1 are in the README. The team's idea-selection documents live in the team's Google Doc.
 
-_Last updated: 2026-10-29 PDT, for the documentation-only README reorganization, stack explanation and quick start._
+## Status
 
-## Current state — start here
+- **Git:** two branches, both pushed with this update. `main` holds milestone 1 and the milestone 2 plan (HEAD `9881099` before this update). `milestone-2` holds the milestone 2 work on top of it (HEAD `1f45f83` before this update). The two branches carry identical copies of `README.md`, `CLAUDE.md` and everything in `docs/`. Uncommitted: clean.
+- **This file:** tracked, on both branches, in a private repo. Anyone with access sees it. Access: four members have write; the fifth has an invite re-sent on 2026-10-16.
+- **Tests:** `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -t .` on `milestone-2`: 160 tests, OK, 1 skipped (2026-10-16 18:55). The skipped test checks the lock, which does not exist yet. On `main`: 79 tests, OK (2026-10-16).
+- **Live surface:** none. Nothing is deployed.
+- **Environment:** macOS, Python 3.14 in `.venv` (3.12 also works). Secrets live in `.env`, which git ignores; milestone 2 needs none. Not in git: `data/` (rebuilt on every run), audio under `evals/spoken/`, and the build log under `.superpowers/` (its decisions are repeated below).
 
-The user requested a concise, non-technical introduction comparing this branch
-with `main`, with the remaining README content moved elsewhere. Follow-up requests
-add a plain-language stack/dependency explanation and a quick start:
+## Verify on pick-up
 
-- Root [`README.md`](../README.md): teammate introduction, local-main comparison,
-  stack overview distinguishing runtime, test/build and indirect dependencies, and
-  uv setup/offline-test commands. The quick start assumes this branch is already
-  checked out and points to the separate desktop project for the interface.
-  No dependencies were added or changed by these documentation edits.
-- [`backend-guide.md`](backend-guide.md): the former current technical section,
-  including setup/build commands, provider configuration and limitations.
-- [`historical-readme.md`](historical-readme.md): the earlier milestone-1/2 README,
-  with results, limitations, plans and historical commands preserved.
-- Relative links were rebased for the moved documents; `CLAUDE.md` points to their
-  new locations. Commands in the guides still assume the repository root.
+```bash
+git switch milestone-2 && git log --oneline -1          # expect: a commit about the handoff, or later
+shasum -a 256 corpus/sources/osha-shib-072606.pdf       # expect: e1d617cf6a59... (the file OSHA published)
+.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -t . 2>&1 | tail -1
+                                                        # expect: OK (skipped=1)
+wc -l < evals/pool.jsonl                                # expect: 175, until the split is locked
+.venv/bin/python -m evals.m2_check | sed -n '3p'        # expect: top 1 56/140 = 40%
+```
 
-This is documentation only, not a new implementation, test run, review, build or
-research result. The pre-existing local `pyproject.toml` change is not part of this
-work and is preserved. No commit, push, deployment, paid call or download is
-included. The implementation/review/package checkpoint below is unchanged; its
-recorded test results are not newly rerun evidence for this documentation change.
-Local Python documentation checks confirmed full moved-content retention, the
-verbatim historical handoff block, 52 resolving relative links/anchors, unchanged
-branch/HEAD/index and the preserved `pyproject.toml` edit. The stack follow-up was
-checked against `pyproject.toml`, `uv.lock`, source imports and main's Flask
-placeholder; file hashes confirmed dependency files and moved guides unchanged.
-Quick-start flags were checked with `uv sync --help` / `uv run --help`; Python
-requirements, default test dependencies and desktop-owned startup were checked
-against project configuration and source. `git diff --check` passed. No dependency
-sync, app launch, model download or backend test run was performed for these
-documentation-only changes.
+All are read-only except `m2_check`, which rewrites `data/m2.db`. If `evals/pool.jsonl` is gone and `evals/split.lock.json` exists, the split has been locked since this was written: trust that, and fix this file.
 
-The remaining independent review **ran** against the requested committed code and
-returned **BLOCK**, not acceptance. It found a surviving numeric/citation-boundary
-P1 and stale desktop README artifact identities/count (P2). The user then requested
-“apply fixes”, then **“make commits”** after reviewing the two drafted messages.
-The bounded inline source/documentation follow-up is recorded in those local
-commits, with regression-first evidence. Its pre-commit verification passed
-**198 offline backend tests**, no skips. No new independent acceptance or packaged
-verification is claimed; a local commit does not overturn the review's BLOCK.
+## Dates and deadlines
 
-- Backend: `/home/ktsg/school/cs160/final-project/cs160-delightfully-ai`, branch
-  `uv-fastapi`. The source follow-up commit is
-  **`99720a78ccc058a568f6d4723d8f95473be342fb`**, parent
-  **`1267f61edca5ec2b45f6a2faa2bd66cc5a9014d3`**. Title:
-  `fix: enforce full-source token coverage in numeric citations`.
-  Earlier original commit `fb8808a5c2580b05eebc2854970131fdd7146c18` is preserved.
-- Desktop: sibling `/home/ktsg/school/cs160/final-project/delightfully-desktop`,
-  branch `poc`, documentation follow-up
-  **`deab74f7a1f4ccb3b7b1950cbf9dd0bad7f8976f`**, parent
-  **`f7aa167bf95bc733b49cedb931280c385f2d528a`**; original `60108f9` remains.
-- Both checkouts were clean before the source follow-up. Earlier original/fix
-  commits remain unchanged. The user explicitly authorized staging/local commits
-  for that follow-up only; no branch switch/reset/clean/stash/amend/push/deploy,
-  and no further automatic commits. No other workers own either tree;
-  generated/private artifacts stay ignored.
-- The source follow-up changed `app/checks.py`, regressions in `tests/test_checks.py`
-  and `tests/test_pipeline.py`, and contract/README/CLAUDE/verification/plan/single
-  HANDOFF state. Its desktop changes were README and verification documentation
-  only; no desktop runtime, tests, configuration or resource changes. The later
-  README reorganization described above changes documentation only.
-- Read `../AGENTS.md`, `CLAUDE.md`, [backend guide](backend-guide.md), current
-  verification documents, [protocol contract](poc-contract.md), and the follow-up
-  section in the saved [Opus fix plan](superpowers/plans/2026-10-28-opus-adversarial-fixes.md).
-  Do not restart old automatic implementation/foundation workflows.
+- **2026-10-16:** Travis away from today; return date not recorded here.
+- **About 2026-10-21:** the team picks its final idea (inferred from the course schedule; confirm). Whether the spike continues depends on it.
+- **2026-10-23:** the re-sent repo invite expires if not accepted. GitHub invites last 7 days; Travis, as owner, is the only one who can re-send it.
+- **No date yet** for teammate questions. They must arrive before the lock, so the lock waits for that date.
+- **Waiting since 2026-10-11:** the group's answers, the two words, the label check, the anchor check and the recordings.
 
-**Important artifact boundary:** immutable backend **r9 and the existing desktop
-package do not contain this new citation-boundary fix**. They are unchanged,
-previously verified artifacts with the pre-follow-up implementation. Do not claim
-that current source matches their bytecode or that their prior smoke evidence
-verifies the source follow-up. No rebuild/staging/install/smoke was performed.
+## Shipped
 
-## Independent review and corrected findings
+On `milestone-2`:
 
-One native reviewer used the approved exact model `openrouter/openai/gpt-6.1-sol`.
-No CLI/model fallback, new implementation workers or review loop was launched.
-Its tools were read/search-only; the supervisor supplied complete committed diffs
-and initial/final ref/parent/branch/clean-status snapshots. Reviewer source analysis
-is independent; Git capture is supervisor evidence. The reviewer ran no commands,
-tests, API calls, GUI, model inference or fixes.
+- 131 passages in 16 documents: 15 invented, across two fictional vehicles, plus one real OSHA bulletin that a test holds equal to its source.
+- A 175-question pool: 25 from milestone 1 and 150 new, 79 of them written blind by a local model that saw only titles and headings.
+- The paraphrase rule, the salted split and the lock. The split and lock are code only; they have not been run.
+- `evals/m2_check.py`, a free check: keyword difficulty, a hash-picked label sample, and what is still owed.
+- 8 anchor questions on the OSHA bulletin, each with a quote and a page.
 
-Full review report:
-`/home/ktsg/.pi/agent/sessions/--home-ktsg-school-cs160-final-project-cs160-delightfully-ai--/subagent-artifacts/outputs/1a70417a-27f8-4483-9253-892577e3c6b4/reviews/gpt-6.1-sol-final-committed-opus-fixes-review.md`.
-Supervisor-supplied diff/metadata artifacts:
-`/tmp/delightfully-final-review-1a70417a-cKXNAT/` (temporary, not durable authority).
+On both branches: this handoff, and the brief for teammates.
 
-### P1 — surviving B-P1-1 / complete-identifier B-P2-4
+## Findings of record
 
-A valid citation could select only `4 quarts` from inside source `4.4 quarts`,
-or `12` from `M12`, so tokenizing the sliced evidence manufactured a matching
-shorter atom. The in-memory pipeline regression reproduced a wrong `9 ft-lb`
-answer becoming PASS from a valid suffix citation inside fictional `7.9 ft-lb`.
+Keyword search alone, on questions that have an answer, vehicle word removed:
 
-`app/checks.py` now tokenizes the **full original source**, requiring a supporting
-citation range to cover the entire numeric/identifier atom and any unit supplied
-by the answer. A bare atom may omit the source unit when the answer omits it.
-Citation text/ranges and wire fields remain exact and unchanged. Each contributing
-native block still needs its own complete supporting evidence, in citation/quantity
-order; partial spans cannot assemble a new atom/unit or borrow another block's
-support. Finite numeric/context grammar remains conservative, not universal NLP
-or safety certification.
+| | Milestone 1 (20 questions, 41 passages) | Pool (140 questions, 131 passages) |
+|---|---|---|
+| Right passage is the top hit | 17 of 20 (85%) | 56 of 140 (40%) |
+| Right passage is in the top 12 | 20 of 20 | 116 of 140 (83%) |
+| Same, paraphrases only | | 43 of 63 (68%) |
 
-Three new checks tests cover eight invalid decimal/code/sign/unit slices, six
-complete narrow-citation controls, and native-block/partial-citation isolation.
-One in-memory real-pipeline/FTS/logging regression proves two blocked drafts,
-FAIL/verbatim source, no verifier submission and retained usage. No external
-model/provider is used by these regressions.
+- The classifier can only pick from the top 12, so about a third of paraphrases are lost before it runs. A single Claude prompt over the whole corpus has no such limit.
+- The paraphrase rule is strict: 38 of 207 answerable blind questions pass it, and 7 of milestone 1's 10 paraphrases fail it.
+- Milestone 1 (2026-10-08): the classifier picked right 19 of 20, and so did one Claude prompt over all 41 passages.
+- No model has been run on the new questions.
 
-### P2 — desktop README identity/count inconsistency
+## Key decisions (do not relitigate)
 
-The desktop README section now names the **final supervisor** desktop deb/build
-manifest hashes below and **35 unique Rust tests**, not the earlier worker
-package/count. No rebuild is needed to correct the prose; the backend follow-up
-still requires a future separately authorized package revision to be distributed.
+- **The split is salted with a word given after the questions are final,** because a split by question id alone lets the author work out the test set while writing.
+- **Every question about one vehicle's document names the vehicle,** because nothing in the pipeline knows which car is in the bay. Unanswerable questions name one just as often, or the word itself would give the answer away.
+- **The exempt word list is kept by hand and has no verbs,** because most part names appear only in passage text, and a word that is both a part and an action (`lift`, `bleed`) would let copied questions pass.
+- **A question two jobs both answer has both passages as right** ("how do I check the level on the Larch": oil or transmission), because either is a right passage for the question as asked. About a dozen rows.
+- **A blind question that repeats an earlier one in other words is a duplicate,** because near-copies on both sides of the split would leak.
+- **The OSHA PDF is the copy fetched on 2026-10-09,** because the site refused a scripted download on 2026-10-11. Its hash is pinned in a test.
+- **Shared docs are kept identical on both branches,** so merging `milestone-2` into `main` will not conflict on them. A docs change is committed on the branch and cherry-picked to `main`.
 
-### Follow-up exit correction
+## Dead ends (do not retry)
 
-The reviewer inspected the final registered Tauri ExitRequested/Exit callbacks,
-Acquire/Release completion signal, background cleanup and
-`completed_cleanup_allows_the_follow_up_exit_request`. It found that duplicates
-wait during cleanup and the follow-up exit is allowed after completion. This is
-source/regression quality evidence, not actual GUI/window-close execution. No
-additional exit or desktop runtime changes were made in this follow-up.
+- **More blind batches.** Three were run; the second and third mostly repeated the first (234 duplicates in 576 lines). The writer refuses a fourth.
+- **Loosening the paraphrase rule or the exempt list to get more paraphrases.** That tunes the instrument to the result.
+- **Plain `pdftotext` on the bulletin.** It interleaves the two columns. The stored text was extracted one column at a time.
+- **`curl` against osha.gov.** HTTP 403.
 
-Other original corrections were supported at source/regression-inspection level;
-the full review and both verification matrices preserve their individual IDs.
-The earlier Opus HTTP402/native-unavailable statements describe history: native
-GPT-6.1-sol review has now completed, but its BLOCK verdict is not retroactively
-converted into acceptance by these supervisor fixes.
+## Next steps
 
-## Recorded source-follow-up verification (not rerun for README reorganization)
+Any teammate can take any step; claim it in the group chat first.
 
-Selected existing interpreter: CPython **3.13.15**, SQLite **3.53.1**, FTS5 checked.
-No dependency installation/sync or vendor keys required.
+1. **Group input.** Answer the four Open questions; set the due date for teammate questions. Done when the answers are in the group chat and the date is written under Dates and deadlines here.
+2. **Teammate questions, if any arrive.** Add a writer label for them in `evals/questions.py` (`BY`) and to the quotas in `tests/test_sets.py`, then add the rows to `evals/pool.jsonl`. Done when the suite passes with them in. Must precede step 4.
+3. **Label check.** `.venv/bin/python -m evals.m2_check --sample <word>`; record the verdicts as given in `evals/label_check.json` (format in Task 8, Step 7 of the plan, with your name in `by`), fix wrong labels in `evals/pool.jsonl`, commit. Done when `m2_check` ticks the first box.
+4. **Lock.** `.venv/bin/python -m evals.split <second word>`, only after step 3 is committed, and by one person. Done when it prints `locked:` with 100 test rows and the suite shows no skips.
+5. **Anchor check.** Compare each row of `evals/anchor.jsonl` with `corpus/sources/osha-shib-072606.pdf`; add `checked_by` and `checked`. Done at `8 of 8`.
+6. **Recordings.** Ten questions from `evals/spoken/TITLES.md`, plus `evals/spoken/manifest.jsonl`. Done at `10 of 10`.
+7. **Write-up.** Task 11 of the plan: README and `CLAUDE.md`. Done when `m2_check` exits 0 and the README no longer calls milestone 2 a plan.
 
-| Command/check | Actual result |
-| --- | --- |
-| `.venv/bin/python -W error::ResourceWarning -m unittest tests.test_checks tests.test_pipeline.PipelineTests.test_mid_token_citation_is_blocked_before_semantic_verification` before runtime fix | **RED: 18 tests, 9 failures**, no errors; eight valid citation-slice subcases plus pipeline PASS instead of FAIL |
-| `.venv/bin/python -W error::ResourceWarning -m unittest tests.test_checks tests.test_pipeline` after fix | **44 tests / 0.742 s / OK** |
-| `.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -t .` | **198 tests / 21.261 s / OK**, no skips (fresh pre-commit run; prior post-format run 21.791 s) |
-| Configured Ruff/Ty LSP on the three changed Python files | Ruff 0 diagnostics; Ty 0 errors/warnings, six unused test-fixture-parameter hints |
+## Open questions
 
-Ruff/Ty CLI checks and `ruff format --check` pass on all three changed Python
-files; `git diff --check` passes in both repositories. Two initial wrapping-only
-Ruff findings were corrected before the final full suite/diagnostics. Exact
-commands/results are recorded in `docs/verification.md`.
-These are offline tests with in-memory/loopback fake boundaries and disposable
-data, not live application API or evaluation calls. Desktop suites, builds,
-packaged/native-host/audio/GUI smokes and old completed workflows were not rerun.
+The four put to the group, which the group now answers without Travis:
 
-## Existing artifacts — unchanged, pre-citation-boundary follow-up
+- Keep building now, pause until the final idea is chosen, or drop it?
+- Who can spare 15 minutes to write questions, check labels or record audio?
+- Should the next round go after the simplest thing that works for a demo, the safety angle (it cannot make up a number), or measure both first?
+- Stay with the auto shop as the example, or switch to whichever group the team can interview and observe?
 
-| Item | Existing identity |
-| --- | --- |
-| Backend manifest | `/home/ktsg/.local/share/delightfully-poc/artifacts/backend-application-linux-x86_64-r9/manifest.json` |
-| Backend manifest SHA256 | `2afdb73a881908f5f97e0bd21c9b299bcb52f9877b0eed07a7924a4345d0e355` |
-| Backend executable SHA256 | `19f94bef4d3b35a2144030a3f10bc9c2b11bc6f8b3a55b831046ea766a616a99` |
-| Whole backend onedir | Adjacent `dist/delightfully-backend/`, 240 files; complete `_internal/` mandatory |
-| Desktop executable | `../delightfully-desktop/src-tauri/target/release/delightfully-desktop`, SHA256 `236bc6ab29c5a49a9fb5e32c8de814d3be42931ff44f5ebd82c5fa077a622126` |
-| Desktop deb | `../delightfully-desktop/src-tauri/target/release/bundle/deb/Delightfully POC_0.1.0_amd64.deb`, SHA256 `afc31560b28955e037312ca6071d51d735c4c0ce05769ad5c95f49a7a787e76f` |
-| Desktop build manifest | `../delightfully-desktop/src-tauri/target/release/build-manifest.json`, SHA256 `e062e7b98b16bd6d2ccfd1bf7aa13d293549d282f5ffc0f6f9a3c22f9bdb65e7` |
+## Related records
 
-Prior recorded r9 evidence: 194 offline tests; 54 Vitest + 5 script tests, 35 unique
-Rust tests, 4 browser/mock E2Es; read-only extracted 240 backend paths + manifest,
-878 notices and 50 public build inputs; bytecode/source identity **at that earlier
-checkpoint**; real Rust-host default/model-present synthetic non-speech rejection,
-ready-only stdout, normal stop/reap and parent SIGKILL/EOF. These checks were not
-repeated or relabelled as proof of the new source. Both repositories' verification
-documents retain the actual historical commands, hashes, limits and findings.
+- Plan: [`superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md`](superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md). Tasks 1 to 7 are done, 8 is half done, 9 and 10 wait on people, 11 is not started. Where a step says "Travis", read "whoever claimed it".
+- Design: [`design.md`](design.md). Background: [`../README.md`](../README.md). Rules for AI coding sessions: `CLAUDE.md`.
+- Brief for teammates: [`how-to-help.md`](how-to-help.md). The PDF of it is on Travis's laptop, not in the repo.
+- The build log is in `.superpowers/`, which git ignores, so it exists only on Travis's laptop.
 
-Existing approved model remains outside Git/package:
-`/home/ktsg/.local/share/delightfully-poc/models/ggml-base.en.bin`, SHA256
-`a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002`,
-147,964,211 bytes, upstream revision `5359861c739e955e79d9a303bcbc70fb988958b1`.
-It was not loaded, copied, provisioned or downloaded for this follow-up.
+## Run / test / deploy
 
-## Spending, privacy and remaining gates
+```bash
+git clone git@github.com:travisstephenfraser/cs160-delightfully-ai.git
+cd cs160-delightfully-ai && git switch milestone-2
+python3 -m venv .venv                                   # Python 3.12 or newer; nothing to install
+.venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -t .
+.venv/bin/python -m evals.m2_check                      # free: no model, no keys
+```
 
-- **ZERO new application/vendor/eval calls.** Historical spend remains **USD
-  0.000413734 actual / six attempts / USD 0.06 conservative reservation**. Paid
-  calls stay stopped; unused historical authorization is not new permission.
-  Review-provider quota is separate; no billing/key/limit changes occurred.
-- Never read/print `.env`, credentials, held-out text or real worker audio. No
-  uploads, new models/browser/global installs, deployment or research integration.
-- Preserve exact direct Jev `jev-1.13.0`, OR request `typesafe/jev-1.13` / expected
-  `typesafe/jev-1.13-20260917`, direct Claude pin, and separately approved mutable
-  `anthropic/claude-haiku-5.5` OR alias. No normalization/fallback/substitution.
-- Synthetic corpus values are invented. Citation/source/automated verification
-  does not make them real maintenance guidance or safety certification.
-- User authorized these two fixes and subsequently the two drafted local commits,
-  not automatic new review/build/live loops or further commits. If requested,
-  obtain fresh independent review of this follow-up. A
-  future package needs the next unused immutable outside-checkout revision and
-  complete staging/integrity verification; never overwrite r9 or older builds.
-- Physical GUI/Tauri IPC/microphone/consented speech/window close, macOS/Metal and
-  other-Linux portability remain unverified. Historical normal live FAIL and
-  unreached verifier cause/compatibility remain unresolved. No offline fix is a
-  live-success claim.
-- Seven upstream notice-file gaps/legal redistribution audit remain open; unsigned
-  uninstalled packages are not release clearance. Existing Rust/frontend LSP gaps
-  are not closed by Python diagnostics or historical CLI checks.
-- Original human research/consent/labels/recordings/split/freeze/grading and shared
-  branch coordination remain separate. No research payloads or results changed.
+Do not run `python -m evals.blind`, edit a blind question's text, change a milestone 1 corpus file, or change `evals/exempt.txt` to make a row pass. If you will write questions for the test set, do not open `corpus/` first. After the lock, do not open `evals/questions.test.jsonl` or the two `evals/blind_*.jsonl` files.
 
-## Historical research block (verbatim retained from pre-existing local handoff)
+## Changelog
 
-## Original milestone-2 research work: historical recorded state
-
-The previous handoff, dated 2026-10-16, recorded milestone 2 on the separate `milestone-2` branch:
-
-- 131 passages in 16 documents: 15 synthetic documents plus a real OSHA bulletin with pinned source provenance.
-- A 175-question pool, including 25 milestone-1 rows, with 79 new questions written blind by a local model.
-- Paraphrase checks and a salted split/lock implementation; the split had not been locked.
-- `evals/m2_check.py`, a free keyword/status/sample check, and 8 source-anchor questions.
-- Human label checks, the split word/lock, source-anchor review, and 10 recordings remained outstanding.
-- Historical tests: 160 tests with one skip on milestone-2, and 79 tests on main. **Not rerun in this session.**
-
-The current local remote-tracking tree has been inspected by filename, not by reading held-out questions. Do not assume human steps are still incomplete without checking the actual artifacts on an authorized pickup; do not assume they have been completed either.
-
-### Historical findings, not current results
-
-The recorded keyword-only check on the pre-split pool, with vehicle words removed, found the correct passage in the top 12 for 116/140 answerable rows, including 43/63 paraphrases. Milestone 1 recorded 20/20 top-12 recall on its smaller set and Jev picking correctly on 19/20 answerable rows. These are synthetic/small, corpus-author-labeled engineering results with substantial authorship limitations, not real-world safety or user evidence. Preserve the original result files and denominators; do not reuse the numbers as newly verified claims.
-
-## Consolidated research-closure checklist
-
-These steps remain separate from application implementation. Any teammate with access may take an appropriate human step after coordinating ownership; do not make all coding wait for Travis or fabricate his participation.
-
-1. **Coordinate the shared branch and team input.** Claim a step in the group chat before editing shared research artifacts. Confirm the team's remaining questions and the deadline for teammate-authored questions. The user's instruction to continue this POC does not settle the team's real user group or research direction.
-2. **Teammate questions, if collected.** Writers see only allowed titles/headings; someone else labels against the corpus. Preserve writer labels/quotas and do not rewrite blind text to make it pass. Must precede the lock.
-3. **Human label sample.** On the appropriate coordinated research branch, run `python -m evals.m2_check --sample <human word>` once. Record the 20 verdicts as originally given, with attribution, before fixing labels. Rerolling for a convenient sample defeats the check.
-4. **Lock once.** Only after the prerequisites and required recorded review, use the second human-supplied word with `python -m evals.split <word>`. Do not generate a substitute word or relock because the result is inconvenient.
-5. **Human source-anchor review.** Check all 8 anchor answers against the actual OSHA PDF, with name/date; failed rows must be corrected/dropped and checked again. Preserve source URL/retrieval date/hash and distinguish this real document from synthetic corpus files.
-6. **Recordings.** Ten consented questions from the allowed title list and a manifest. Audio stays local and ignored; do not upload it to vendors or manufacture a manifest that claims recordings exist.
-7. **Later approved dev/final evaluations.** Preserve comparative arms, planted defects, baselines, error reporting/intervals, split/freeze guards, named human grading, and the one predeclared held-out scoring session. These need their own prerequisites and spending approval. Report POC readiness separately from research closure.
-
-See [`superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md`](superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md) for the original detailed artifact formats. Historical Tasks 1-7 were reported done, 8 partly done, 9-10 awaiting human work, and 11 not started. Verify before repeating that as current status.
-
-### Integrity rules and known dead ends to preserve
-
-- Do not run `evals.blind` again: three recorded batches were already run and later batches mostly repeated questions. Do not inspect blind/held-out question text for tuning.
-- Do not loosen the paraphrase rule or exempt list to improve scores. The exempt list is hand-maintained and has no verbs for a reason.
-- Every vehicle-specific question must name its vehicle; on-topic unanswerable questions do so at comparable rates. Do not create a label shortcut.
-- A question with multiple valid passages keeps multiple gold IDs. Positional IDs can change after headings move; preserve corpus hashes and check references.
-- The split uses a word supplied after the pool is final; milestone-1 rows are always dev. Preserve locked corpus/exempt/test hashes and the freeze gate.
-- The OSHA PDF's recorded source hash begins `e1d617cf6a59`; use the actual pinned test/source for a full verification. Plain pdftotext interleaved its columns, and scripted OSHA downloads previously returned 403; do not silently replace the stored source.
-- Historical shared-doc coordination kept README, CLAUDE, and docs identical on main and milestone-2 through coordinated commits/cherry-picks. This planning-only update is local on uv-fastapi, uncommitted and unsynchronized. Do not automatically commit it, switch branches, cherry-pick, or bypass the owners' coordination rules.
-
-## Completion categories remain separate
-
-Independent review completed with BLOCK; its two actionable findings now have
-supervisor source/test/documentation corrections. Follow-up independent acceptance
-and packaging are not performed. Physical GUI/audio, live generated/verifier
-compatibility, legal release and original human research remain explicitly open.
+- 2026-10-11 09:50: rewritten to the handoff template; added verification commands, dead ends and the teammate brief.
+- 2026-10-11 10:04: the group's four questions and the send-the-brief step added; teammate questions moved from parked to step 2; both branches pushed.
+- 2026-10-16 19:05: Travis away; every human step opened to any teammate, stand-ins for the brief's "me", rules for several people on one branch, invite expiry date; tests re-run; both branches pushed.

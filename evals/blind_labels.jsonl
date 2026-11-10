@@ -1,0 +1,568 @@
+{"text": "what's the torque spec for the new alternator bolts on this tarn sedan?", "gold": ["alternator-replacement#5"], "type": "step", "drop": "surplus"}
+{"text": "do i need a specific socket for these alternator bolts on the tarn sedan?", "gold": ["alternator-replacement#4", "alternator-replacement#1"], "type": "step"}
+{"text": "did i remember to disconnect the battery on this tarn sedan yet?", "gold": ["alternator-replacement#2"], "type": "step"}
+{"text": "is there a specific sequence for unbolting the alternator on the tarn sedan?", "gold": ["alternator-replacement#4"], "type": "step", "drop": "surplus"}
+{"text": "is this the right belt for the tarn sedan?", "gold": [], "type": "step"}
+{"text": "should i be worried about the fan blades when i'm working on the tarn sedan alternator?", "gold": ["alternator-replacement#8"], "type": "hazard", "drop": "surplus"}
+{"text": "how do i tell if it's actually an alternator fault or just a bad battery on this tarn sedan?", "gold": ["alternator-replacement#9"], "type": "train"}
+{"text": "is it okay to leave the lights on while i'm working on the tarn sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "did i get the right plug for the tarn sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "is the new alternator supposed to be this heavy?", "gold": [], "type": "step"}
+{"text": "should i use a bit of grease on the belt for this tarn sedan?", "gold": [], "type": "step"}
+{"text": "did i make sure the battery was actually disconnected before i started on this tarn sedan?", "drop": "duplicate"}
+{"text": "hey, what's the memory saver i need for this tarn sedan?", "gold": ["battery-replacement#2", "battery-replacement#1"], "type": "step", "drop": "surplus"}
+{"text": "do i need a specific wrench to get this terminal off the tarn sedan?", "gold": ["battery-replacement#1"], "type": "step"}
+{"text": "wait, do i pull the negative cable first or the positive one on this tarn sedan?", "gold": ["battery-replacement#3", "battery-replacement#8"], "type": "step", "drop": "surplus"}
+{"text": "is there any risk of a spark if i do this wrong on the tarn sedan?", "gold": ["battery-replacement#6", "battery-replacement#8"], "type": "hazard", "drop": "surplus"}
+{"text": "where did i put the cleaner for these terminals on the tarn sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "did i tighten the terminals enough on this tarn sedan?", "gold": ["battery-replacement#5"], "type": "step"}
+{"text": "why does the manual say the negative goes off first for this tarn sedan?", "gold": ["battery-replacement#8"], "type": "train", "drop": "surplus"}
+{"text": "is there any acid leaking out of this tarn sedan battery?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "how do i check for hydrogen gas around the tarn sedan?", "gold": [], "type": "hazard"}
+{"text": "is it safe to work near this tarn sedan battery if it's off-gassing?", "gold": ["battery-replacement#6"], "type": "hazard", "drop": "surplus"}
+{"text": "where do i put the old tarn sedan battery once i'm done?", "gold": ["shop-waste#4"], "type": "hazard", "drop": "surplus"}
+{"text": "is the memory saver still connected to the tarn sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "what's the sequence for bleeding the lines on this tarn sedan?", "gold": ["brake-fluid-flush#3"], "type": "step", "drop": "surplus"}
+{"text": "which wheel do i start with for the tarn sedan?", "gold": ["brake-fluid-flush#3"], "type": "step", "drop": "surplus"}
+{"text": "how much fluid am i supposed to put in the reservoir for the tarn sedan?", "gold": ["brake-fluid-flush#2", "brake-fluid-flush#5"], "type": "step"}
+{"text": "is there a specific order for the bleeding process on this tarn sedan?", "drop": "duplicate"}
+{"text": "what kind of fluid am i supposed to use for the tarn sedan?", "drop": "unclear"}
+{"text": "how do i check if the pedal is ready on this tarn sedan?", "gold": ["brake-fluid-flush#5"], "type": "step", "drop": "surplus"}
+{"text": "what's the risk of getting this fluid on the paint of the tarn sedan?", "gold": ["brake-fluid-flush#6"], "type": "hazard", "drop": "surplus"}
+{"text": "where do i put the old fluid once i'm done with the tarn sedan?", "drop": "unclear"}
+{"text": "why do we even bother changing the fluid on these tarn sedans?", "gold": ["brake-fluid-flush#8"], "type": "train", "drop": "surplus"}
+{"text": "is there a specific tool i need to bleed the tarn sedan?", "gold": ["brake-fluid-flush#1"], "type": "step", "drop": "surplus"}
+{"text": "am i supposed to keep the reservoir topped up while bleeding the tarn sedan?", "gold": ["brake-fluid-flush#2"], "type": "step"}
+{"text": "does the tarn sedan need a specific type of brake fluid?", "gold": ["brake-fluid-flush#1"], "type": "step"}
+{"text": "hey, how long do i need to wait for this tarn sedan to cool down before i touch it?", "gold": ["coolant-drain-refill#6", "coolant-drain-refill#2"], "type": "hazard", "drop": "surplus"}
+{"text": "is there a specific tool i need to drain the coolant on this tarn sedan?", "gold": ["coolant-drain-refill#2", "coolant-drain-refill#1"], "type": "step", "drop": "surplus"}
+{"text": "what's the proper way to drain the old stuff out of this tarn sedan?", "drop": "unclear"}
+{"text": "should i be using a vacuum to pull the air out of this tarn sedan's system?", "gold": ["coolant-drain-refill#4"], "type": "step", "drop": "surplus"}
+{"text": "how much new coolant am i supposed to pour into this tarn sedan?", "gold": ["coolant-drain-refill#3", "coolant-drain-refill#1"], "type": "step", "drop": "surplus"}
+{"text": "what's the best way to get all the air bubbles out of this tarn sedan?", "gold": ["coolant-drain-refill#4", "brake-fluid-flush#4"], "type": "step", "drop": "surplus"}
+{"text": "is there a specific way to check the level once it's gone cold?", "gold": ["coolant-drain-refill#5"], "type": "step", "drop": "surplus"}
+{"text": "what kind of container do i need for the used coolant from this tarn sedan?", "gold": ["coolant-drain-refill#7", "shop-waste#2"], "type": "hazard", "drop": "surplus"}
+{"text": "is there a specific spot where i might get burned on this tarn sedan?", "gold": ["coolant-drain-refill#6", "oil-change#6"], "type": "hazard", "drop": "surplus"}
+{"text": "why do they put half water in the mix for this tarn sedan?", "gold": ["coolant-drain-refill#8"], "type": "train", "drop": "surplus"}
+{"text": "is there a certain type of coolant i should be using for this tarn sedan?", "gold": ["coolant-drain-refill#1"], "type": "step"}
+{"text": "where do i take the old coolant from this tarn sedan once i'm done?", "gold": ["coolant-drain-refill#7", "shop-waste#2"], "type": "hazard"}
+{"text": "what's the torque spec for the clips on this larch pickup?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "is there any dirt or leaves stuck deep in the intake on this larch pickup?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "how often am i supposed to swap this filter out on the larch pickup?", "gold": ["engine-air-filter#6"], "type": "train"}
+{"text": "do i need a screwdriver to get this airbox open on the larch pickup?", "gold": ["engine-air-filter#2", "engine-air-filter#1"], "type": "step"}
+{"text": "did i make sure the lid is seated right on this larch pickup?", "gold": ["engine-air-filter#4"], "type": "step", "drop": "surplus"}
+{"text": "is there anything else i should check inside the box while i'm in there?", "gold": [], "type": "step"}
+{"text": "did i remember to check the airbox housing for cracks on the larch pickup?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "is there a specific order for these clips on the larch pickup?", "gold": [], "type": "step"}
+{"text": "is it okay if i blow out the debris from the intake on the larch pickup?", "gold": ["engine-air-filter#5"], "type": "hazard", "drop": "surplus"}
+{"text": "what's the best way to tell if this larch pickup filter is actually worn out?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "am i missing any screws for the latch on the larch pickup?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "did i shut the airbox tight on the larch pickup?", "drop": "duplicate"}
+{"text": "how much weight can this lift handle for the pickup?", "gold": ["lift-operation#5"], "type": "hazard", "drop": "surplus"}
+{"text": "is there a specific torque spec for these front pads on the larch pickup?", "gold": ["front-brake-pads-larch#6"], "type": "step", "drop": "surplus"}
+{"text": "what kind of tool do i need to push these pistons back?", "gold": ["front-brake-pads-larch#5", "front-brake-pads-larch#1"], "type": "step", "drop": "surplus"}
+{"text": "is there any brake dust buildup i should be worried about on this pickup?", "gold": ["front-brake-pads-larch#8", "rear-brake-shoes#8"], "type": "hazard", "drop": "surplus"}
+{"text": "do i need to replace the rotor on this larch pickup or just the pads?", "gold": ["front-brake-pads-larch#4"], "type": "step", "drop": "surplus"}
+{"text": "am i supposed to clean the rotor before putting the new ones on?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "where do i put the old brake dust so i don't breathe it in?", "drop": "unclear"}
+{"text": "is it safe to lean over the front end of this truck while it's up?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "why do these pads wear down unevenly on this pickup?", "gold": [], "type": "train"}
+{"text": "did i tighten the caliper bolts enough?", "gold": ["front-brake-pads-larch#6"], "type": "step"}
+{"text": "is there a new sensor i should've swapped out on this pickup?", "gold": ["front-brake-pads-larch#10", "front-brake-pads-larch#6", "front-brake-pads-larch#1"], "type": "step", "drop": "surplus"}
+{"text": "where do i put these old pads once i'm done?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "how much weight can this lift handle for a tarn sedan?", "gold": ["lift-operation#5"], "type": "hazard", "drop": "surplus"}
+{"text": "do i need a specific socket for these tarn sedan caliper bolts?", "gold": ["front-brake-pads#3", "front-brake-pads#1", "rear-brake-pads#3", "rear-brake-pads#1"], "type": "step"}
+{"text": "what's the torque spec for the pads on this tarn sedan?", "gold": ["front-brake-pads#6", "rear-brake-pads#6"], "type": "step", "drop": "surplus"}
+{"text": "did i check the rotor for cracks or scoring on this tarn sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "is there any specific way to deal with the brake dust on this tarn sedan?", "gold": ["front-brake-pads#8", "osha-brake-clutch-asbestos#3", "osha-brake-clutch-asbestos#5", "osha-brake-clutch-asbestos#6"], "type": "hazard", "drop": "surplus"}
+{"text": "why are these pads wearing unevenly on this tarn sedan?", "gold": ["front-brake-pads#10"], "type": "train", "drop": "surplus"}
+{"text": "where do i put the old pads once they're off the tarn sedan?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "do i need to replace the wear sensor on this tarn sedan too?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "am i supposed to be working under the car or the truck for this?", "drop": "unclear"}
+{"text": "is there any risk of the car shifting while i'm under the tarn sedan?", "gold": ["front-brake-pads#9", "rear-brake-pads#8", "shop-safety#2"], "type": "hazard", "drop": "surplus"}
+{"text": "is there a specific tool for pressing that piston back on the tarn sedan?", "gold": ["front-brake-pads#5", "front-brake-pads#1", "rear-brake-pads#5"], "type": "step"}
+{"text": "where do i put the used brake fluid once i'm done with this tarn sedan?", "gold": ["brake-fluid-flush#7", "shop-waste#3"], "type": "hazard", "drop": "surplus"}
+{"text": "hey, did we do the daily check on this lift yet?", "gold": ["lift-operation#1"], "type": "task", "drop": "surplus"}
+{"text": "where's the manual for this specific model?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "how much weight can this thing actually hold?", "drop": "duplicate"}
+{"text": "i need to get this car centered, where are the lift points?", "gold": ["lift-operation#2", "shop-safety#1"], "type": "step", "drop": "surplus"}
+{"text": "is it okay to raise it before locking it in?", "gold": ["lift-operation#3", "shop-safety#1"], "type": "step", "drop": "surplus"}
+{"text": "do i need to double-check the locks before i go under?", "gold": ["shop-safety#1", "lift-operation#3"], "type": "hazard"}
+{"text": "what's the safe way to get this heavy engine out while it's up?", "gold": ["lift-operation#6"], "type": "hazard", "drop": "surplus"}
+{"text": "is there a specific sequence for the arms?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "is this lift rated for the pickup?", "drop": "duplicate"}
+{"text": "does anyone have the grease for the lift joints?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "why do the locks take all the weight and not the arms?", "gold": ["lift-operation#7"], "type": "train", "drop": "surplus"}
+{"text": "is it safe to lower it if it's off-center?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "how do i get this larch pickup up on the lift?", "gold": ["lift-operation#2", "lift-operation#3", "shop-safety#1"], "type": "step", "drop": "surplus"}
+{"text": "is the oil in this larch pickup still hot?", "gold": ["oil-change-larch#6"], "type": "hazard", "drop": "surplus"}
+{"text": "what kind of wrench do i need for this larch pickup's drain plug?", "gold": ["oil-change-larch#3", "oil-change-larch#1", "transmission-fluid-service#3", "transmission-fluid-service#1"], "type": "step", "drop": "surplus"}
+{"text": "did i remember to grab the new gaskets for the larch pickup?", "gold": ["oil-change-larch#1", "oil-change-larch#4"], "type": "task", "drop": "surplus"}
+{"text": "where did they put the oil for the larch pickup?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "how much oil does this larch pickup actually take?", "gold": ["oil-change-larch#5", "oil-change-larch#1"], "type": "step", "drop": "surplus"}
+{"text": "is there a specific order for the larch pickup's filter?", "gold": ["oil-change-larch#4", "engine-air-filter#3"], "type": "step"}
+{"text": "did i tighten the filter enough on the larch pickup?", "gold": ["oil-change-larch#4"], "type": "step", "drop": "surplus"}
+{"text": "where do i put this used oil from the larch pickup?", "gold": ["oil-change-larch#7", "shop-waste#1"], "type": "hazard", "drop": "surplus"}
+{"text": "why do i have to swap out those o-rings on the larch pickup?", "gold": ["oil-change-larch#8"], "type": "train"}
+{"text": "is there any chance of a leak with this larch pickup?", "gold": ["oil-change-larch#8"], "type": "train"}
+{"text": "how do i check the level on this larch pickup?", "gold": ["oil-change-larch#5", "transmission-fluid-service#5"], "type": "step", "drop": "surplus"}
+{"text": "hey, how much do i need to warm up the engine before i lift the sedan?", "gold": ["oil-change#2"], "type": "step", "drop": "surplus"}
+{"text": "what's the oil capacity for this tarn sedan?", "gold": ["oil-change#1", "oil-change#5"], "type": "step"}
+{"text": "is the lift safe for this sedan or should i use jack stands?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "is the oil going to be too hot to drain safely?", "gold": ["oil-change#6"], "type": "hazard", "drop": "surplus"}
+{"text": "where do i put the used oil for this sedan?", "gold": ["oil-change#7", "shop-waste#1"], "type": "hazard", "drop": "surplus"}
+{"text": "what kind of filter do i need for the tarn sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "where is the plug for the drain pan for this sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "do i need a new crush washer for the tarn sedan's drain plug?", "gold": ["oil-change#3", "oil-change#8", "oil-change#1"], "type": "step", "drop": "surplus"}
+{"text": "why do i have to swap that crush washer out?", "gold": ["oil-change#8"], "type": "train", "drop": "surplus"}
+{"text": "is there a specific torque spec for the sedan's oil filter?", "gold": ["oil-change#4"], "type": "step"}
+{"text": "did i check the oil level on the tarn sedan after refilling?", "gold": ["oil-change#5"], "type": "step", "drop": "surplus"}
+{"text": "is there any leak on the sedan's engine after i put it back together?", "gold": [], "type": "step"}
+{"text": "is there a specific vacuum system i need to hook up for this?", "gold": ["osha-brake-clutch-asbestos#4", "osha-brake-clutch-asbestos#3"], "type": "hazard", "drop": "surplus"}
+{"text": "am i allowed to use a wet cleaning method on these old pads?", "gold": ["osha-brake-clutch-asbestos#3", "osha-brake-clutch-asbestos#5", "osha-brake-clutch-asbestos#6"], "type": "hazard"}
+{"text": "what kind of mask should i be wearing for this?", "gold": ["osha-brake-clutch-asbestos#4", "osha-brake-clutch-asbestos#3"], "type": "hazard", "drop": "surplus"}
+{"text": "is it safe to just blow the dust off with compressed air?", "drop": "unclear"}
+{"text": "do i need to set up a negative pressure enclosure first?", "gold": ["osha-brake-clutch-asbestos#3", "osha-brake-clutch-asbestos#4"], "type": "hazard", "drop": "surplus"}
+{"text": "what's the proper way to handle the dust coming off these?", "gold": ["osha-brake-clutch-asbestos#3", "osha-brake-clutch-asbestos#4", "osha-brake-clutch-asbestos#5", "osha-brake-clutch-asbestos#6"], "type": "hazard", "drop": "surplus"}
+{"text": "is there an equivalent method to the wet method for this job?", "gold": ["osha-brake-clutch-asbestos#7"], "type": "train"}
+{"text": "are there any other engineering controls i'm missing?", "gold": ["osha-brake-clutch-asbestos#3", "osha-brake-clutch-asbestos#8"], "type": "hazard", "drop": "surplus"}
+{"text": "why is the asbestos risk so high with these older models?", "gold": ["osha-brake-clutch-asbestos#1", "osha-brake-clutch-asbestos#2"], "type": "train", "drop": "surplus"}
+{"text": "is there a specific vacuum i have to use for the dust?", "drop": "duplicate"}
+{"text": "what are the best practices for cleaning up this mess?", "gold": ["osha-brake-clutch-asbestos#8", "shop-safety#4"], "type": "hazard", "drop": "surplus"}
+{"text": "am i following the osha rules for this repair?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "hey, how do i get the back of this tarn sedan up off the ground?", "gold": ["rear-brake-pads#2"], "type": "step"}
+{"text": "is there a specific jack stand i should use for this tarn sedan?", "gold": ["shop-safety#2"], "type": "hazard", "drop": "surplus"}
+{"text": "do i need to pull the parking brake off before i start on this tarn sedan?", "gold": ["rear-brake-pads#2", "rear-brake-pads#8"], "type": "step", "drop": "surplus"}
+{"text": "where can i find the wrench to take this caliper off the tarn sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "am i supposed to pull the rotor off after the pads are out on this tarn sedan?", "gold": ["rear-brake-pads#4", "front-brake-pads#4"], "type": "step", "drop": "surplus"}
+{"text": "how much space do i have to work with under the rear of this tarn sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "do these tarn sedan pads need a specific torque setting?", "drop": "duplicate"}
+{"text": "wait, does the piston on this tarn sedan just push back or do i have to screw it in?", "gold": ["rear-brake-pads#5", "rear-brake-pads#9", "rear-brake-pads#1", "front-brake-pads#5"], "type": "step"}
+{"text": "is there any special cleaning spray i need for these tarn sedan rotors?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "how do i know if these rear pads are actually wearing unevenly on this tarn sedan?", "gold": [], "type": "train"}
+{"text": "is there a specific way to clean up the brake dust on this tarn sedan?", "drop": "duplicate"}
+{"text": "did i remember to put the wheel back on tight for this tarn sedan?", "gold": ["rear-brake-pads#7", "front-brake-pads#7"], "type": "step"}
+{"text": "where's the jack for this larch pickup?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "is the parking brake off on this larch pickup?", "gold": ["rear-brake-shoes#2"], "type": "step", "drop": "surplus"}
+{"text": "which direction do these springs snap onto?", "gold": ["rear-brake-shoes#5"], "type": "step"}
+{"text": "do i need a special tool to pull these shoes out?", "gold": ["rear-brake-shoes#5", "rear-brake-shoes#1"], "type": "step", "drop": "surplus"}
+{"text": "is it safe to work under this larch pickup while it's up?", "gold": ["front-brake-pads-larch#9", "shop-safety#1", "shop-safety#2"], "type": "hazard"}
+{"text": "did i check the drum for any cracks or scoring?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "how tight should these self-adjusters be set?", "gold": ["rear-brake-shoes#6"], "type": "step"}
+{"text": "what's the torque spec for these mounting bolts?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "did i put the shoes back in the right order?", "gold": ["rear-brake-shoes#5"], "type": "step"}
+{"text": "why do these drum brakes adjust themselves?", "gold": ["rear-brake-shoes#10"], "type": "train", "drop": "surplus"}
+{"text": "is there any brake dust i need to clean off first?", "gold": ["rear-brake-shoes#8", "front-brake-pads-larch#8"], "type": "hazard", "drop": "surplus"}
+{"text": "where do i put the old springs when i'm done?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "where are the jack stands kept?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "what kind of eye protection am i supposed to wear?", "gold": ["shop-safety#3"], "type": "hazard", "drop": "surplus"}
+{"text": "where do i put this spill so nobody slips?", "gold": ["shop-safety#4"], "type": "hazard", "drop": "surplus"}
+{"text": "who do i need to ask if i can't find something?", "gold": ["shop-safety#5"], "type": "train"}
+{"text": "how do i check the lift before i start?", "gold": ["lift-operation#1"], "type": "task", "drop": "surplus"}
+{"text": "is there a specific way to park the car on the lift?", "gold": ["lift-operation#2", "shop-safety#1"], "type": "step", "drop": "surplus"}
+{"text": "what's the rule for locking the lift arm?", "gold": ["shop-safety#1", "lift-operation#3"], "type": "hazard", "drop": "surplus"}
+{"text": "am i allowed to use this jack stand for this weight?", "gold": ["shop-safety#2"], "type": "hazard"}
+{"text": "where do i put the rags once they're soaked in grease?", "gold": ["shop-safety#4", "shop-waste#5"], "type": "hazard", "drop": "surplus"}
+{"text": "how do we clean up the shop at the end of the day?", "gold": ["shop-safety#6"], "type": "task", "drop": "surplus"}
+{"text": "is there a limit on how much weight this lift can take?", "drop": "duplicate"}
+{"text": "what's the policy on keeping the floors clear?", "gold": ["shop-safety#4"], "type": "hazard", "drop": "surplus"}
+{"text": "where do i put this old oil for the pickup?", "gold": ["shop-waste#1", "oil-change-larch#7"], "type": "hazard", "drop": "surplus"}
+{"text": "is there a specific bin for the leftover coolant?", "gold": ["shop-waste#2"], "type": "hazard"}
+{"text": "which container is for the old brake fluid?", "gold": ["shop-waste#3"], "type": "hazard"}
+{"text": "where do i dump these greasy rags?", "drop": "duplicate"}
+{"text": "do i need to keep the transmission fluid separate from the oil?", "gold": ["shop-waste#1"], "type": "hazard"}
+{"text": "is there a special way to store these old batteries?", "gold": ["shop-waste#4"], "type": "hazard", "drop": "surplus"}
+{"text": "why can't i just mix all this junk together?", "gold": ["shop-waste#7"], "type": "train"}
+{"text": "what's the deal with the friday waste check?", "gold": ["shop-waste#6"], "type": "task", "drop": "surplus"}
+{"text": "where do i put the oily filters?", "gold": ["shop-waste#5"], "type": "hazard", "drop": "surplus"}
+{"text": "is there a hazard with these mixed fluids?", "gold": ["shop-waste#7"], "type": "hazard", "drop": "surplus"}
+{"text": "who do i ask about the disposal rules for this stuff?", "gold": ["shop-safety#5"], "type": "train"}
+{"text": "do i need a specific bucket for the scrap metal and filters?", "gold": ["shop-waste#5"], "type": "hazard"}
+{"text": "hey, what's the oil temp for the larch pickup?", "gold": ["transmission-fluid-service#5"], "type": "step"}
+{"text": "i need to find that fill tool for the larch pickup.", "drop": "not_a_question"}
+{"text": "how much fluid does this larch pickup actually take?", "gold": ["transmission-fluid-service#1"], "type": "step", "drop": "surplus"}
+{"text": "should i do this with the engine running or off?", "drop": "unclear"}
+{"text": "what's the deal with checking the level while it's hot?", "gold": ["transmission-fluid-service#8", "transmission-fluid-service#5"], "type": "train", "drop": "surplus"}
+{"text": "is there a specific wrench i need for the larch pickup drain plug?", "drop": "duplicate"}
+{"text": "is it safe to touch this fluid while it's still hot?", "gold": ["transmission-fluid-service#6", "oil-change-larch#6"], "type": "hazard", "drop": "surplus"}
+{"text": "why do i have to check the level at temperature on this pickup?", "drop": "duplicate"}
+{"text": "where's the bucket for the used fluid from this larch pickup?", "gold": ["transmission-fluid-service#7", "shop-waste#1"], "type": "hazard", "drop": "surplus"}
+{"text": "do i need to lift the truck before i start draining this?", "gold": ["transmission-fluid-service#2", "oil-change-larch#2"], "type": "step", "drop": "surplus"}
+{"text": "what's the proper way to check the level on this larch pickup?", "drop": "duplicate"}
+{"text": "is there a risk of spilling this if the engine is running?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "hey, where's the manual for this tarn sedan alternator job?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "what's the torque spec for these bolts on the tarn sedan?", "drop": "unclear"}
+{"text": "do i need a special socket to get that belt off the tarn sedan?", "gold": ["alternator-replacement#3", "alternator-replacement#1"], "type": "step", "drop": "surplus"}
+{"text": "which terminal am i supposed to pull first on this tarn sedan battery?", "drop": "duplicate"}
+{"text": "is there a specific order for these plugs and bolts on the tarn sedan?", "drop": "duplicate"}
+{"text": "wait, is it safe to touch this belt on the tarn sedan without gloves?", "gold": ["alternator-replacement#8"], "type": "hazard"}
+{"text": "is this new alternator for the tarn sedan the right part number?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "did i remember to unbolt the old one before pulling it out?", "drop": "unclear"}
+{"text": "is there a specific way to seat the new one on the tarn sedan?", "drop": "unclear"}
+{"text": "why does the belt need to be this tight on the tarn sedan?", "gold": [], "type": "train", "drop": "surplus"}
+{"text": "how do i check if the alternator is actually charging on this tarn sedan?", "gold": ["alternator-replacement#6", "alternator-replacement#9"], "type": "step", "drop": "surplus"}
+{"text": "is it okay to test the voltage with the lights on?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "hey, where's the memory saver for this tarn sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "do i need to disconnect the positive or negative first on this tarn sedan?", "drop": "duplicate"}
+{"text": "is there any chance of a spark or hydrogen buildup with this tarn sedan battery?", "drop": "duplicate"}
+{"text": "what kind of gloves should i use for this battery acid?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "did i remember to clean the terminals on the tarn sedan?", "gold": ["battery-replacement#4"], "type": "step"}
+{"text": "what's the specific torque spec for these battery bolts?", "gold": ["battery-replacement#5"], "type": "step"}
+{"text": "why do we always pull the negative terminal off first on these sedans?", "drop": "duplicate"}
+{"text": "is there any specific brand of memory saver i should be using?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "where do we put the old tarn sedan battery once it's out?", "drop": "duplicate"}
+{"text": "am i supposed to tighten these terminals by hand or use a wrench?", "gold": ["battery-replacement#5", "battery-replacement#1"], "type": "step", "drop": "surplus"}
+{"text": "is this battery leaking anything or is it just crusty?", "drop": "duplicate"}
+{"text": "is there a specific way to clean the corrosion off these posts?", "drop": "duplicate"}
+{"text": "what's the proper order for bleeding the brakes on this tarn sedan?", "drop": "duplicate"}
+{"text": "how much brake fluid do i need to grab for this tarn sedan?", "gold": ["brake-fluid-flush#1"], "type": "task"}
+{"text": "do i need a specific tool to bleed the wheels on this tarn sedan?", "drop": "duplicate"}
+{"text": "which wheel do i start with when bleeding this tarn sedan?", "drop": "duplicate"}
+{"text": "is this stuff dangerous if it gets on my skin?", "drop": "unclear"}
+{"text": "how do i properly get rid of the old fluid from this tarn sedan?", "drop": "duplicate"}
+{"text": "why do we even bother changing the fluid in this tarn sedan?", "drop": "duplicate"}
+{"text": "how do i know if the pedal feels right once i'm done?", "drop": "duplicate"}
+{"text": "is there a specific reservoir capacity for this tarn sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "should i be worried about air bubbles in the lines?", "gold": ["brake-fluid-flush#2", "brake-fluid-flush#4"], "type": "step", "drop": "surplus"}
+{"text": "am i supposed to top the reservoir off before or after the bleed?", "gold": ["brake-fluid-flush#2", "brake-fluid-flush#5"], "type": "step", "drop": "surplus"}
+{"text": "how long do i let this tarn sedan cool down before i open the radiator?", "drop": "duplicate"}
+{"text": "is there a specific drain plug location for this tarn sedan?", "gold": [], "type": "step"}
+{"text": "what kind of coolant should i be using for the tarn sedan?", "drop": "duplicate"}
+{"text": "do i need a specific funnel to refill the tarn sedan?", "gold": ["coolant-drain-refill#1", "coolant-drain-refill#3"], "type": "step", "drop": "surplus"}
+{"text": "am i supposed to bleed the air out through a screw or just the reservoir?", "gold": ["coolant-drain-refill#4", "brake-fluid-flush#4"], "type": "step", "drop": "surplus"}
+{"text": "is there a specific sequence for bleeding the air out of the tarn sedan?", "gold": ["coolant-drain-refill#4", "brake-fluid-flush#3"], "type": "step", "drop": "surplus"}
+{"text": "what's the best way to get all the air bubbles out of the system?", "drop": "duplicate"}
+{"text": "how do i know if i've bled enough air out of the tarn sedan?", "gold": ["coolant-drain-refill#4", "brake-fluid-flush#4"], "type": "step"}
+{"text": "is there a danger of the engine overheating if i don't get the air out right?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "why is it half water and half coolant in this tarn sedan?", "drop": "duplicate"}
+{"text": "how much coolant should i be adding to the tarn sedan?", "drop": "duplicate"}
+{"text": "what's the proper way to get rid of the old coolant from this tarn sedan?", "drop": "duplicate"}
+{"text": "hey, what's the proper way to get the airbox open on this larch pickup without snapping the clips?", "gold": ["engine-air-filter#2"], "type": "step", "drop": "surplus"}
+{"text": "is there any specific debris i should be looking for in the intake on this larch pickup?", "drop": "duplicate"}
+{"text": "how do i know if this filter is actually due for a swap on the larch pickup?", "drop": "duplicate"}
+{"text": "what kind of screwdriver do i need for these screws on the larch pickup airbox?", "drop": "duplicate"}
+{"text": "did i make sure the airbox is fully closed and sealed up on the larch pickup?", "drop": "duplicate"}
+{"text": "is there anything else i need to check in the intake before i put it all back together?", "drop": "duplicate"}
+{"text": "where did i put the replacement filter for the larch pickup?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "am i supposed to clean out the housing or just swap the old filter for the new one on the larch pickup?", "gold": ["engine-air-filter#3"], "type": "step", "drop": "surplus"}
+{"text": "is there a risk of damaging the clips on the larch pickup airbox if i pull too hard?", "gold": [], "type": "hazard"}
+{"text": "do i need to vacuum out the intake on this larch pickup first?", "gold": ["engine-air-filter#3"], "type": "step"}
+{"text": "is there any specific order for these clips on the larch pickup airbox?", "drop": "duplicate"}
+{"text": "is it okay to reuse the original housing clips on this larch pickup?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "what's the torque spec for these new pads on the larch pickup?", "drop": "duplicate"}
+{"text": "where did i put the socket for the caliper bolts?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "does the rotor look thin enough to keep or do i need to swap it?", "drop": "duplicate"}
+{"text": "how much pressure should i use on the piston compressor?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "is there anything else i need to tighten on the larch pickup before i finish?", "drop": "unclear"}
+{"text": "what's the best way to deal with all this brake dust?", "gold": ["front-brake-pads-larch#8", "rear-brake-shoes#8", "osha-brake-clutch-asbestos#3", "osha-brake-clutch-asbestos#5", "osha-brake-clutch-asbestos#6"], "type": "hazard", "drop": "surplus"}
+{"text": "am i supposed to be lying on my back for this part?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "why did the sensor trip on this one?", "gold": ["front-brake-pads-larch#10"], "type": "train", "drop": "surplus"}
+{"text": "did i tighten the lug nuts in the right pattern?", "gold": ["front-brake-pads-larch#7", "rear-brake-shoes#7"], "type": "step", "drop": "surplus"}
+{"text": "is there a specific grease i should put on the backing plates?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "how much clearance should i have here?", "drop": "unclear"}
+{"text": "is the jack stand positioned correctly under the frame?", "gold": ["front-brake-pads-larch#2"], "type": "step", "drop": "surplus"}
+{"text": "what's the torque spec for the caliper bolts on this tarn sedan?", "drop": "duplicate"}
+{"text": "is there any debris in the brake dust i should be worried about?", "gold": ["osha-brake-clutch-asbestos#1", "osha-brake-clutch-asbestos#2", "osha-brake-clutch-asbestos#8"], "type": "hazard", "drop": "surplus"}
+{"text": "do i need to replace the rotor on this tarn sedan or just the pads?", "gold": ["front-brake-pads#4", "rear-brake-pads#4"], "type": "step", "drop": "surplus"}
+{"text": "how much pressure do i need to apply to get these pistons back in?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "is it okay if i work under this tarn sedan while it's up on the lift?", "gold": ["shop-safety#1", "lift-operation#3", "front-brake-pads#9"], "type": "hazard", "drop": "surplus"}
+{"text": "why are these pads wearing unevenly on the tarn sedan?", "drop": "duplicate"}
+{"text": "do i need to use a specific tool to press the pistons back?", "drop": "duplicate"}
+{"text": "did i tighten everything down enough on the tarn sedan?", "drop": "unclear"}
+{"text": "is there a specific type of brake dust cleaner i should use?", "gold": ["front-brake-pads#8"], "type": "hazard", "drop": "surplus"}
+{"text": "what's the proper way to handle the mess from these pads?", "drop": "duplicate"}
+{"text": "is the wheel nut torque for this tarn sedan listed anywhere?", "drop": "duplicate"}
+{"text": "am i missing a step in the finishing process for this tarn sedan?", "gold": ["front-brake-pads#7", "rear-brake-pads#7"], "type": "step", "drop": "surplus"}
+{"text": "is there a specific spot on the frame i should put the arms?", "drop": "duplicate"}
+{"text": "did i double check the daily inspection list yet?", "drop": "duplicate"}
+{"text": "how much weight can this lift actually take before it's overloaded?", "drop": "duplicate"}
+{"text": "should i be checking the locks before i go under here?", "drop": "duplicate"}
+{"text": "is it safe to work under this if i'm holding a heavy part?", "gold": ["lift-operation#6"], "type": "hazard", "drop": "surplus"}
+{"text": "what's the protocol if the lift starts making a weird noise?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "am i supposed to lock it before i raise it or after?", "drop": "duplicate"}
+{"text": "is this the right way to position a truck on a two-post?", "drop": "duplicate"}
+{"text": "is there a limit on how high i should raise the car for this job?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "does the lock actually take the weight or just the arms?", "drop": "duplicate"}
+{"text": "is it okay to lift a vehicle that's been sitting for a long time?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "which way do the arms need to be swung to get it centered?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "hey, how long do i need to let this larch pickup run to get the oil warm?", "gold": ["oil-change-larch#2"], "type": "step", "drop": "surplus"}
+{"text": "where do i put this larch pickup so i can get under it safely?", "gold": ["lift-operation#5", "lift-operation#2"], "type": "hazard"}
+{"text": "is there a specific tool i need for the larch pickup's filter?", "gold": ["oil-change-larch#4", "oil-change-larch#1", "engine-air-filter#1"], "type": "step", "drop": "surplus"}
+{"text": "what's the best way to catch the oil without making a mess?", "gold": ["oil-change-larch#3", "oil-change-larch#1"], "type": "step"}
+{"text": "is this oil too hot to touch or am i good to go?", "drop": "duplicate"}
+{"text": "how much oil does the larch pickup actually take?", "drop": "duplicate"}
+{"text": "do i need to swap out those little o-rings on the filter?", "gold": ["oil-change-larch#4", "oil-change-larch#8", "oil-change-larch#1"], "type": "step", "drop": "surplus"}
+{"text": "did i get all the old junk out of the drain plug hole?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "where's the bucket for this used oil?", "drop": "duplicate"}
+{"text": "is there a specific brand of oil they want in this larch pickup?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "is there a new crush washer for the plug?", "gold": ["oil-change-larch#3", "oil-change-larch#1", "transmission-fluid-service#3", "transmission-fluid-service#4", "transmission-fluid-service#1"], "type": "step", "drop": "surplus"}
+{"text": "am i supposed to check the level while the engine is running or off?", "gold": ["oil-change-larch#5", "transmission-fluid-service#5"], "type": "step", "drop": "surplus"}
+{"text": "how long do i need to let this tarn sedan run to get the oil warm?", "drop": "duplicate"}
+{"text": "where is the lift for this tarn sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "did i drain all the old oil out of the tarn sedan yet?", "gold": ["oil-change#3"], "type": "step", "drop": "surplus"}
+{"text": "is the oil going to burn me if i touch it now?", "drop": "duplicate"}
+{"text": "what's the part number for the new filter on this tarn sedan?", "drop": "duplicate"}
+{"text": "is there a specific torque spec for the drain plug on this tarn sedan?", "gold": ["oil-change#3"], "type": "step", "drop": "surplus"}
+{"text": "do i need to replace the crush washer on this tarn sedan?", "drop": "duplicate"}
+{"text": "where do i put the used oil from this tarn sedan?", "drop": "duplicate"}
+{"text": "how much oil does this tarn sedan actually take?", "drop": "duplicate"}
+{"text": "is there a specific brand of oil i should be using for this tarn sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "is the oil level looking right on the dipstick?", "drop": "duplicate"}
+{"text": "did i double check the filter is tight on this tarn sedan?", "drop": "duplicate"}
+{"text": "what's the main reason we even have to worry about asbestos in these brakes?", "gold": ["osha-brake-clutch-asbestos#1", "osha-brake-clutch-asbestos#2"], "type": "train", "drop": "surplus"}
+{"text": "which osha method should i be using to keep the dust down?", "gold": ["osha-brake-clutch-asbestos#3"], "type": "hazard", "drop": "surplus"}
+{"text": "am i supposed to use the hepa vacuum or the wet cleaning method here?", "drop": "duplicate"}
+{"text": "is this wet cleaning method safe enough for this specific job?", "drop": "duplicate"}
+{"text": "which engineering controls am i supposed to be using right now?", "drop": "duplicate"}
+{"text": "is there a specific order for setting up these safety methods?", "gold": ["osha-brake-clutch-asbestos#4", "osha-brake-clutch-asbestos#5", "osha-brake-clutch-asbestos#6"], "type": "hazard", "drop": "surplus"}
+{"text": "is this dust considered a major risk to my lungs?", "gold": ["osha-brake-clutch-asbestos#1"], "type": "hazard", "drop": "surplus"}
+{"text": "do these equivalent methods follow the same best practices?", "gold": ["osha-brake-clutch-asbestos#7"], "type": "train", "drop": "surplus"}
+{"text": "am i using the right vacuum system for this type of repair?", "drop": "duplicate"}
+{"text": "what's the deal with the background on these older brake materials?", "drop": "duplicate"}
+{"text": "is there any specific instruction on how to finish up this cleanup?", "drop": "duplicate"}
+{"text": "hey, where's the jack for this tarn sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "do i need to release the parking brake before i start on this tarn sedan?", "drop": "duplicate"}
+{"text": "how much weight can this lift hold for a sedan?", "drop": "duplicate"}
+{"text": "is there any way to tell if the rotor is warped on this tarn sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "what's the torque spec for these new pads on the tarn sedan?", "drop": "duplicate"}
+{"text": "do i need a special tool to wind that piston back in?", "gold": ["rear-brake-pads#5", "rear-brake-pads#1"], "type": "step", "drop": "surplus"}
+{"text": "is there a risk of brake dust getting in my eyes?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "where do i put the old brake fluid when i'm done?", "drop": "duplicate"}
+{"text": "should i be worried about any leaks after i put the caliper back?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "did i tighten everything down properly on this tarn sedan?", "drop": "duplicate"}
+{"text": "what's the procedure for cleaning up any spills in the shop?", "drop": "duplicate"}
+{"text": "how do i get this latch released on the larch pickup?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "is it okay if i use a standard jack or do i need a stand for this truck?", "gold": ["front-brake-pads-larch#9", "shop-safety#2", "rear-brake-shoes#2"], "type": "hazard", "drop": "surplus"}
+{"text": "wait, what's the torque spec for these new shoes on the larch pickup?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "do i need to clean the drum before i put the new stuff in?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "is there a specific order for these little springs on the larch pickup?", "drop": "duplicate"}
+{"text": "did i tighten those hold-down pins enough?", "gold": [], "type": "step"}
+{"text": "what's the proper way to adjust the gap on this larch pickup?", "drop": "duplicate"}
+{"text": "am i supposed to grease the backing plate or leave it dry?", "drop": "duplicate"}
+{"text": "did i remember to seat the adjuster all the way?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "is there a way to tell if the drum is too thin to reuse?", "gold": ["rear-brake-shoes#4"], "type": "step"}
+{"text": "where do i put all this old brake dust once i'm done?", "drop": "duplicate"}
+{"text": "why do these springs need to be so stiff?", "gold": [], "type": "train"}
+{"text": "is there a specific rule about wearing eye protection for this?", "drop": "duplicate"}
+{"text": "what's the policy on cleaning up oil spills?", "drop": "duplicate"}
+{"text": "who do i need to talk to about a safety concern?", "drop": "duplicate"}
+{"text": "how am i supposed to secure the vehicle on the lift?", "drop": "duplicate"}
+{"text": "is there a checklist for the lift before i start?", "drop": "duplicate"}
+{"text": "what do i do with the trash before i head out for the day?", "gold": [], "type": "task", "drop": "surplus"}
+{"text": "where do i put the empty containers if i spill something?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "am i allowed to work on this if the lift hasn't been checked today?", "gold": ["lift-operation#1"], "type": "hazard", "drop": "surplus"}
+{"text": "what's the procedure for closing up the shop?", "drop": "duplicate"}
+{"text": "how do i handle a leak on the floor?", "drop": "duplicate"}
+{"text": "is it okay to work without goggles if i'm just doing a quick check?", "gold": ["shop-safety#3"], "type": "hazard"}
+{"text": "where do i put the old oil for this truck?", "drop": "duplicate"}
+{"text": "what's the rule for getting rid of used coolant?", "drop": "duplicate"}
+{"text": "do i need a separate bin for the brake fluid?", "drop": "duplicate"}
+{"text": "why can't i just dump all these fluids in one tank?", "drop": "duplicate"}
+{"text": "where do the old batteries go?", "drop": "duplicate"}
+{"text": "is there a specific way to handle these greasy rags?", "drop": "duplicate"}
+{"text": "how do i dispose of those old oily filters?", "drop": "duplicate"}
+{"text": "where do i put the leftover transmission fluid?", "gold": ["shop-waste#1"], "type": "hazard"}
+{"text": "is there a specific spot for the scrap metal?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "what kind of container do i use for the oily wipes?", "drop": "duplicate"}
+{"text": "who do i check with about the friday trash pickup?", "gold": [], "type": "task", "drop": "surplus"}
+{"text": "is there a risk of a spill if i mix these up?", "gold": [], "type": "hazard"}
+{"text": "how long do i let the engine run to get that fluid warm enough for the pickup?", "gold": ["transmission-fluid-service#2"], "type": "step"}
+{"text": "where do i put the drain pan for the larch pickup so i don't make a mess?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "is there a specific wrench size i need for the drain plug on this truck?", "drop": "duplicate"}
+{"text": "do i need to take the skid plate off the larch pickup first?", "gold": ["oil-change-larch#2"], "type": "step"}
+{"text": "what's the right way to catch all that hot fluid without splashing?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "am i supposed to check the level while the engine is idling?", "drop": "duplicate"}
+{"text": "how much fresh fluid am i supposed to pour into the larch pickup?", "drop": "duplicate"}
+{"text": "is there a specific dipstick for the transmission or do i check it through the tube?", "gold": ["transmission-fluid-service#5"], "type": "step", "drop": "surplus"}
+{"text": "why do i have to check the level while the engine is actually running?", "gold": [], "type": "train", "drop": "surplus"}
+{"text": "where do i take the old fluid once it's drained from the truck?", "drop": "duplicate"}
+{"text": "is it okay if the fluid is still steaming hot?", "drop": "duplicate"}
+{"text": "did i remember to tighten the plug back up on the larch pickup?", "gold": ["transmission-fluid-service#3", "transmission-fluid-service#4", "oil-change-larch#3"], "type": "step", "drop": "surplus"}
+{"text": "is the battery disconnected on this tarn sedan?", "drop": "duplicate"}
+{"text": "should i be using a specific wrench for this belt?", "drop": "duplicate"}
+{"text": "is there anything else i need to unplug before i unbolt this?", "drop": "unclear"}
+{"text": "did i put the new alternator in the right position for this tarn sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "do i need to test the voltage right now or wait until i'm done?", "gold": ["alternator-replacement#6"], "type": "step", "drop": "surplus"}
+{"text": "is there a specific way to tighten this belt?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "is this the right fan for the tarn sedan?", "gold": [], "type": "step"}
+{"text": "am i supposed to use a memory saver for this?", "gold": ["alternator-replacement#2", "battery-replacement#2"], "type": "step", "drop": "surplus"}
+{"text": "why does it matter if the battery is still connected?", "gold": ["alternator-replacement#7"], "type": "hazard", "drop": "surplus"}
+{"text": "did i miss any other wires tucked behind the alternator?", "gold": ["alternator-replacement#4"], "type": "step"}
+{"text": "is there a specific fuse i need to check if it doesn't charge?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "hey, where's that memory saver for the tarn sedan?", "drop": "duplicate"}
+{"text": "do i need to disconnect the positive first or the negative for this tarn sedan?", "drop": "duplicate"}
+{"text": "is there any risk of sparks or hydrogen buildup while i'm doing this tarn sedan battery?", "drop": "duplicate"}
+{"text": "what kind of cleaning stuff do i need for the terminals on this tarn sedan?", "gold": ["battery-replacement#4", "battery-replacement#1"], "type": "step", "drop": "surplus"}
+{"text": "how much torque do these tarn sedan battery bolts need?", "drop": "duplicate"}
+{"text": "why does the negative terminal have to come off first?", "drop": "duplicate"}
+{"text": "is there any battery acid leaking on this tarn sedan?", "drop": "duplicate"}
+{"text": "what's the specific part number for this tarn sedan battery?", "gold": ["battery-replacement#1"], "type": "step", "drop": "surplus"}
+{"text": "did i tighten the terminals enough on the tarn sedan?", "drop": "duplicate"}
+{"text": "am i supposed to clean the posts before putting the new one in?", "drop": "duplicate"}
+{"text": "is this old battery ready for the scrap bin?", "drop": "duplicate"}
+{"text": "is there a specific way to hook up the memory saver on this tarn sedan?", "gold": ["battery-replacement#2"], "type": "step", "drop": "surplus"}
+{"text": "hey, what's the proper way to empty the reservoir on this tarn sedan?", "gold": ["brake-fluid-flush#2"], "type": "step", "drop": "surplus"}
+{"text": "what's the right order to bleed the wheels on the tarn sedan?", "drop": "duplicate"}
+{"text": "how much fluid do i need to top up the tarn sedan?", "drop": "duplicate"}
+{"text": "is it okay if i get some of this brake fluid on the paint of the tarn sedan?", "drop": "duplicate"}
+{"text": "what do i do with the leftover brake fluid from this tarn sedan?", "drop": "duplicate"}
+{"text": "how do i know if the pedal feels right on the tarn sedan?", "drop": "duplicate"}
+{"text": "what's the risk of getting this fluid on my skin?", "drop": "duplicate"}
+{"text": "why do we even bother changing the fluid on this tarn sedan?", "drop": "duplicate"}
+{"text": "is there a specific tool i need for the tarn sedan?", "drop": "unclear"}
+{"text": "did i miss a wheel when bleeding the tarn sedan?", "drop": "duplicate"}
+{"text": "how much pressure should the pedal have on the tarn sedan?", "drop": "duplicate"}
+{"text": "should i be worried about the brake fluid on the floor?", "gold": ["shop-safety#4"], "type": "hazard", "drop": "surplus"}
+{"text": "how do i know if this tarn sedan is cool enough to drain yet", "drop": "duplicate"}
+{"text": "what's the proper way to get the old stuff out of the tarn sedan", "drop": "duplicate"}
+{"text": "do i need a specific wrench to get the drain plug off this tarn sedan", "gold": ["oil-change#3", "oil-change#1", "coolant-drain-refill#2"], "type": "step", "drop": "surplus"}
+{"text": "is there a specific order i need to bleed the air out of the tarn sedan", "drop": "duplicate"}
+{"text": "should i be checking the level on this tarn sedan while it's hot or cold", "gold": ["coolant-drain-refill#5"], "type": "step", "drop": "surplus"}
+{"text": "how much coolant am i supposed to put in this tarn sedan", "drop": "duplicate"}
+{"text": "why do they want me to mix it with half water anyway", "drop": "duplicate"}
+{"text": "where am i supposed to put this used coolant once i'm done", "drop": "duplicate"}
+{"text": "is there a special way to get the air bubbles out of the tarn sedan system", "drop": "duplicate"}
+{"text": "is it safe to work on this tarn sedan if it's still a bit warm", "drop": "duplicate"}
+{"text": "what kind of container do i need for the old liquid", "drop": "duplicate"}
+{"text": "is there anything special i need to watch out for with hot coolant on this tarn sedan", "gold": ["coolant-drain-refill#6"], "type": "hazard", "drop": "surplus"}
+{"text": "what's the first step for the larch pickup air filter?", "gold": ["engine-air-filter#2"], "type": "step"}
+{"text": "how do i get this airbox open on the larch pickup?", "drop": "duplicate"}
+{"text": "is there anything else i should look for in the intake on this pickup?", "drop": "duplicate"}
+{"text": "am i supposed to clean the box or just swap the filter on the larch pickup?", "drop": "duplicate"}
+{"text": "what's the interval for changing the filter on the larch pickup?", "drop": "duplicate"}
+{"text": "is it okay to use a brush to clear out the debris in the intake?", "gold": [], "type": "hazard"}
+{"text": "do i need a specific screwdriver to unclip the airbox on the larch pickup?", "drop": "duplicate"}
+{"text": "is there a risk of sucking dirt into the engine if i don't close it right?", "gold": ["engine-air-filter#5", "engine-air-filter#4"], "type": "hazard", "drop": "surplus"}
+{"text": "is there a specific brand of filter i should use for the larch pickup?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "did i leave any trash inside the airbox on the pickup?", "gold": [], "type": "step"}
+{"text": "how do i know if the lid is seated properly on the larch pickup?", "drop": "duplicate"}
+{"text": "does the air filter change affect the fuel economy on this truck?", "gold": [], "type": "train", "drop": "surplus"}
+{"text": "where do i get the jack stands for this larch pickup?", "drop": "duplicate"}
+{"text": "is there any brake dust stuff i should be worried about on this larch pickup?", "drop": "duplicate"}
+{"text": "did i remember to lift the truck up properly?", "drop": "unclear"}
+{"text": "is there anything else i should check on the rotor while i'm in there on the larch pickup?", "gold": ["front-brake-pads-larch#4"], "type": "step", "drop": "surplus"}
+{"text": "how hard do i need to push these pistons back in on the larch pickup?", "drop": "duplicate"}
+{"text": "is it okay to work under this truck while it's up on the lift?", "drop": "duplicate"}
+{"text": "did i miss a bolt on the caliper for this larch pickup?", "gold": ["front-brake-pads-larch#3", "front-brake-pads-larch#6"], "type": "step"}
+{"text": "why would the pads on this larch pickup wear down unevenly?", "drop": "duplicate"}
+{"text": "do i need to swap out the wear sensor on this larch pickup too?", "drop": "duplicate"}
+{"text": "is there a specific way i should be cleaning the brake dust off this larch pickup?", "drop": "duplicate"}
+{"text": "am i supposed to use a specific tool to get the caliper off this larch pickup?", "gold": ["front-brake-pads-larch#3", "front-brake-pads-larch#1"], "type": "step", "drop": "surplus"}
+{"text": "should i be worried about any brake dust while i'm working on this tarn sedan?", "drop": "duplicate"}
+{"text": "am i supposed to do anything special when working under this tarn sedan?", "drop": "duplicate"}
+{"text": "did i check the rotors properly on this tarn sedan?", "drop": "duplicate"}
+{"text": "is there a specific way i should be pressing those pistons back on the tarn sedan?", "drop": "duplicate"}
+{"text": "which way do these pads go in on the tarn sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "why would these pads wear unevenly on this tarn sedan?", "drop": "duplicate"}
+{"text": "do i need a specific tool to get that caliper off the tarn sedan?", "drop": "duplicate"}
+{"text": "is there a limit on how much i should be lifting this tarn sedan?", "drop": "duplicate"}
+{"text": "how much brake dust am i supposed to be cleaning off this tarn sedan?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "is it safe to work under the tarn sedan like this?", "drop": "duplicate"}
+{"text": "did i remember to torque the bolts back down on the tarn sedan?", "drop": "duplicate"}
+{"text": "what's the weight limit on this lift again?", "drop": "duplicate"}
+{"text": "am i supposed to check the arms before i raise it?", "drop": "duplicate"}
+{"text": "where should i position the truck so it's balanced?", "drop": "duplicate"}
+{"text": "do i lock the lift before i start working on the underside?", "drop": "duplicate"}
+{"text": "is it safe to pull this heavy part while the car is up?", "drop": "duplicate"}
+{"text": "why do the mechanical locks hold all the weight and not the hydraulics?", "drop": "duplicate"}
+{"text": "is this the right spot to put the jack stands for this sedan?", "gold": ["front-brake-pads#2", "rear-brake-pads#2", "shop-safety#2"], "type": "step"}
+{"text": "did i remember to double-check the lift during my morning walk-around?", "drop": "duplicate"}
+{"text": "is it okay to work under a vehicle if the locks aren't engaged?", "drop": "duplicate"}
+{"text": "what's the procedure if i see a leak in the lift line?", "gold": [], "type": "hazard"}
+{"text": "am i supposed to lower the car before i move these tools?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "does this lift capacity cover the heavy pickup i'm working on?", "drop": "duplicate"}
+{"text": "is the larch pickup oil hot enough to drain yet?", "drop": "duplicate"}
+{"text": "where's the new filter for this larch pickup?", "drop": "duplicate"}
+{"text": "do i need to lift the larch pickup before i drain it?", "drop": "duplicate"}
+{"text": "what's the oil capacity for the larch pickup?", "drop": "duplicate"}
+{"text": "did i grab the replacement crush washer for the larch pickup?", "drop": "duplicate"}
+{"text": "should i be using a specific wrench for this larch pickup filter?", "drop": "duplicate"}
+{"text": "is there a risk of burning myself on the larch pickup engine?", "drop": "duplicate"}
+{"text": "did i check the level on the larch pickup after refilling?", "drop": "duplicate"}
+{"text": "where do i put the old oil from this larch pickup?", "drop": "duplicate"}
+{"text": "is it safe to work under the larch pickup while it's raised?", "drop": "duplicate"}
+{"text": "is there any specific oil grade i should be using for this larch pickup?", "gold": ["oil-change-larch#1", "oil-change-larch#5"], "type": "step"}
+{"text": "how long do i let the tarn sedan engine run to warm it up?", "drop": "duplicate"}
+{"text": "is there a specific lift height i should use for this tarn sedan?", "drop": "duplicate"}
+{"text": "where do i put the used oil for this tarn sedan?", "drop": "duplicate"}
+{"text": "what kind of wrench do i need for the tarn sedan drain plug?", "drop": "duplicate"}
+{"text": "is the oil for the tarn sedan 5w-30 or 5w-20?", "gold": ["oil-change#1", "oil-change#5"], "type": "step", "drop": "surplus"}
+{"text": "how much oil does the tarn sedan actually take?", "drop": "duplicate"}
+{"text": "do i need a new crush washer for the tarn sedan oil pan?", "drop": "duplicate"}
+{"text": "where do i find the oil filter for this tarn sedan?", "gold": ["oil-change#4"], "type": "step"}
+{"text": "should i tighten the filter hand-tight or with a tool?", "drop": "duplicate"}
+{"text": "is the oil going to burn me if it's still hot?", "drop": "duplicate"}
+{"text": "how do i check if the tarn sedan is leaking after i refill it?", "drop": "duplicate"}
+{"text": "where is the rag for the spills on this tarn sedan?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "what's the best way to clean this brake dust without making a mess?", "drop": "duplicate"}
+{"text": "am i supposed to use a vacuum or a wet cloth for this?", "drop": "duplicate"}
+{"text": "is there a specific hepa vac i should be using for these brakes?", "drop": "duplicate"}
+{"text": "should i be setting up a negative pressure enclosure before i start?", "drop": "duplicate"}
+{"text": "is there any special gear i need to wear to stay safe from the asbestos?", "drop": "duplicate"}
+{"text": "what's the official osha method for cleaning this clutch?", "drop": "duplicate"}
+{"text": "am i allowed to use this brush or is that not an equivalent method?", "gold": ["osha-brake-clutch-asbestos#5", "osha-brake-clutch-asbestos#6", "osha-brake-clutch-asbestos#7"], "type": "hazard", "drop": "surplus"}
+{"text": "is this brake job supposed to be done with the wet cleaning method?", "drop": "duplicate"}
+{"text": "how do i know if these cleaning methods meet the best practices?", "drop": "duplicate"}
+{"text": "is it safe to just wipe this down if it's already dry?", "gold": ["osha-brake-clutch-asbestos#6", "osha-brake-clutch-asbestos#7"], "type": "hazard", "drop": "surplus"}
+{"text": "why do we have to be so careful with the dust on these older models?", "drop": "duplicate"}
+{"text": "is there a specific engineering control i'm missing here?", "drop": "duplicate"}
+{"text": "hey, do i need the parking brake off for this tarn sedan?", "drop": "duplicate"}
+{"text": "where did i put the jack stands for this tarn sedan?", "drop": "duplicate"}
+{"text": "is there a specific torque setting for these rear pads on the tarn sedan?", "gold": ["rear-brake-pads#6"], "type": "step", "drop": "surplus"}
+{"text": "what's the best way to get this caliper off the tarn sedan?", "gold": ["front-brake-pads#3", "rear-brake-pads#3"], "type": "step", "drop": "surplus"}
+{"text": "did i check the rotors on this tarn sedan yet?", "drop": "duplicate"}
+{"text": "how do i wind that piston back in on the tarn sedan?", "drop": "duplicate"}
+{"text": "is there a lot of brake dust on this tarn sedan?", "drop": "duplicate"}
+{"text": "why do these rear pads on the tarn sedan wear unevenly?", "drop": "duplicate"}
+{"text": "am i supposed to grease the mounting points on this tarn sedan?", "gold": [], "type": "step"}
+{"text": "what kind of brake cleaner should i use on this tarn sedan?", "drop": "duplicate"}
+{"text": "how much clearance do i need to work under this tarn sedan?", "drop": "duplicate"}
+{"text": "where do i put the old parts for this tarn sedan?", "drop": "duplicate"}
+{"text": "is the latch on this latching mechanism for the pickup easy to get to?", "drop": "unclear"}
+{"text": "where do i put the jack stands for this larch pickup?", "gold": ["rear-brake-shoes#2", "front-brake-pads-larch#2"], "type": "step"}
+{"text": "did i remember to release the parking brake on this latch pickup?", "drop": "duplicate"}
+{"text": "do i need a special tool to wind these shoes back in?", "gold": ["rear-brake-shoes#3", "rear-brake-shoes#1"], "type": "step", "drop": "surplus"}
+{"text": "is there a specific torque spec for these new springs on the larch pickup?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "am i supposed to clean the drum before putting the new shoes in?", "drop": "duplicate"}
+{"text": "is there any brake dust i need to be careful of on this truck?", "drop": "duplicate"}
+{"text": "why do these drum brakes self-adjust anyway?", "drop": "duplicate"}
+{"text": "did i get all the old springs out of the drum?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "is this the right way to adjust the shoes on the larch pickup?", "drop": "duplicate"}
+{"text": "is it okay if i use a brush for the dust or do i need the vacuum?", "drop": "duplicate"}
+{"text": "is this drum still good to use or is it worn too thin?", "drop": "duplicate"}
+{"text": "where did i put my safety glasses?", "gold": [], "type": "step", "drop": "surplus"}
+{"text": "is this lift actually rated for the weight of this truck?", "drop": "duplicate"}
+{"text": "did i double check the locks on the two-post lift?", "drop": "duplicate"}
+{"text": "where's the spill kit for this oil?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "should i be wearing gloves for this?", "drop": "unclear"}
+{"text": "can i use this jack stand or do i need a different one?", "drop": "duplicate"}
+{"text": "is there a specific way i need to secure this vehicle before i lift it?", "drop": "duplicate"}
+{"text": "who do i talk to about cleaning up this mess?", "drop": "duplicate"}
+{"text": "what's the procedure if i see a leak on the floor?", "drop": "duplicate"}
+{"text": "am i allowed to use this specific lift for this vehicle?", "drop": "duplicate"}
+{"text": "did i remember to put the safety gear on before starting?", "drop": "duplicate"}
+{"text": "is it time to start locking up the shop?", "drop": "duplicate"}
+{"text": "where do i put this old oil once i've drained it?", "drop": "duplicate"}
+{"text": "is there a separate bin for the transmission fluid?", "drop": "duplicate"}
+{"text": "where do the old coolant jugs go?", "gold": [], "type": "hazard", "drop": "surplus"}
+{"text": "what's the rule for disposing of these oily rags?", "drop": "duplicate"}
+{"text": "where do i put the old brake fluid?", "drop": "duplicate"}
+{"text": "what do i do with these spent filters?", "drop": "duplicate"}
+{"text": "is there a specific container for dead batteries?", "drop": "duplicate"}
+{"text": "why can't i just pour all this waste into one tank?", "drop": "duplicate"}
+{"text": "do i need to do a special check for all this junk on fridays?", "drop": "duplicate"}
+{"text": "where do i put the scraps from the shop floor?", "drop": "duplicate"}
+{"text": "is there a hazard in mixing these different liquids?", "drop": "duplicate"}
+{"text": "who do i talk to if i run out of disposal bins?", "drop": "duplicate"}
+{"text": "how long do i need to let this larch pickup warm up before i pull the plug?", "drop": "duplicate"}
+{"text": "do i need a specific wrench to get the drain plug off this larch pickup?", "drop": "duplicate"}
+{"text": "is it safe to work under the larch pickup while it's up on the lift?", "drop": "duplicate"}
+{"text": "what kind of fluid am i supposed to put in this larch pickup?", "gold": ["transmission-fluid-service#1"], "type": "step"}
+{"text": "does the larch pickup need synthetic or regular fluid?", "drop": "unclear"}
+{"text": "do i need to grab a catch pan for this larch pickup?", "gold": ["oil-change-larch#1", "oil-change-larch#3"], "type": "step", "drop": "surplus"}
+{"text": "how much old fluid should have come out of this larch pickup?", "drop": "duplicate"}
+{"text": "am i supposed to check the dipstick while the larch pickup engine is running?", "drop": "duplicate"}
+{"text": "is there a specific temperature the fluid needs to be at for this larch pickup?", "drop": "duplicate"}
+{"text": "what do i do with all this old transmission fluid from the larch pickup?", "drop": "duplicate"}
+{"text": "why does the level change once the engine is actually running?", "drop": "duplicate"}
+{"text": "is there a risk of spilling hot fluid while i'm checking the level on this larch pickup?", "drop": "duplicate"}
