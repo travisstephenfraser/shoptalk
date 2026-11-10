@@ -289,6 +289,7 @@ def build(
     data_dir: Path,
     static: Path = STATIC,
     port: int = DEFAULT_PORT,
+    public_origin: str | None = None,
 ) -> TestingApp:
     if mode not in MODE_LABELS:
         raise ValueError("mode is team or session")
@@ -328,6 +329,7 @@ def build(
         mode,
         Path(static),
         port,
+        public_origin=public_origin,
     )
     return TestingApp(app, services, board, seeded, Path(data_dir))
 

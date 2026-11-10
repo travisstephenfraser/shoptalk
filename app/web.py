@@ -126,10 +126,21 @@ def web_error(
     )
 
 
-def web_policy(token: str, port: int):
-    """Host on every request; token, custom header and a same-origin Origin on /api."""
-    hosts = {f"127.0.0.1:{port}".encode(), f"localhost:{port}".encode()}
-    origins = {f"http://127.0.0.1:{port}".encode(), f"http://localhost:{port}".encode()}
+def web_policy(token: str, port: int, public_origin: str | None = None):
+    """Host on every request; token, custom header and a same-origin Origin on /api.
+
+    Localhost only, unless `public_origin` (an https origin) is given: then that origin's host is
+    the only Host and that origin the only Origin. Only the hosted team demo passes it
+    (deploy/vercel_demo.py); the launcher never does."""
+    if public_origin is None:
+        hosts = {f"127.0.0.1:{port}".encode(), f"localhost:{port}".encode()}
+        origins = {f"http://127.0.0.1:{port}".encode(), f"http://localhost:{port}".encode()}
+    else:
+        match = re.fullmatch(r"https://([a-z0-9.-]+)", public_origin)
+        if match is None:
+            raise ValueError("public_origin must be an https origin with no path or port")
+        hosts = {match.group(1).encode()}
+        origins = {public_origin.encode()}
     authorization = f"Bearer {token}".encode("ascii")
 
     def check(scope: Scope) -> Refusal:
@@ -175,6 +186,8 @@ def create_web_app(
     mode: str,
     static_dir: Path,
     port: int,
+    *,
+    public_origin: str | None = None,
 ) -> FastAPI:
     token = settings.session_token.get_secret_value()
     if len(token) != 64 or any(c not in "0123456789abcdef" for c in token):
@@ -202,7 +215,7 @@ def create_web_app(
         },
     )
     app.add_middleware(
-        PrivateBoundary, policy=web_policy(token, port), upload_path=UPLOAD_PATH
+        PrivateBoundary, policy=web_policy(token, port, public_origin), upload_path=UPLOAD_PATH
     )
 
     @app.exception_handler(Refused)

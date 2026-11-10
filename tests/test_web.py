@@ -318,6 +318,34 @@ class BoundaryTests(WebHarness):
         self.assertEqual(status, 400)
         self.assertEqual(self.calls(), 0)
 
+    def test_public_origin_only_when_given(self):
+        # The hosted team demo (deploy/vercel_demo.py) is the only caller that names a public
+        # origin. Without it the boundary stays localhost-only; with it, only that origin.
+        demo_host = "shoptalk-demo.example"
+        hosted = web.create_web_app(
+            self.settings, self.services, self.store, self.roster, self.catalog,
+            self.contacts, "team", self.static, PORT,
+            public_origin=f"https://{demo_host}",
+        )
+        api = list(API.items())
+        for app, host, origin, ok in (
+            (self.app, demo_host, f"https://{demo_host}", False),
+            (hosted, demo_host, f"https://{demo_host}", True),
+            (hosted, f"127.0.0.1:{PORT}", f"http://127.0.0.1:{PORT}", False),
+            (hosted, demo_host, f"http://{demo_host}", False),
+            (hosted, demo_host, "https://evil.example", False),
+        ):
+            with self.subTest(host=host, origin=origin, hosted=app is hosted):
+                status, _, _ = raw_call(
+                    app, "GET", "/api/health", [("Host", host), ("Origin", origin), *api]
+                )
+                self.assertEqual(status == 200, ok, status)
+        with self.assertRaises(ValueError):
+            web.create_web_app(
+                self.settings, self.services, self.store, self.roster, self.catalog,
+                self.contacts, "team", self.static, PORT, public_origin="http://plain.example",
+            )
+
     def test_duplicate_host_rejected(self):
         for path in ("/", "/api/health"):
             status, _, body = raw_call(
