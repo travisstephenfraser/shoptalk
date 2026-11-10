@@ -13,7 +13,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from app import catalog, contacts, db, glossary, roster, web
+from app import catalog, contacts, db, glossary, jev, roster, web
 from app.board import SqliteBoardStore
 from app.config import load_settings
 from app.pipeline import Pipeline
@@ -1089,9 +1089,11 @@ class RouteTests(WebHarness):
     def test_tip_note_stays_out_of_ask_and_search(self):
         sentinel = "TIPSENTINEL"
         text = f"Wedge the {sentinel} block under the caliper before the slide pins come out."
-        tip = self.new_tip(text)
+        # The tip and its note sit on the job the BRACKET Ask quotes from, so a leak of the note
+        # into that chunk's passage would reach the Jev payload this test reads.
+        tip = self.new_tip(text, job="front-brake-pads")
         self.assertEqual(tip.status_code, 200)
-        self.assertEqual((tip.json()["job"], tip.json()["system"]), ("rear-brake-pads", "Brakes"))
+        self.assertEqual((tip.json()["job"], tip.json()["system"]), ("front-brake-pads", "Brakes"))
         thread = self.get(f"/api/board/posts/{tip.json()['id']}").json()
         self.assertEqual(thread["kind"], "tip")
         [own] = thread["answers"]
@@ -1099,15 +1101,15 @@ class RouteTests(WebHarness):
         self.assertEqual(
             self.post(f"/api/board/answers/{own['id']}/approve", who=DANA).status_code, 200
         )
-        scope = {"vehicle": "Tarn sedan", "system": "Brakes", "job": "rear-brake-pads"}
+        scope = {"vehicle": "Tarn sedan", "system": "Brakes", "job": "front-brake-pads"}
         note = self.post(
             f"/api/board/answers/{own['id']}/note",
             who=DANA,
-            json={"target_doc": "rear-brake-pads", "confirmed_scope": scope},
+            json={"target_doc": "front-brake-pads", "confirmed_scope": scope},
         )
         self.assertEqual(note.status_code, 200)
         self.fixture("thread", self.get(f"/api/board/posts/{tip.json()['id']}").json())
-        detail = self.get("/api/docs/rear-brake-pads").json()
+        detail = self.get("/api/docs/front-brake-pads").json()
         self.assertEqual([n["text"] for n in detail["notes"]], [text])
         found = self.get("/api/search", params={"q": sentinel})
         self.assertEqual(found.status_code, 200)
@@ -1122,6 +1124,16 @@ class RouteTests(WebHarness):
         self.assertTrue(self.j.calls)
         self.assertEqual(len(self.c.calls), 1)
         self.assertNotIn(sentinel, BRACKET)
+        # The Ask must have shown Jev the noted job's passages, or the checks below prove nothing.
+        # Jev sees passages under hashed tags, never chunk ids, so the noted job is matched by each
+        # passage's header line (vehicle | title | section), which a leaked note would not change.
+        noted = {
+            jev.passage_text({**c, "body": ""})
+            for c in self.pipeline.chunks
+            if c["doc"] == "front-brake-pads"
+        }
+        shown = self.j.calls[0]["state"]["passages"].values()
+        self.assertTrue(noted & {p.split("\n", 1)[0] + "\n" for p in shown})
         for seen in (
             response.text,
             json.dumps(self.j.calls, default=str),
@@ -1371,6 +1383,12 @@ class RouteTests(WebHarness):
         self.assertEqual(body["results"][0]["doc"], "transmission-fluid-service")
         self.assertFalse(
             [h for h in body["results"] if h["doc"] == "brake-fluid-flush"]
+        )
+        # With no vehicle chip, a crew word still widens only to what it means.
+        unscoped = self.get("/api/search", params={"q": "atf"}).json()
+        self.assertTrue(unscoped["results"])
+        self.assertFalse(
+            [h for h in unscoped["results"] if h["doc"] == "brake-fluid-flush"]
         )
 
     def test_note_requires_confirmed_scope(self):
