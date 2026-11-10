@@ -293,33 +293,46 @@ describe("candidates", () => {
 
 describe("ERROR and cancelled", () => {
   const failed = (reason: FailReason): Shown => ({ kind: "failed", question: q("lug nut torque"), reason });
-  const cases: [string, Shown][] = [
+  const outages: [string, Shown][] = [
     ["HTTP failure", failed("http")],
     ["network failure", failed("network")],
-    ["cancellation", failed("cancelled")],
     ["200 ERROR", answer({ verdict: "ERROR", answer: "", sources: [], error: { code: "internal_error", message: "x" }, board: { post_id: 3, severity: "low", status: "open", identical: true } }, q("lug nut torque"))],
-    ["cancelled response", answer({ verdict: "NONE", cancelled: true, answer: "", sources: [] }, q("lug nut torque"))],
   ];
-  for (const [name, outcome] of cases) {
-    it(`${name}: keeps the question, one full-width Ask again, no board actions`, async () => {
+  // Codex frontend review P1 #12 (Travis, 2026-11-10): red is for an outage only. Busy and the
+  // worker's own Cancel get a neutral status with accurate copy; the question is still kept.
+  const neutral: [string, Shown, string, RegExp][] = [
+    ["cancellation", failed("cancelled"), "Cancelled", /You stopped this question/],
+    ["cancelled response", answer({ verdict: "NONE", cancelled: true, answer: "", sources: [] }, q("lug nut torque")), "Cancelled", /You stopped this question/],
+    ["busy", failed("busy"), "Busy, try again in a moment.", /still finishing another question/],
+  ];
+  const common = async (h: ReturnType<typeof show>) => {
+    expect(text(h.el)).toContain('"lug nut torque"');
+    expect(text(h.el)).toContain("Your question is kept.");
+    const rows = h.el.querySelectorAll(".st-actions");
+    expect(rows.length).toBe(1);
+    expect(rows[0].classList.contains("is-single")).toBe(true);
+    expect(buttons(h.el)).toEqual(["Ask again"]);
+    expect(text(h.el)).not.toMatch(/Post to board|Browse docs|Open on board|On the board/);
+    await fireEvent.click(screen.getByText("Ask again"));
+    expect(h.onAskAgain).toHaveBeenCalledTimes(1);
+  };
+  for (const [name, outcome] of outages) {
+    it(`${name}: red outage, keeps the question, one full-width Ask again, no board actions`, async () => {
       const h = show(outcome);
       expect(screen.getByText("Couldn't reach the answer service")).toBeTruthy();
       expect(screen.getByText("This isn't a no, it just didn't finish. Your question is kept.")).toBeTruthy();
-      expect(text(h.el)).toContain('"lug nut torque"');
-      const rows = h.el.querySelectorAll(".st-actions");
-      expect(rows.length).toBe(1);
-      expect(rows[0].classList.contains("is-single")).toBe(true);
-      expect(buttons(h.el)).toEqual(["Ask again"]);
-      expect(text(h.el)).not.toMatch(/Post to board|Browse docs|Open on board|On the board/);
       expect(h.el.querySelector(".st-status.is-danger")).toBeTruthy();
-      await fireEvent.click(screen.getByText("Ask again"));
-      expect(h.onAskAgain).toHaveBeenCalledTimes(1);
+      await common(h);
     });
   }
-
-  it("busy says the service is still finishing another question", () => {
-    show({ kind: "failed", question: q("lug nut torque"), reason: "busy" });
-    expect(screen.getByText("Couldn't reach the answer service")).toBeTruthy();
-    expect(screen.getByText(/still finishing another question/)).toBeTruthy();
-  });
+  for (const [name, outcome, label, body] of neutral) {
+    it(`${name}: neutral status, never the red outage`, async () => {
+      const h = show(outcome);
+      expect(screen.getByText(label)).toBeTruthy();
+      expect(screen.getByText(body)).toBeTruthy();
+      expect(screen.queryByText("Couldn't reach the answer service")).toBeNull();
+      expect(h.el.querySelector(".is-danger")).toBeNull();
+      await common(h);
+    });
+  }
 });

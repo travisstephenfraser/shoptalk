@@ -2,7 +2,7 @@
   import type { SavedQuestion } from "../lib/operation";
   import type { AskResponse, BoardPointer, Mode, Source } from "../lib/types";
   import Chooser from "./Chooser.svelte";
-  import { BOARD_LINES, answerState, heroValue, sourcePath, type Shown } from "./answer";
+  import { BOARD_LINES, answerState, heroValue, sourcePath, unfinished, type Shown } from "./answer";
 
   let {
     outcome,
@@ -45,7 +45,7 @@
   const warnings = $derived(
     (response?.warnings ?? []).filter((w) => !(state === "quoted_hazard" && quoted.has(w))),
   );
-  const busy = $derived(outcome.kind === "failed" && outcome.reason === "busy");
+  const why = $derived(unfinished(outcome));
   const board = $derived(posted ?? response?.board ?? null);
 </script>
 
@@ -53,10 +53,15 @@
   <p class="st-heard">Heard: <b>"{question.text}"</b></p>
 
   {#if state === "error"}
-    <span class="st-status is-danger">Couldn't reach the answer service</span>
-    <p class="body">This isn't a no, it just didn't finish. Your question is kept.</p>
-    {#if busy}
-      <p class="body">ShopTalk is still finishing another question. Ask again in a moment.</p>
+    {#if why === "busy"}
+      <span class="st-status is-board">Busy, try again in a moment.</span>
+      <p class="body">ShopTalk is still finishing another question. Your question is kept.</p>
+    {:else if why === "cancelled"}
+      <span class="st-status is-board">Cancelled</span>
+      <p class="body">You stopped this question. Your question is kept.</p>
+    {:else}
+      <span class="st-status is-danger">Couldn't reach the answer service</span>
+      <p class="body">This isn't a no, it just didn't finish. Your question is kept.</p>
     {/if}
     <div class="st-actions is-single">
       <button type="button" class="st-btn is-primary" onclick={() => onAskAgain?.()}>Ask again</button>

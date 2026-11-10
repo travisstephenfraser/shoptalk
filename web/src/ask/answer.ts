@@ -23,6 +23,14 @@ export function answerState(o: Shown): AnswerState {
   return "pass";
 }
 
+/** Which kind of unfinished answer an "error" state is. Red is for an outage only: the server busy
+ * with another question, and the worker's own Cancel, are not outages. */
+export type Unfinished = "outage" | "busy" | "cancelled";
+export function unfinished(o: Shown): Unfinished {
+  if (o.kind === "failed") return o.reason === "busy" ? "busy" : o.reason === "cancelled" ? "cancelled" : "outage";
+  return o.response.cancelled && o.response.verdict !== "ERROR" ? "cancelled" : "outage";
+}
+
 /** Unit tokens that make "79 ft-lb" a value and "2 bolts" not one. */
 export const HERO_UNITS = [
   "ft-lb", "ft-lbs", "ft lb", "lb-ft", "N·m", "Nm", "in-lb", "mm", "cm", "in", "inch", "inches",

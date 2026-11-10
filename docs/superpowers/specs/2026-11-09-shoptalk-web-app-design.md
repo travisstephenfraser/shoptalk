@@ -64,7 +64,7 @@ Milestones 3 to 5 (pick tuning on dev, planted-defect verifier eval, one frozen 
 
 ## The screens
 
-All of these are in the approved mockups. Text below is what the builder can't read off the pictures. **Where this document and the mockups disagree, this document wins.** Known deviations: no number on chooser tiles; no "tidied" question; no severity or "Already checked" on the confirm screen; no screen that shows a board answer inside Ask (the mockup's "next time someone asks, low severity" screen is not built); the Posted screen's high-severity line reads "High severity · ask the simulated lead to review"; a demo label stays visible on board and note views; the answer hero shows the single checked value of a PASS answer (exactly one distinct number and unit anywhere in the text, otherwise no hero), not only a value the answer leads with; the answer-card buttons are 46px per the plan.
+All of these are in the approved mockups. Text below is what the builder can't read off the pictures. **Where this document and the mockups disagree, this document wins.** Known deviations: no number on chooser tiles; no "tidied" question; no severity or "Already checked" on the confirm screen; no screen that shows a board answer inside Ask (the mockup's "next time someone asks, low severity" screen is not built); the Posted screen's high-severity line reads "High severity · ask the simulated lead to review"; a demo label stays visible on board and note views; the answer hero shows the single checked value of a PASS answer (exactly one distinct number and unit anywhere in the text, otherwise no hero), not only a value the answer leads with; the answer-card buttons are 46px per the plan; busy and the worker's own Cancel show a neutral status ("Busy, try again in a moment.", "Cancelled") with the question kept, and red stays for a real outage (Travis, 2026-11-10, Codex frontend review P1 #12).
 
 ### Ask
 
@@ -84,7 +84,7 @@ All of these are in the approved mockups. Text below is what the builder can't r
 | `NONE` with an identical thread (same question after normalisation, same vehicle) | as above, plus a notice whose words follow the thread's state: "On the board · no answer yet", "On the board · answered, not approved", or "On the board · a lead approved an answer" (never the answer text) | | **Open on board** replaces Post to board, so the question isn't posted twice |
 | `NONE` with a related thread (not identical) | as `NONE`, plus a plain line "A related question is on the board" with a link | | **Post to board** stays available |
 | Ambiguous (documents disagree and the question names no vehicle or side) | "Which vehicle are you on?" when the candidates differ only by vehicle; "Which one are you working on?" otherwise | one tile per candidate document: title, vehicle, section heading. **No number on the tiles** (a number there would be unchecked; this differs from the mockup) | tapping a tile sets the vehicle and re-asks, which returns a checked answer |
-| `ERROR` or cancelled | "Couldn't reach the answer service" (red) | "This isn't a no; your question is kept" | **Ask again**, full width |
+| `ERROR` or cancelled | "Couldn't reach the answer service" (red); busy and cancelled are neutral (see Known deviations) | "This isn't a no; your question is kept" | **Ask again**, full width |
 
 Yellow means definitive (a document, or a lead's confirmation). Orange means shown but not definitive. These are the only two stripe colours.
 
