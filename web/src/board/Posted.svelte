@@ -11,6 +11,7 @@
   <div class="done">
     <div class="ck" aria-hidden="true">✓</div>
     <h2>Posted to the board</h2>
+    <p class="q">"{post.question}"</p>
     <p>Anyone in the shop can answer. You'll see a badge on <b>Board</b> when they do.</p>
     <p class="sev">Severity, set when it was posted: <span class="st-tag {severityClass(post.severity)}">{SEVERITY[post.severity]}</span></p>
     {#if !post.severity_classified}
@@ -34,6 +35,7 @@
   h2 { margin: var(--space-2) 0 0; font: 700 18px/1.3 var(--font-sans); color: var(--ink); }
   p { margin: 0; font: 400 12px/1.45 var(--font-sans); color: var(--ink-muted); }
   p b { color: var(--ink); }
+  .q { font: 600 13px/1.35 var(--font-sans); color: var(--ink); }
   .sev { display: flex; align-items: center; gap: var(--space-2); }
   .sub { font-size: 11px; color: var(--ink-faint); }
   .high { font-weight: 700; color: var(--caution); }

@@ -86,6 +86,19 @@ describe("session", () => {
     expect(b.get().employee).toEqual(jordan);
   });
 
+  it("a post made from an answer is remembered on that answer and its history entry", () => {
+    const s = createSession(null);
+    const r1 = { request_id: "r1", sources: [] } as unknown as AskResponse;
+    const r2 = { request_id: "r2", sources: [] } as unknown as AskResponse;
+    const q = { text: "q", context: { vehicle: null, job: null, mode: "type" as const } };
+    s.addHistory(q, r1);
+    s.addHistory(q, r2);
+    expect(s.postedFor("r1")).toBeNull();
+    s.markPosted("r1", { post_id: 9, severity: "low", status: "open", identical: true });
+    expect(s.postedFor("r1")).toEqual({ post_id: 9, severity: "low", status: "open", identical: true });
+    expect(s.get().history.map((h) => h.posted?.post_id ?? null)).toEqual([null, 9]);
+  });
+
   it("notifies subscribers", () => {
     const s = createSession(null);
     const seen: (string | null)[] = [];

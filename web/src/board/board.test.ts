@@ -8,11 +8,12 @@ import BoardFeed from "./BoardFeed.svelte";
 import ThreadView from "./ThreadView.svelte";
 import NoteDialog from "./NoteDialog.svelte";
 import Shell from "../Shell.svelte";
-import { SEEN_KEY, createNoteLog, markSeen, noteTargets, readSeen, sortAnswers, unseenCount } from "./board";
+import { SEEN_KEY, markSeen, noteTargets, readSeen, sortAnswers, unseenCount } from "./board";
 import { ApiError } from "../lib/api";
 import { createSession, EMPLOYEE_KEY } from "../lib/session";
 import type {
-  Answer, ApproveResponse, AskRequest, AskResponse, DocSummary, Employee, Note, NoteRequest, Post, PostRequest, ScriptResponse, Thread,
+  Answer, ApproveResponse, AskRequest, AskResponse, DocSummary, Employee, Note, NoteRequest, Post, PostRequest, RosterResponse,
+  ScriptResponse, Thread,
   WebTranscriptionResponse,
 } from "../lib/types";
 
@@ -65,6 +66,8 @@ const THREAD = fx<Thread>("thread");
 const POST = fx<Post>("post");
 const NOTE = fx<Note>("note");
 const NOW = Date.parse("2026-11-10T05:15:00+00:00");
+const ROSTER = fx<RosterResponse>("roster");
+const BUSY_LINE = "Busy, try again in a moment.";
 
 const fakeRecorder = () => ({
   start: vi.fn(async () => {}),
@@ -90,6 +93,7 @@ function fakeApi(o: { mode?: "team" | "session"; thread?: Thread; posts?: Post[]
       throw new ApiError("unauthorized", "That ID is not on the roster.", 401);
     }),
     signout: vi.fn(),
+    roster: vi.fn(async () => ROSTER),
     createPost: vi.fn((req: PostRequest) => {
       const d = deferred<Post>();
       creates.push({ req, d });
@@ -97,7 +101,7 @@ function fakeApi(o: { mode?: "team" | "session"; thread?: Thread; posts?: Post[]
     }),
     posts: vi.fn(async () => ({ posts: o.posts ?? [POST] })),
     post: vi.fn(async (_id: number) => thread),
-    answer: vi.fn(async (_id: number, t: string): Promise<Answer> => ({ ...fx<Answer>("answer"), text: t })),
+    answer: vi.fn(async (_id: number, t: string): Promise<Answer> => ({ ...fx<Answer>("answer"), id: 99, text: t })),
     vote: vi.fn(async (id: number) => ({ answer_id: id, votes: 7 })),
     approve: vi.fn(async (id: number): Promise<ApproveResponse> => ({ ...fx<ApproveResponse>("approve"), answer_id: id })),
     addNote: vi.fn(async (_id: number, _b: NoteRequest) => NOTE),
@@ -217,7 +221,7 @@ describe("confirm", () => {
     await fireEvent.click(postButton());
     f.creates[0].d.reject(new ApiError("busy", "busy", 409));
     await flush();
-    expect(text(c.el)).toContain("Busy — try again in a moment");
+    expect(text(c.el)).toContain(BUSY_LINE);
     expect(c.el.querySelector(".is-outage")).toBeNull();
     expect(question().value).toBe("rear wheel bearing nut torque");
     expect(postButton().disabled).toBe(false);
@@ -272,6 +276,7 @@ describe("posted", () => {
     const handlers = { onViewBoard: vi.fn(), onBackToJob: vi.fn() };
     const r = render(Posted, { props: { post: { ...POST, severity: "high" }, ...handlers } });
     expect(text(r.container)).toContain("Posted to the board");
+    expect(text(r.container)).toContain(POST.question); // what was sent (the catalog line in session mode)
     const tag = r.container.querySelector(".st-tag")!;
     expect(text(tag).trim().toLowerCase()).toBe("high");
     expect(tag.classList.contains("is-high")).toBe(true);
@@ -302,6 +307,8 @@ describe("feed", () => {
     });
     const r = render(BoardFeed, { props: { api: f.api, employee: JORDAN, vehicles: ["Larch pickup", "Tarn sedan"], systems: ["Brakes"], now: () => NOW, onOpen: vi.fn() } });
     await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Open" })); // the feed opens on Open; show everything
+    await flush();
     const cards = [...r.container.querySelectorAll(".st-card")];
     expect(cards.length).toBe(3);
     expect(cards[0].querySelector(".st-card-count")).toBeNull();
@@ -324,37 +331,57 @@ describe("feed", () => {
     const f = fakeApi();
     render(BoardFeed, { props: { api: f.api, employee: JORDAN, vehicles: ["Larch pickup", "Tarn sedan"], systems: ["Brakes", "Electrical"], now: () => NOW, onOpen: vi.fn() } });
     await flush();
-    expect(f.api.posts).toHaveBeenLastCalledWith({});
     const chips = screen.getByRole("group", { name: "Filters" });
     expect([...chips.querySelectorAll("button")].map((b) => text(b).trim())).toEqual(["Open", "Mine", "Answered", "Larch pickup", "Tarn sedan", "Brakes", "Electrical"]);
+    // the feed opens with Open selected
+    expect(within(chips).getByRole("button", { name: "Open" }).getAttribute("aria-pressed")).toBe("true");
+    expect(f.api.posts).toHaveBeenLastCalledWith({ status: "open" });
     await fireEvent.click(within(chips).getByRole("button", { name: "Open" }));
     await flush();
-    expect(f.api.posts).toHaveBeenLastCalledWith({ status: "open" });
+    expect(f.api.posts).toHaveBeenLastCalledWith({});
     await fireEvent.click(within(chips).getByRole("button", { name: "Answered" }));
     await fireEvent.click(within(chips).getByRole("button", { name: "Mine" }));
     await fireEvent.click(within(chips).getByRole("button", { name: "Tarn sedan" }));
     await fireEvent.click(within(chips).getByRole("button", { name: "Brakes" }));
     await flush();
-    expect(f.api.posts).toHaveBeenLastCalledWith({ status: "answered", author_id: "4417", vehicle: "Tarn sedan", system: "Brakes" });
+    // Answered = has answers (answered or Lead OK): no status on the wire, filtered here
+    expect(f.api.posts).toHaveBeenLastCalledWith({ author_id: "4417", vehicle: "Tarn sedan", system: "Brakes" });
+  });
+
+  it("Answered shows answered and Lead OK posts, not open ones", async () => {
+    const f = fakeApi({
+      posts: [
+        p({ id: 1, question: "Open one", status: "open", answer_count: 0 }),
+        p({ id: 2, question: "Lead OK one", status: "approved", answer_count: 2, approved: true }),
+        p({ id: 3, question: "Answered one", status: "answered", answer_count: 1 }),
+      ],
+    });
+    const r = render(BoardFeed, { props: { api: f.api, employee: JORDAN, vehicles: [], systems: [], now: () => NOW, onOpen: vi.fn() } });
+    await flush();
+    const questions = () => [...r.container.querySelectorAll(".st-card-q")].map((q) => text(q));
+    expect(questions()).toEqual(["Open one"]);
+    await fireEvent.click(screen.getByRole("button", { name: "Answered" }));
+    await flush();
+    expect(questions()).toEqual(["Lead OK one", "Answered one"]);
   });
 });
 
 // --- thread -----------------------------------------------------------------------------
 
-function threadView(f: Fake, o: { employee?: Employee; pilot?: "team" | "session"; notes?: ReturnType<typeof createNoteLog>; storage?: Storage; clock?: { t: number } } = {}) {
+function threadView(f: Fake, o: { employee?: Employee; pilot?: "team" | "session"; storage?: Storage; clock?: { t: number } } = {}) {
   const clock = o.clock ?? { t: 0 };
   const handlers = { onBack: vi.fn(), onSeen: vi.fn(), onSignedOut: vi.fn() };
-  const notes = o.notes ?? createNoteLog();
   const r = render(ThreadView, {
     props: {
       api: f.api, recorder: fakeRecorder(), employee: o.employee ?? JORDAN, postId: 1, docs: DOCS,
-      pilot: o.pilot ?? "team", lines: SCRIPT.board_replies.map((l) => l.text), notes,
+      pilot: o.pilot ?? "team", lines: SCRIPT.board_replies.map((l) => l.text),
       storage: o.storage ?? memStorage(), now: () => clock.t, clockNow: () => NOW, uuid: () => crypto.randomUUID(), ...handlers,
     },
   });
-  return { ...r, ...handlers, notes, clock, el: r.container };
+  return { ...r, ...handlers, clock, el: r.container };
 }
 const answersIn = (el: Element) => [...el.querySelectorAll("article.st-answer")];
+const NO_NOTES: Thread = { ...THREAD, notes: [] };
 
 describe("thread", () => {
   it("thread_lead_first", async () => {
@@ -392,9 +419,9 @@ describe("thread", () => {
   });
 
   it("lead_controls_hidden_for_technician", async () => {
-    const notes = createNoteLog();
-    notes.add(2, NOTE);
-    const t = threadView(fakeApi({ thread: { ...THREAD, answers: THREAD.answers.map((a) => ({ ...a })) } }), { notes });
+    // the thread fixture carries its note (answer 2), as a reloaded thread does
+    expect(THREAD.notes.map((n) => [n.post_id, n.answer_id])).toEqual([[1, 2]]);
+    const t = threadView(fakeApi());
     await flush();
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Add note to document" })).toBeNull();
@@ -402,7 +429,7 @@ describe("thread", () => {
     expect(screen.getAllByRole("button", { name: /^Helpful · \d+$/ }).length).toBe(2);
     expect(text(t.el)).toContain("Added from the board by Dana M.");
     cleanup();
-    const lead = threadView(fakeApi(), { employee: DANA, notes });
+    const lead = threadView(fakeApi(), { employee: DANA });
     await flush();
     expect(screen.getAllByRole("button", { name: "Approve" }).length).toBe(1); // only the unapproved answer
     expect(screen.getAllByRole("button", { name: "Add note to document" }).length).toBe(1);
@@ -469,8 +496,28 @@ describe("thread", () => {
     await fireEvent.input(screen.getByRole("textbox", { name: "Your answer" }), { target: { value: "binder page 41" } });
     await fireEvent.click(screen.getByRole("button", { name: "Send answer" }));
     await flush();
-    expect(text(t.el)).toContain("Busy — try again in a moment");
+    expect(text(t.el)).toContain(BUSY_LINE);
     expect((screen.getByRole("textbox", { name: "Your answer" }) as HTMLInputElement).value).toBe("binder page 41");
+  });
+
+  it("a failed refresh after a posted answer doesn't report the answer as failed", async () => {
+    const f = fakeApi({ thread: NO_NOTES });
+    const t = threadView(f);
+    await flush();
+    f.api.post.mockRejectedValueOnce(new ApiError("internal_error", "x", 0));
+    await fireEvent.input(screen.getByRole("textbox", { name: "Your answer" }), { target: { value: "binder page 41" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Send answer" }));
+    await flush();
+    expect(f.api.answer).toHaveBeenCalledTimes(1);
+    expect(text(t.el)).not.toContain("That didn't go through");
+    expect((screen.getByRole("textbox", { name: "Your answer" }) as HTMLInputElement).value).toBe("");
+    expect(answersIn(t.el).some((a) => text(a).includes("binder page 41"))).toBe(true); // shown as posted
+    expect(text(t.el)).toContain("Couldn't refresh the thread");
+    await fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await flush();
+    expect(f.api.post).toHaveBeenCalledTimes(3);
+    expect(f.api.answer).toHaveBeenCalledTimes(1);
+    expect(text(t.el)).not.toContain("Couldn't refresh the thread");
   });
 
   it("viewing my own post records the last view and reports it", async () => {
@@ -540,6 +587,44 @@ describe("notes", () => {
     expect(handlers.onDone).toHaveBeenCalledWith(NOTE);
   });
 
+  it("the note dialog takes focus, traps Tab, closes on Escape and gives focus back", async () => {
+    const t = threadView(fakeApi({ thread: NO_NOTES }), { employee: DANA });
+    await flush();
+    const opener = screen.getByRole("button", { name: "Add note to document" });
+    opener.focus();
+    await fireEvent.click(opener);
+    await flush();
+    const dialog = screen.getByRole("dialog", { name: "Add note to document" });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    const focusables = [...dialog.querySelectorAll<HTMLElement>("input:not([disabled]), button:not([disabled])")];
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    last.focus();
+    await fireEvent.keyDown(dialog, { key: "Tab" });
+    expect(document.activeElement).toBe(first);
+    first.focus();
+    await fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(last);
+    await fireEvent.keyDown(dialog, { key: "Escape" });
+    await flush();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add note to document" }));
+    void t;
+  });
+
+  it("a 401 from Add note signs the person out", async () => {
+    const f = fakeApi();
+    f.api.addNote.mockRejectedValueOnce(new ApiError("unauthorized", "Sign in as a person on the roster.", 401));
+    const onSignedOut = vi.fn();
+    render(NoteDialog, { props: { api: f.api, post: brakesPost({ job: "front-brake-pads" }), answer: THREAD.answers[0], docs: DOCS, onDone: vi.fn(), onCancel: vi.fn(), onSignedOut } });
+    const dialog = screen.getByRole("dialog");
+    await fireEvent.click(within(dialog).getByRole("checkbox", { name: /I confirm/ }));
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Add note" }));
+    await flush();
+    expect(onSignedOut).toHaveBeenCalled();
+    expect(text(dialog)).not.toContain("Couldn't add the note");
+  });
+
   it("a post with a job notes only that job, with the job in the confirmed scope", async () => {
     const f = fakeApi();
     render(NoteDialog, { props: { api: f.api, post: brakesPost({ job: "front-brake-pads" }), answer: THREAD.answers[0], docs: DOCS, onDone: vi.fn(), onCancel: vi.fn() } });
@@ -556,7 +641,7 @@ describe("notes", () => {
   });
 
   it("remove_note_for_lead", async () => {
-    const f = fakeApi();
+    const f = fakeApi({ thread: NO_NOTES });
     const t = threadView(f, { employee: DANA });
     await flush();
     await fireEvent.click(screen.getByRole("button", { name: "Add note to document" }));
@@ -573,7 +658,19 @@ describe("notes", () => {
     await flush();
     expect(f.api.removeNote).toHaveBeenCalledWith(1);
     expect(t.el.querySelector(".note")).toBeNull();
-    expect(t.notes.get(2)).toEqual([]);
+  });
+
+  it("Remove note works on a reloaded thread's notes", async () => {
+    const f = fakeApi();
+    const t = threadView(f, { employee: DANA });
+    await flush();
+    const cards = answersIn(t.el);
+    expect(cards[0].querySelector(".note")).toBeTruthy(); // under the answer it came from
+    expect(cards[1].querySelector(".note")).toBeNull();
+    await fireEvent.click(screen.getByRole("button", { name: "Remove note" }));
+    await flush();
+    expect(f.api.removeNote).toHaveBeenCalledWith(NOTE.note_id);
+    expect(t.el.querySelector(".note")).toBeNull();
   });
 
   it("simulated_label_on_board_and_notes", async () => {
@@ -587,9 +684,7 @@ describe("notes", () => {
     cleanup();
     label(render(SignIn, { props: { api: f.api, onSignedIn: vi.fn() } }).container);
     cleanup();
-    const notes = createNoteLog();
-    notes.add(2, NOTE);
-    const t = threadView(f, { employee: DANA, notes });
+    const t = threadView(f, { employee: DANA });
     await flush();
     label(t.el.querySelector(".thread-head")!);
     label(t.el.querySelector(".note")!);
@@ -624,6 +719,18 @@ describe("sign-in", () => {
     await flush();
     await fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(onSignedIn).toHaveBeenCalledWith(JORDAN);
+  });
+
+  it("lists the people on the fictional roster; picking one fills the ID", async () => {
+    const f = fakeApi();
+    render(SignIn, { props: { api: f.api, onSignedIn: vi.fn() } });
+    await flush();
+    const list = screen.getByRole("group", { name: "People on the roster" });
+    const people = within(list).getAllByRole("button").map((b) => text(b).replace(/\s+/g, " ").trim());
+    expect(people).toEqual(ROSTER.roster.map((e) => `${e.name} ${e.role === "lead" ? "Lead" : "Technician"} · ${e.bay} · ID ${e.id}`));
+    await fireEvent.click(within(list).getByRole("button", { name: /Dana M\./ }));
+    expect((screen.getByRole("textbox", { name: "Employee ID" }) as HTMLInputElement).value).toBe("5120");
+    expect(f.api.signin).not.toHaveBeenCalled();
   });
 });
 
@@ -753,8 +860,33 @@ describe("app shell", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Back to job" }));
     await flush();
     expect(tab(/Ask/).getAttribute("aria-selected")).toBe("true");
-    // the Ask answer is still there
-    expect(screen.getByRole("button", { name: "Post to board" })).toBeTruthy();
+    // the Ask answer is still there, now pointing at the new post instead of offering a second post
+    expect(screen.queryByRole("button", { name: "Post to board" })).toBeNull();
+    expect(s.session.get().history[0].posted).toMatchObject({ post_id: POST.id, severity: "high", identical: true });
+    await fireEvent.click(screen.getByRole("button", { name: "Open on board" }));
+    await flush();
+    expect(f.api.post).toHaveBeenLastCalledWith(POST.id);
+    expect(f.creates.length).toBe(1);
+  });
+
+  it("Switch person drops the previous person's view", async () => {
+    const f = fakeApi();
+    shell(f, { signedIn: JORDAN });
+    await flush();
+    await fireEvent.click(tab(/Board/));
+    await flush();
+    await fireEvent.click(screen.getByText(POST.question));
+    await flush();
+    expect(screen.getByRole("button", { name: "‹ Board" })).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Switch person" }));
+    await flush();
+    await fireEvent.input(screen.getByRole("textbox", { name: "Employee ID" }), { target: { value: "5120" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await flush();
+    expect(screen.queryByRole("button", { name: "‹ Board" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Filters" })).toBeTruthy();
   });
 
   it("Ask's Open on board opens that post's thread", async () => {

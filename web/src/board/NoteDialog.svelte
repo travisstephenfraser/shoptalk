@@ -2,7 +2,7 @@
   // A lead adds the approved answer as a labelled note at the end of one of the shop's own synthetic
   // documents. Only documents that fit the post's vehicle, system and job are offered, and the lead
   // must confirm the note's scope before it is sent. Ask never searches notes.
-  import { untrack } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import { ApiError, type Api } from "../lib/api";
   import type { Answer, DocSummary, Note, Post } from "../lib/types";
   import TooLoud from "../ask/TooLoud.svelte";
@@ -15,6 +15,7 @@
     docs,
     onDone,
     onCancel,
+    onSignedOut,
   }: {
     api: Pick<Api, "addNote">;
     post: Post;
@@ -22,7 +23,43 @@
     docs: DocSummary[];
     onDone: (note: Note) => void;
     onCancel: () => void;
+    /** A 401: this device's person is no longer valid. */
+    onSignedOut?: () => void;
   } = $props();
+
+  // Modal focus: in on open, trapped while open, back to the opener on close.
+  let dialog: HTMLDivElement;
+  let heading: HTMLHeadingElement;
+  const opener = untrack(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
+  onMount(() => {
+    void tick().then(() => heading?.focus());
+  });
+  onDestroy(() => {
+    if (opener?.isConnected) opener.focus();
+  });
+  function focusables(): HTMLElement[] {
+    return [...dialog.querySelectorAll<HTMLElement>("input:not([disabled]), button:not([disabled])")];
+  }
+  function onKey(e: KeyboardEvent) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onCancel();
+      return;
+    }
+    if (e.key !== "Tab") return;
+    const list = focusables();
+    if (list.length === 0) return;
+    const first = list[0];
+    const last = list[list.length - 1];
+    const at = document.activeElement;
+    if (e.shiftKey && (at === first || at === heading || !dialog.contains(at))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (at === last || !dialog.contains(at))) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
 
   const targets = $derived(noteTargets(post, docs));
   let target = $state<string | null>(untrack(() => (noteTargets(post, docs).length === 1 ? noteTargets(post, docs)[0].doc : null)));
@@ -50,6 +87,7 @@
       onDone(note);
     } catch (e) {
       if (e instanceof ApiError && e.code === "busy") problem = BUSY;
+      else if (e instanceof ApiError && e.status === 401) onSignedOut?.();
       else if (e instanceof ApiError && e.status === 403) problem = "Only a lead can add a note.";
       else if (e instanceof ApiError && e.status === 422) problem = "That document doesn't fit this post's scope.";
       else problem = "Couldn't add the note. Try again.";
@@ -60,9 +98,9 @@
 </script>
 
 <div class="scrim">
-  <div class="dialog" role="dialog" aria-modal="true" aria-label="Add note to document">
+  <div class="dialog" role="dialog" aria-modal="true" aria-label="Add note to document" tabindex="-1" bind:this={dialog} onkeydown={onKey}>
     <span class="st-status is-board sim">Simulated roles</span>
-    <h2>Add note to document</h2>
+    <h2 tabindex="-1" bind:this={heading}>Add note to document</h2>
     <p class="sub">The approved answer goes at the end of the document in Docs, labelled "Added from the board". Ask never uses it.</p>
 
     {#if targets.length === 0}
@@ -107,6 +145,7 @@
   .dialog { display: flex; flex-direction: column; gap: var(--space-3); width: 100%; max-width: 480px; max-height: 90dvh; overflow-y: auto; box-sizing: border-box; padding: var(--space-4); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
   .sim { align-self: flex-start; }
   h2 { margin: 0; font: 700 16px/1.3 var(--font-sans); color: var(--ink); }
+  h2:focus { outline: none; }
   .sub { margin: 0; font: 400 12px/1.4 var(--font-sans); color: var(--ink-muted); }
   fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 6px; }
   legend { margin-bottom: 4px; font: 800 10px/1.2 var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); }

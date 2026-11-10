@@ -235,6 +235,8 @@ export interface Person {
 }
 export interface Note {
   note_id: number;
+  post_id: number;
+  answer_id: number;
   target_doc: string;
   text: string;
   author: Person;
@@ -269,6 +271,10 @@ export interface Employee {
   name: string;
   role: Role;
   bay: string;
+}
+/** The fictional roster for role-play sign-in. */
+export interface RosterResponse {
+  roster: Employee[];
 }
 export interface Post {
   id: number;
@@ -305,6 +311,8 @@ export interface Approval {
 export interface Thread extends Post {
   answers: Answer[];
   approval: Approval | null;
+  /** This post's notes in Docs. */
+  notes: Note[];
 }
 export interface VoteResponse {
   answer_id: number;

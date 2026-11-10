@@ -6,7 +6,7 @@
   import AskScreen from "./ask/AskScreen.svelte";
   import VehicleChip from "./ask/VehicleChip.svelte";
   import Board from "./board/Board.svelte";
-  import { createNoteLog, readSeen, unseenCount, type BoardView } from "./board/board";
+  import { readSeen, unseenCount, type BoardView, type Draft } from "./board/board";
   import { ApiError } from "./lib/api";
   import type { OperationRecorder, SavedQuestion } from "./lib/operation";
   import type { Session } from "./lib/session";
@@ -51,7 +51,6 @@
   let vehicles = $state<string[]>([]);
   let myPosts = $state<Post[]>([]);
   let seenTick = $state(0);
-  const notes = createNoteLog();
 
   const badge = $derived.by(() => {
     void seenTick;
@@ -114,7 +113,7 @@
   function postToBoard(q: SavedQuestion, r: AskResponse) {
     view = {
       kind: "confirm",
-      draft: { question: q.text, vehicle: r.vehicle ?? q.context.vehicle, job: r.job ?? q.context.job },
+      draft: { question: q.text, vehicle: r.vehicle ?? q.context.vehicle, job: r.job ?? q.context.job, from: r.request_id },
     };
     returnTab = tab;
     tab = "board";
@@ -126,7 +125,11 @@
   function switchPerson() {
     api.signout();
     session.setEmployee(null);
+    view = { kind: "feed" }; // nothing of the previous person's draft or thread carries over
     tab = "board";
+  }
+  function posted(draft: Draft, post: Post) {
+    if (draft.from) session.markPosted(draft.from, { post_id: post.id, severity: post.severity, status: post.status, identical: true });
   }
 
   const TABS: [Tab, string][] = [["ask", "Ask"], ["board", "Board"], ["docs", "Docs"]];
@@ -171,11 +174,11 @@
         {vehicles}
         {view}
         {storage}
-        {notes}
         {now}
         {clockNow}
         {uuid}
         onView={(v) => (view = v)}
+        onPosted={posted}
         onLeave={() => {
           view = { kind: "feed" };
           tab = returnTab;

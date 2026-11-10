@@ -5,7 +5,7 @@
   import { untrack } from "svelte";
   import type { OperationRecorder } from "../lib/operation";
   import type { Session } from "../lib/session";
-  import type { DocSummary, Mode } from "../lib/types";
+  import type { DocSummary, Mode, Post } from "../lib/types";
   import type { BoardApi } from "../shell";
   import TooLoud from "../ask/TooLoud.svelte";
   import BoardFeed from "./BoardFeed.svelte";
@@ -13,7 +13,7 @@
   import Posted from "./Posted.svelte";
   import SignIn from "./SignIn.svelte";
   import ThreadView from "./ThreadView.svelte";
-  import type { BoardView, NoteLog } from "./board";
+  import type { BoardView, Draft } from "./board";
 
   let {
     api,
@@ -22,11 +22,11 @@
     vehicles,
     view,
     storage,
-    notes,
     now,
     clockNow,
     uuid,
     onView,
+    onPosted,
     onLeave,
     onBackToJob,
     onSeen,
@@ -37,11 +37,12 @@
     vehicles: string[];
     view: BoardView;
     storage: Storage | null;
-    notes: NoteLog;
     now?: () => number;
     clockNow?: () => number;
     uuid?: () => string;
     onView: (v: BoardView) => void;
+    /** A draft was posted (before the Posted screen shows). */
+    onPosted?: (draft: Draft, post: Post) => void;
     /** Cancel on Confirm: back to wherever the draft came from. */
     onLeave: () => void;
     onBackToJob: () => void;
@@ -101,7 +102,10 @@
       {uuid}
       {now}
       onCancel={onLeave}
-      onPosted={(post) => onView({ kind: "posted", post })}
+      onPosted={(post) => {
+        onPosted?.(view.kind === "confirm" ? view.draft : { question: post.question, vehicle: post.vehicle, job: post.job }, post);
+        onView({ kind: "posted", post });
+      }}
       onSignedOut={signedOut}
     />
   {:else if view.kind === "posted"}
@@ -116,7 +120,6 @@
         {docs}
         {pilot}
         lines={replies}
-        {notes}
         {storage}
         {now}
         {clockNow}

@@ -174,6 +174,7 @@
     {:else if o.outcome?.kind === "answer" || o.outcome?.kind === "failed"}
       <AnswerView
         outcome={o.outcome}
+        posted={o.outcome.kind === "answer" ? (s.posted[o.outcome.response.request_id] ?? null) : null}
         pilot={pilot ?? "team"}
         onAskAgain={() => op.retry()}
         onReask={reask}

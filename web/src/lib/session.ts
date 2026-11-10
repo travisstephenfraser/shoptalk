@@ -2,7 +2,7 @@
 // employee is kept on the device (localStorage, every access guarded).
 
 import type { InputMode, SavedQuestion } from "./operation";
-import type { AskResponse, Employee } from "./types";
+import type { AskResponse, BoardPointer, Employee } from "./types";
 
 export const EMPLOYEE_KEY = "shoptalk.employee";
 const ALL_VEHICLES = "all vehicles";
@@ -15,6 +15,8 @@ export interface HistoryEntry {
   response: AskResponse;
   /** The cited source's vehicle, which can differ from the request scope ("all vehicles"). */
   sourceVehicle: string | null;
+  /** The board post made from this answer, so it is never posted twice. */
+  posted: BoardPointer | null;
 }
 
 export interface SessionState {
@@ -26,6 +28,8 @@ export interface SessionState {
   mode: InputMode;
   history: HistoryEntry[];
   employee: Employee | null;
+  /** By Ask request id: the board post made from that answer. */
+  posted: Record<string, BoardPointer>;
 }
 
 /** A job fits a vehicle when its document is for that vehicle or for every vehicle. */
@@ -58,7 +62,7 @@ function defaultStorage(): Storage | null {
 
 export function createSession(storage: Storage | null = defaultStorage()) {
   let state: SessionState = {
-    vehicle: null, job: null, jobVehicle: null, mode: "voice", history: [], employee: readEmployee(storage),
+    vehicle: null, job: null, jobVehicle: null, mode: "voice", history: [], employee: readEmployee(storage), posted: {},
   };
   let nextId = 1;
   const listeners = new Set<(s: SessionState) => void>();
@@ -97,9 +101,18 @@ export function createSession(storage: Storage | null = defaultStorage()) {
         question,
         response,
         sourceVehicle: response.sources?.[0]?.vehicle ?? null,
+        posted: state.posted[response.request_id] ?? null,
       };
       set({ history: [entry, ...state.history] });
     },
+    /** A post was made from the answer to Ask request `requestId`. */
+    markPosted(requestId: string, pointer: BoardPointer) {
+      set({
+        posted: { ...state.posted, [requestId]: pointer },
+        history: state.history.map((h) => (h.response.request_id === requestId ? { ...h, posted: pointer } : h)),
+      });
+    },
+    postedFor: (requestId: string): BoardPointer | null => state.posted[requestId] ?? null,
     setEmployee(employee: Employee | null) {
       try {
         if (employee) storage?.setItem(EMPLOYEE_KEY, JSON.stringify(employee));

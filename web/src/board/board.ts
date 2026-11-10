@@ -2,20 +2,22 @@
 // relative times, and the board's transcribe-only voice operation.
 
 import { Operation, scriptLine, type AskContext, type Outcome, type OperationRecorder } from "../lib/operation";
-import type { Answer, CancelResponse, DocSummary, Employee, Note, Post, Severity, WebTranscriptionResponse } from "../lib/types";
+import type { Answer, CancelResponse, DocSummary, Employee, Post, Severity, WebTranscriptionResponse } from "../lib/types";
 
 /** The real OSHA bulletin: never a note target. */
 export const OSHA_DOC = "osha-brake-clutch-asbestos";
 /** Per post: the latest answer time the post's author has seen. */
 export const SEEN_KEY = "shoptalk.board.seen";
 
-export const BUSY = "Busy — try again in a moment";
+export const BUSY = "Busy, try again in a moment.";
 export const OFF_SCRIPT = "That wasn't one of the scripted lines.";
 
 export interface Draft {
   question: string;
   vehicle: string | null;
   job: string | null;
+  /** The Ask request whose answer this draft came from, so that answer can point at the post. */
+  from?: string | null;
 }
 
 export type BoardView =
@@ -86,30 +88,6 @@ export function noteTargets(post: Pick<Post, "vehicle" | "system" | "job">, docs
   );
 }
 
-/** Notes added in this tab, by answer id. The thread has no note list, so a lead's Remove note works
- * on the notes added here (Docs shows every note). */
-export function createNoteLog() {
-  let notes: Record<number, Note[]> = {};
-  const listeners = new Set<() => void>();
-  const emit = () => listeners.forEach((l) => l());
-  return {
-    get: (answerId: number): Note[] => notes[answerId] ?? [],
-    add(answerId: number, note: Note) {
-      const kept = (notes[answerId] ?? []).filter((n) => n.note_id !== note.note_id);
-      notes = { ...notes, [answerId]: [...kept, note] };
-      emit();
-    },
-    remove(noteId: number) {
-      notes = Object.fromEntries(Object.entries(notes).map(([k, list]) => [k, list.filter((n) => n.note_id !== noteId)]));
-      emit();
-    },
-    subscribe(run: () => void) {
-      listeners.add(run);
-      return () => void listeners.delete(run);
-    },
-  };
-}
-export type NoteLog = ReturnType<typeof createNoteLog>;
 
 // --- labels -------------------------------------------------------------------------------
 

@@ -5,7 +5,7 @@ import type { Api } from "./lib/api";
 export type AskApi = Pick<Api, "mode" | "vehicles" | "vocabulary" | "script" | "ask" | "transcribe" | "cancel">;
 export type BoardApi = Pick<
   Api,
-  | "mode" | "script" | "docs" | "signin" | "signout" | "createPost" | "posts" | "post" | "answer" | "vote" | "approve"
+  | "mode" | "script" | "docs" | "roster" | "signin" | "signout" | "createPost" | "posts" | "post" | "answer" | "vote" | "approve"
   | "addNote" | "removeNote" | "transcribe" | "cancel"
 >;
 export type ShellApi = AskApi & BoardApi;

@@ -150,6 +150,16 @@ describe("NONE", () => {
     expect(screen.getByText("On the board · a lead approved an answer")).toBeTruthy();
   });
 
+  it("a post made from this answer turns Post to board into Open on board for that post", async () => {
+    const posted: BoardPointer = { post_id: 7, severity: "high", status: "open", identical: true };
+    const h = show(none(pointer("approved", false)), { posted });
+    expect(screen.getByText("On the board · no answer yet")).toBeTruthy();
+    expect(screen.queryByText("A related question is on the board")).toBeNull();
+    expect(buttons(h.el.querySelector(".st-actions")!)).toEqual(["Open on board", "Browse docs"]);
+    await fireEvent.click(screen.getByText("Open on board"));
+    expect(h.onOpenBoard).toHaveBeenCalledWith(7);
+  });
+
   it("a related pointer keeps Post to board", async () => {
     const h = show(none(pointer("approved", false)));
     expect(screen.getByText("A related question is on the board")).toBeTruthy();

@@ -1,7 +1,7 @@
 import type {
   Answer, AnswerRequest, ApproveResponse, AskRequest, AskResponse, CancelResponse, DocDetail, DocFilter,
   DocsResponse, Employee, ErrorCode, HealthResponse, ModeResponse, Note, NoteRemoved, NoteRequest, Post,
-  PostFilter, PostRequest, PostsResponse, ScriptResponse, SearchResponse, Thread, VehiclesResponse,
+  PostFilter, PostRequest, PostsResponse, RosterResponse, ScriptResponse, SearchResponse, Thread, VehiclesResponse,
   VocabularyResponse, VoteResponse, WebTranscriptionResponse,
 } from "./types";
 
@@ -85,6 +85,7 @@ export function createApi(fetchImpl: typeof fetch = (...a) => fetch(...a), doc: 
     docs: (f: DocFilter = {}) => get<DocsResponse>("/api/docs", { ...f }),
     doc: (docId: string) => get<DocDetail>(`/api/docs/${id(docId)}`),
     search: (q: string, vehicle?: string) => get<SearchResponse>("/api/search", { q, vehicle }),
+    roster: () => get<RosterResponse>("/api/roster"),
     async signin(who: string): Promise<Employee> {
       const emp = await post<Employee>("/api/signin", { id: who });
       employeeId = emp.id;

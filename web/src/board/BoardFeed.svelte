@@ -1,8 +1,9 @@
 <script lang="ts">
   // The board feed: filter chips in one scrolling row, then the cards, newest first as the server
-  // sends them.
+  // sends them. It opens on Open. Answered means "has answers": answered or Lead OK. The server's
+  // status filter takes one value, so Answered asks without it and keeps the posts that have answers.
   import type { Api } from "../lib/api";
-  import type { Employee, Post, PostFilter, Status } from "../lib/types";
+  import type { Employee, Post, PostFilter } from "../lib/types";
   import BoardCard from "./BoardCard.svelte";
 
   let {
@@ -21,7 +22,7 @@
     onOpen: (id: number) => void;
   } = $props();
 
-  let status = $state<Status | null>(null);
+  let status = $state<"open" | "answered" | null>("open");
   let mine = $state(false);
   let vehicle = $state<string | null>(null);
   let system = $state<string | null>(null);
@@ -32,7 +33,7 @@
 
   const filter = $derived.by((): PostFilter => {
     const f: PostFilter = {};
-    if (status) f.status = status;
+    if (status === "open") f.status = "open";
     if (mine) f.author_id = employee.id;
     if (vehicle) f.vehicle = vehicle;
     if (system) f.system = system;
@@ -40,13 +41,18 @@
   });
 
   let latest = 0;
-  async function load(f: PostFilter) {
+  let shownFor = $state<typeof status>(null);
+  const shown = $derived(
+    shownFor === "answered" ? posts.filter((p) => p.status !== "open") : shownFor === "open" ? posts.filter((p) => p.status === "open") : posts,
+  );
+  async function load(f: PostFilter, st: typeof status) {
     const mineCall = ++latest;
     failed = false;
     try {
       const r = await api.posts(f);
       if (mineCall !== latest) return; // a newer filter's result wins
       posts = r.posts;
+      shownFor = st;
       at = now ? now() : Date.now();
       loaded = true;
     } catch {
@@ -54,7 +60,7 @@
     }
   }
   $effect(() => {
-    void load(filter);
+    void load(filter, status);
   });
 
   const toggle = <T,>(cur: T | null, v: T) => (cur === v ? null : v);
@@ -75,11 +81,11 @@
   </div>
   {#if failed}
     <p class="empty">Couldn't load the board. Check that ShopTalk is running.</p>
-  {:else if loaded && posts.length === 0}
+  {:else if loaded && shown.length === 0}
     <p class="empty">No questions match these filters.</p>
   {/if}
   <div class="cards">
-    {#each posts as post (post.id)}
+    {#each shown as post (post.id)}
       <BoardCard {post} now={at} {onOpen} />
     {/each}
   </div>

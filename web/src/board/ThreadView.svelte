@@ -1,7 +1,7 @@
 <script lang="ts">
   // A question page: the question and who asked, the high-severity gate notice, the answers (the
   // lead-approved one first), and a composer whose mic transcribes only.
-  import { onDestroy, onMount, untrack } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { ApiError, type Api } from "../lib/api";
   import { scriptLine, type OperationRecorder } from "../lib/operation";
   import type { Answer, DocSummary, Employee, Mode, Note, Thread } from "../lib/types";
@@ -9,7 +9,7 @@
   import AnswerCard from "./AnswerCard.svelte";
   import MicButton from "./MicButton.svelte";
   import NoteDialog from "./NoteDialog.svelte";
-  import { BUSY, OFF_SCRIPT, SEVERITY, ago, boardVoice, docTitle, markSeen, roleName, severityClass, sortAnswers, voiceNotice, type NoteLog } from "./board";
+  import { BUSY, OFF_SCRIPT, SEVERITY, ago, boardVoice, docTitle, markSeen, roleName, severityClass, sortAnswers, voiceNotice } from "./board";
 
   type ThreadApi = Pick<Api, "post" | "answer" | "vote" | "approve" | "addNote" | "removeNote" | "transcribe" | "cancel">;
 
@@ -21,7 +21,6 @@
     docs,
     pilot,
     lines,
-    notes,
     storage,
     now,
     clockNow,
@@ -38,7 +37,6 @@
     pilot: Mode | null;
     /** Session mode: the catalog's board replies. */
     lines: string[];
-    notes: NoteLog;
     storage: Storage | null;
     /** The gesture clock (performance.now) for the mic. */
     now?: () => number;
@@ -57,16 +55,13 @@
   let problem = $state<{ tone: "plain" | "outage"; title: string; body: string } | null>(null);
   let offScript = $state(false);
   let noting = $state<Answer | null>(null);
-  let noteTick = $state(0);
-  const unNotes = untrack(() => notes.subscribe(() => noteTick++));
+  /** A write went through but re-reading the thread failed: what's shown may be behind. */
+  let stale = $state(false);
   let at = $state(Date.now());
 
   const lead = $derived(employee.role === "lead");
   const answers = $derived(thread ? sortAnswers(thread.answers) : []);
-  function notesFor(id: number): Note[] {
-    void noteTick; // re-read when the log changes
-    return notes.get(id);
-  }
+  const notesFor = (id: number): Note[] => (thread?.notes ?? []).filter((n) => n.answer_id === id);
 
   const op = boardVoice({
     api: { transcribe: (id, wav) => api.transcribe(id, wav), cancel: (id) => api.cancel(id) },
@@ -88,24 +83,27 @@
   const unsubscribe = op.subscribe((v) => (o = v));
   const notice = $derived(voiceNotice(o.outcome));
 
+  /** Read the thread. Never throws: a first read that fails shows the outage; a later one only
+   * marks what's shown as possibly behind, so a write that succeeded is never reported as failed. */
   async function load() {
     failed = false;
     try {
       const t = await api.post(postId);
       thread = t;
+      stale = false;
       at = clockNow ? clockNow() : Date.now();
       if (t.author.id === employee.id) {
         markSeen(storage, t.id, t.latest_answer_at);
         onSeen?.();
       }
     } catch {
-      failed = true;
+      if (thread) stale = true;
+      else failed = true;
     }
   }
   onMount(() => void load());
   onDestroy(() => {
     unsubscribe();
-    unNotes();
     op.dispose();
   });
 
@@ -145,8 +143,12 @@
     }
     offScript = false;
     void act(async () => {
-      await api.answer(postId, sent);
+      const added = await api.answer(postId, sent);
+      // Posted: show it now, so a failed refresh can't make it look unsent and invite a duplicate.
       draft = "";
+      if (thread && !thread.answers.some((a) => a.id === added.id)) {
+        thread = { ...thread, answers: [...thread.answers, added], answer_count: thread.answer_count + 1 };
+      }
       await load();
     });
   }
@@ -159,12 +161,13 @@
   const approve = (a: Answer) =>
     act(async () => {
       await api.approve(a.id);
+      if (thread) thread = { ...thread, approved: true, answers: thread.answers.map((x) => ({ ...x, approved: x.id === a.id })) };
       await load();
     });
   const removeNote = (n: Note) =>
     act(async () => {
       await api.removeNote(n.note_id);
-      notes.remove(n.note_id);
+      if (thread) thread = { ...thread, notes: thread.notes.filter((x) => x.note_id !== n.note_id) };
     });
 </script>
 
@@ -210,6 +213,12 @@
     {/each}
   {/if}
 
+  {#if stale}
+    <div class="stale" role="status">
+      <p>Couldn't refresh the thread.</p>
+      <button type="button" class="st-btn" onclick={() => void load()}>Refresh</button>
+    </div>
+  {/if}
   {#if problem}
     <TooLoud tone={problem.tone} title={problem.title} body={problem.body} />
   {/if}
@@ -258,9 +267,10 @@
       {docs}
       onCancel={() => (noting = null)}
       onDone={(n) => {
-        notes.add(noting!.id, n);
+        if (thread) thread = { ...thread, notes: [...thread.notes.filter((x) => x.note_id !== n.note_id), n] };
         noting = null;
       }}
+      {onSignedOut}
     />
   {/if}
 </section>
@@ -273,6 +283,8 @@
   .who { margin: 0; font: 400 11px/1.3 var(--font-sans); color: var(--ink-faint); }
   .tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .ctx { font: 400 11px/1.2 var(--font-sans); padding: 4px 9px; border-radius: var(--radius-pill); background: var(--surface-raised); color: var(--ink-muted); border: 1px solid var(--line); }
+  .stale { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+  .stale p { margin: 0; font: 400 12px/1.4 var(--font-sans); color: var(--ink-muted); }
   .empty { margin: 0; font: 400 12px/1.4 var(--font-sans); color: var(--ink-faint); }
   .off { display: flex; flex-direction: column; gap: var(--space-2); }
   .off p { margin: 0; font: 600 12px/1.4 var(--font-sans); color: var(--ink); }

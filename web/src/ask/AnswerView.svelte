@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { SavedQuestion } from "../lib/operation";
-  import type { AskResponse, Mode, Source } from "../lib/types";
+  import type { AskResponse, BoardPointer, Mode, Source } from "../lib/types";
   import Chooser from "./Chooser.svelte";
   import { BOARD_LINES, answerState, heroValue, sourcePath, type Shown } from "./answer";
 
@@ -14,8 +14,11 @@
     onBrowseDocs,
     onOpenBoard,
     onChooseLine,
+    posted = null,
   }: {
     outcome: Shown;
+    /** A board post already made from this answer: shown as its pointer, so it isn't posted twice. */
+    posted?: BoardPointer | null;
     pilot?: Mode;
     onAskAgain?: () => void;
     onReask?: (q: SavedQuestion) => void;
@@ -43,6 +46,7 @@
     (response?.warnings ?? []).filter((w) => !(state === "quoted_hazard" && quoted.has(w))),
   );
   const busy = $derived(outcome.kind === "failed" && outcome.reason === "busy");
+  const board = $derived(posted ?? response?.board ?? null);
 </script>
 
 <section class="answer" aria-label="Answer">
@@ -62,20 +66,20 @@
   {:else if (state === "none" || state === "none_board") && response}
     <span class="st-status is-caution">Not in your shop's documents</span>
     <p class="body">ShopTalk won't guess. Nothing in your shop's documents covers this question.</p>
-    {#if response.board?.identical}
+    {#if board?.identical}
       <p class="pointer">
-        <span class="st-status is-board">{BOARD_LINES[response.board.status]}</span>
-        <span class="st-tag {response.board.severity === 'high' ? 'is-high' : 'is-level'}">{response.board.severity}</span>
+        <span class="st-status is-board">{BOARD_LINES[board.status]}</span>
+        <span class="st-tag {board.severity === 'high' ? 'is-high' : 'is-level'}">{board.severity}</span>
       </p>
-    {:else if response.board}
+    {:else if board}
       <p class="pointer">
         <span class="st-source">A related question is on the board</span>
-        <button type="button" class="link" onclick={() => onOpenBoard?.(response.board!.post_id)}>View thread</button>
+        <button type="button" class="link" onclick={() => onOpenBoard?.(board.post_id)}>View thread</button>
       </p>
     {/if}
     <div class="st-actions">
-      {#if response.board?.identical}
-        <button type="button" class="st-btn is-primary" onclick={() => onOpenBoard?.(response.board!.post_id)}>Open on board</button>
+      {#if board?.identical}
+        <button type="button" class="st-btn is-primary" onclick={() => onOpenBoard?.(board.post_id)}>Open on board</button>
       {:else}
         <button type="button" class="st-btn is-primary" onclick={() => onPostToBoard?.(question, response)}>Post to board</button>
       {/if}

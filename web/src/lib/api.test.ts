@@ -54,7 +54,8 @@ const KEYS: Record<string, string[]> = {
   answer: ["id", "post_id", "author", "text", "votes", "approved", "created_at"],
   vote: ["answer_id", "votes"],
   approve: ["post_id", "answer_id", "approver", "approved_at"],
-  note: ["note_id", "target_doc", "text", "author", "approver", "publisher", "published_at", "simulated"],
+  roster: ["roster"],
+  note: ["note_id", "post_id", "answer_id", "target_doc", "text", "author", "approver", "publisher", "published_at", "simulated"],
   "note-removed": ["note_id", "removed"],
   error: ["error"],
 };
@@ -72,9 +73,10 @@ describe("fixtures match types.ts", () => {
       expect(Object.keys(fx<object>(n)).sort()).toEqual([...keys].sort());
     }
   });
-  it("thread is a post plus answers and approval", () => {
+  it("thread is a post plus answers, approval and its notes", () => {
     const t = fx<Thread>("thread");
-    expect(Object.keys(t).sort()).toEqual([...KEYS.post, "answers", "approval"].sort());
+    expect(Object.keys(t).sort()).toEqual([...KEYS.post, "answers", "approval", "notes"].sort());
+    expect(Object.keys(t.notes[0]).sort()).toEqual([...KEYS.note].sort());
   });
 });
 
@@ -219,6 +221,7 @@ describe("routes", () => {
     await api.mode();
     await api.vehicles();
     await api.vocabulary();
+    await api.roster();
     const seen = fetchImpl.mock.calls.map((c) => `${(c[1] as RequestInit).method ?? "GET"} ${c[0]}`);
     expect(seen).toEqual([
       "POST /api/board/posts",
@@ -232,6 +235,7 @@ describe("routes", () => {
       "GET /api/mode",
       "GET /api/vehicles",
       "GET /api/vocabulary",
+      "GET /api/roster",
     ]);
     expect(JSON.parse(String(call(fetchImpl, 2).init.body))).toEqual({ text: "reply" });
     expect(JSON.parse(String(call(fetchImpl, 5).init.body))).toEqual({
