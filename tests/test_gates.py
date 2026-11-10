@@ -329,13 +329,84 @@ class GateTests(unittest.TestCase):
             self.assertTrue(self.check("what's the torque on the terminal nuts", "battery-replacement#5", vehicle=TARN).ok)
             self.assertTrue(self.check("what's the torque on the upper bolt", "alternator-replacement#5", vehicle=TARN).ok)
         req = gates.request("how tight do the hold-down nuts go", self.chunks, self.vocab)
-        self.assertEqual((set(req.parts), set(req.literal)), ({"nut"}, {"hold", "down"}))
+        self.assertEqual((set(req.parts), set(req.literal)), ({"hold", "nut"}, {"down"}))
         rows = [("bolt", "Tighten the front slide pin bolts to 25 ft-lb.")]
         for part, clause in rows:
             self.assertEqual(
                 gates._counted(clause.lower(), {"caliper", "bracket", part}, gates.part_vocabulary(self.vocab, self.chunks), self.vocab),
                 set(),
             )
+
+    def both(self, text, pick, vehicle=None):
+        """(shipped result, rule-alone result) for one pick."""
+        shipped = self.check(text, pick, vehicle=vehicle)
+        with patch.object(gates, "PATRICK_VETO", False):
+            alone = self.check(text, pick, vehicle=vehicle)
+        return shipped, alone
+
+    def test_unit_after_how_many_is_not_a_count(self):
+        for text, kinds in (
+            ("how many foot pounds on the oil filter", {"torque"}),
+            ("how many newton meters on the drain plug", {"torque"}),
+            ("how many ft-lb on the drain plug", {"torque"}),
+            ("how many quarts of oil", {"volume"}),
+            ("how many bolts hold the skid plate", {"count"}),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(set(gates.request(text, self.chunks, self.vocab).kinds), kinds)
+        # "one oil filter" in the parts list is a count, not a torque.
+        for result in self.both("how many foot pounds on the oil filter", "oil-change#1", TARN):
+            self.assertEqual(result.reason, "context_mismatch")
+        self.assertTrue(self.both("how many newton meters on the drain plug", "oil-change#3", TARN)[1].ok)
+
+    def test_take_off_is_an_operation_not_a_spec(self):
+        text = "what do i take the old filter off with"
+        self.assertFalse(gates.request(text, self.chunks, self.vocab).kinds)
+        self.assertTrue(self.both(text, "oil-change#4", TARN)[1].ok)
+        for pick in ("oil-change#7", "shop-waste#5"):  # disposal hazards, quoted word for word
+            with self.subTest(pick=pick):
+                for result in self.both(text, pick, TARN):
+                    self.assertEqual(result.reason, "context_mismatch")
+        # With no chip the Larch oil change competes, though it never says "off".
+        self.assertEqual(self.both(text, "oil-change#4")[1].reason, "ambiguous_job")
+        cable = "which battery cable do i take off first"
+        self.assertFalse(gates.request(cable, self.chunks, self.vocab).kinds)
+        self.assertTrue(self.both(cable, "battery-replacement#3", TARN)[1].ok)
+        for result in self.both(cable, "battery-replacement#6", TARN):
+            self.assertEqual(result.reason, "context_mismatch")
+
+    def test_bare_fastener_numbers_never_collapse_to_one_value(self):
+        for text, pick in (
+            ("what's the torque on the bolt", "alternator-replacement#5"),
+            ("what's the torque on the bolts", "alternator-replacement#5"),
+            ("how tight do the bolts go", "alternator-replacement#5"),
+            ("how tight do the nuts go", "battery-replacement#5"),
+            ("what's the torque on the nuts", "battery-replacement#5"),
+        ):
+            for vehicle in (None, TARN):
+                with self.subTest(text=text, vehicle=vehicle):
+                    for result in self.both(text, pick, vehicle):
+                        self.assertFalse(result.ok)
+        # The named fastener selects its own clause in the same sentence.
+        for text, pick in (
+            ("what's the torque on the upper bolt", "alternator-replacement#5"),
+            ("what's the torque on the lower bolt", "alternator-replacement#5"),
+            ("how tight do the hold-down nuts go", "battery-replacement#5"),
+            ("what's the torque on the terminal nuts", "battery-replacement#5"),
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(self.both(text, pick, TARN)[1].ok)
+        self.assertLessEqual({"lower", "hold"}, set(self.vocab.words))
+
+    def test_two_values_for_one_fastener_inside_the_pick(self):
+        doc = {"doc": "demo", "title": "Bracket service", "vehicle": TARN, "section": "1. Torque",
+               "type": "step", "synthetic": 1, "system": ""}
+        chunks = [{**doc, "id": "demo#1", "body": "Tighten the bracket bolts to 40 ft-lb. "
+                   "On the second pass tighten the bracket bolts to 45 ft-lb."}]
+        for veto in (True, False):
+            with self.subTest(veto=veto), patch.object(gates, "PATRICK_VETO", veto):
+                result = self.check("what's the torque on the bracket bolts", "demo#1", chunks=chunks)
+                self.assertEqual((result.ok, result.reason), (False, "ambiguous_job"))
 
     def test_whole_job_request_never_binds_a_hazard(self):
         # A hazard pick is quoted alone, so it cannot answer a request for the job's steps.
@@ -548,7 +619,13 @@ class ReplayTests(unittest.TestCase):
         mutations = {
             "s1": patch.object(gates, "_sides", lambda span, parts, vocab: set(gates.SIDES)),
             "s2": patch.object(gates, "quantities", sizes_as_lengths),
-            "s3": patch.object(gates, "FASTENERS", gates.part_vocabulary(self.vocab, self.chunks)),
+            "s3": patch.object(
+                gates,
+                "_counted",
+                lambda clause, parts, parts_vocab, vocab: {
+                    t for t in (gates.fold(w, vocab) for w in re.findall(r"[a-z0-9]+", clause)) if t in parts
+                },
+            ),
             "p05": patch.object(gates, "_job", lambda title, vocab: frozenset([next(jobs)])),
             "p02": patch.object(
                 gates,

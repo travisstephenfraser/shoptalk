@@ -74,6 +74,10 @@ respirator
 # added for the gates: the other two sides
 left
 right
+# added for the gates: position words the corpus uses to name fasteners, so "upper bolt" and
+# "lower bolt", "terminal nuts" and "hold-down nuts" are named alike
+lower
+hold
 # corpus plurals of vocabulary words, folded to the singular
 cars car
 brakes brake

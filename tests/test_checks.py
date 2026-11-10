@@ -406,25 +406,30 @@ class NumberBoundTests(unittest.TestCase):
             "Tarn sedan | Alternator replacement | 4. Fit the new alternator\n"
             "Tighten the lower bolt to 32 ft-lb and the upper bolt to 18 ft-lb."
         )
-        hold = {"hold", "down"}
+        # "hold" is a gate vocabulary part, so "how tight do the hold-down nuts go" asks for the
+        # parts {hold, nut} with the modifier "down".
+        hold = {"hold", "nut"}
         for source, text, parts, modifiers, ok in (
-            (battery, "Tighten the hold-down nuts to 4 ft-lb.", {"nut"}, set(), False),
-            (battery, "Tighten the hold-down nuts to 6 ft-lb.", {"nut"}, set(), True),
+            (battery, "Tighten the hold-down nuts to 4 ft-lb.", hold, {"down"}, False),
+            (battery, "Tighten the hold-down nuts to 6 ft-lb.", hold, {"down"}, True),
+            # Asked only "the nuts", neither clause binds: "terminal" and "hold" name them.
+            (battery, "Tighten the hold-down nuts to 6 ft-lb.", {"nut"}, set(), False),
             (battery, "Tighten the terminal nuts to 4 ft-lb.", {"terminal", "nut"}, set(), True),
             (alternator, "Tighten the upper bolt to 32 ft-lb.", {"bolt"}, set(), False),
             # Asked only "the bolt", the upper bolt's value does not bind: "upper" names it.
             (alternator, "Tighten the upper bolt to 18 ft-lb.", {"bolt"}, set(), False),
             (alternator, "Tighten the upper bolt to 18 ft-lb.", {"upper", "bolt"}, set(), True),
-            (alternator, "Tighten the lower bolt to 32 ft-lb.", {"bolt"}, set(), True),
+            (alternator, "Tighten the lower bolt to 32 ft-lb.", {"bolt"}, set(), False),
+            (alternator, "Tighten the lower bolt to 32 ft-lb.", {"lower", "bolt"}, set(), True),
             # An answer that drops the modifier or says "them" still binds to the asked part's
             # own clause: "what's the torque on the terminal nuts" is 4, never the hold-down 6.
             (battery, "Tighten the nuts to 6 ft-lb.", {"terminal", "nut"}, set(), False),
             (battery, "Tighten them to 6 ft-lb.", {"terminal", "nut"}, set(), False),
             (battery, "Tighten them to 4 ft-lb.", {"terminal", "nut"}, set(), True),
             # "how tight do the hold-down nuts go": the question's modifiers reach the check.
-            (battery, "Tighten the nuts to 4 ft-lb.", {"nut"}, hold, False),
-            (battery, "Tighten them to 4 ft-lb.", {"nut"}, hold, False),
-            (battery, "Tighten them to 6 ft-lb.", {"nut"}, hold, True),
+            (battery, "Tighten the nuts to 4 ft-lb.", hold, {"down"}, False),
+            (battery, "Tighten them to 4 ft-lb.", hold, {"down"}, False),
+            (battery, "Tighten them to 6 ft-lb.", hold, {"down"}, True),
             # "what's the torque on the upper bolt": 32 is the lower bolt.
             (alternator, "Tighten the bolt to 32 ft-lb.", {"upper", "bolt"}, set(), False),
             (alternator, "Torque it to 32 ft-lb.", {"upper", "bolt"}, set(), False),

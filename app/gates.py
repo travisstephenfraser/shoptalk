@@ -31,6 +31,9 @@ The rule, in order:
      when it is not the modifier of another, unrequested part ("caliper" in "caliper bracket
      bolts" is not the caliper; "bracket" in "bracket bolts" is, since bolts and nuts carry their
      part's value), so another part's torque never binds.
+   A number for a bare fastener ("the bolts", "the nuts", nothing that says which) is refused,
+   and a picked chunk that gives the asked fastener two values the question does not choose
+   between is `ambiguous_job`, never ok.
    A pick without such a span is `context_mismatch`.
 4. Hazard picks are quoted word for word and skip step 5, as in Patrick's pipeline; a request
    for the job's steps (the pipeline's whole-job trigger) never binds a hazard, which is quoted
@@ -48,7 +51,7 @@ The rule, in order:
 """
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Literal
 
@@ -96,6 +99,8 @@ KIND_WORDS = {
     "maximum": "length",
     "width": "length",
     "wide": "length",
+    "newton": "torque",
+    "nm": "torque",
     "minute": "time",
     "hour": "time",
     "inch": "distance",
@@ -125,6 +130,20 @@ KIND_PHRASES = {
     ("what", "torque"): {"torque"},
     ("what", "size"): {"size"},
     ("foot", "pound"): {"torque"},
+}
+# Units said after "how many", one or two words, and the kind each names.
+UNIT_KINDS = {
+    ("foot", "pounds"): "torque", ("foot", "pound"): "torque", ("ft", "lb"): "torque",
+    ("ft", "lbs"): "torque", ("newton", "meters"): "torque", ("newton", "metres"): "torque",
+    ("nm",): "torque",
+    **{(u,): "volume" for u in "quart quarts litre litres liter liters gallon gallons".split()},
+    **{(u,): "length" for u in "mm millimeters millimetres".split()},
+    **{(u,): "time" for u in "minute minutes hour hours second seconds".split()},
+    **{(u,): "voltage" for u in "volt volts".split()},
+    **{(u,): "weight" for u in "pound pounds lbs ton tons".split()},
+    **{(u,): "distance" for u in "inch inches".split()},
+    **{(u,): "temperature" for u in "degree degrees".split()},
+    **{(u,): "interval" for u in "mile miles".split()},
 }
 # Words and phrases that ask for a specification without naming its kind: any measured value
 # binds (a socket size does not; a size is asked for by name).
@@ -342,18 +361,29 @@ def request(text: str, chunks, vocab: Vocab) -> Request:
     kinds = {KIND_WORDS[w] for w in present if w in KIND_WORDS}
     for a, b in zip(raw, raw[1:]):
         kinds |= KIND_PHRASES.get((a, fold(b, vocab)), set())
+    # "how many foot pounds", "how many quarts": the unit names the kind; it is not a count.
+    for i in range(len(raw) - 2):
+        if (raw[i], raw[i + 1]) == ("how", "many"):
+            unit = UNIT_KINDS.get(tuple(raw[i + 2 : i + 4])) or UNIT_KINDS.get((raw[i + 2],))
+            if unit:
+                kinds = (kinds - {"count"}) | {unit}
     # When in doubt a request is numeric: a question that names no quantity kind but asks for a
     # spec, what a part takes or is set to, or "what are the <part>", binds any measured value.
     # These never widen a request that already names its kind.
-    if not kinds:
-        doubt = bool(present & SPEC_WORDS) or any((a, b) in SPEC_PHRASES for a, b in zip(raw, raw[1:]))
+    operations = frozenset().union(*(g for g in vocab.operations if g & set(raw)))
+    # A question that names an operation ("take it off", "hang", "loosen") asks how, not how
+    # much: it is never widened, and keeps its operation binding.
+    spec = present & SPEC_WORDS
+    if {"off", "out"} & set(raw):
+        spec -= {"take", "takes"}
+    if not kinds and not operations:
+        doubt = bool(spec) or any((a, b) in SPEC_PHRASES for a, b in zip(raw, raw[1:]))
         for i in range(len(raw) - 1):
             if raw[i] == "what" and raw[i + 1] in ("are", "is", "s"):
                 rest = [t for t in tokens[i + 2 :] if t is not None and t not in SIDES]
                 doubt |= bool(rest) and rest[0] in parts
         if doubt:
             kinds = set(SPECIFIED)
-    operations = frozenset().union(*(g for g in vocab.operations if g & set(raw)))
     named = {
         v
         for v in VEHICLE_PATTERN.findall(text.lower())
@@ -408,13 +438,19 @@ def _counted(clause: str, parts, parts_vocab, vocab) -> set[str]:
             or tokens[i + 1] in parts
             or tokens[i + 1] in FASTENERS
         )
-        and not (
-            t in FASTENERS
-            and i > 0
-            and tokens[i - 1] in parts_vocab
-            and tokens[i - 1] not in parts
-        )
+        and not (t in FASTENERS and _named_by_other(tokens, i, parts, parts_vocab))
     }
+
+
+def _named_by_other(tokens, i, parts, parts_vocab) -> bool:
+    """Is the fastener at `i` named by an unrequested part said before it ("the terminal nuts",
+    "the hold-down nuts", "the lower bolt")? Walks back to the first stopword."""
+    j = i - 1
+    while j >= 0 and tokens[j] not in retrieve.STOPWORDS:
+        if tokens[j] in parts_vocab and tokens[j] not in parts:
+            return True
+        j -= 1
+    return False
 
 
 def _sides(span: str, parts, vocab) -> set[str]:
@@ -496,6 +532,9 @@ def _rule(text, chunk, chunks, vocab, vehicle) -> GateResult:
     parts_vocab = part_vocabulary(vocab, chunks)
     if not _fits(chunk, names) or not req.parts:
         return refused
+    # A number for "the bolts" or "the nuts" alone: the question does not say which.
+    if req.kinds and req.parts <= FASTENERS and not req.literal:
+        return refused
     if not _qualifies(chunk, req, req.parts, req.literal, parts_vocab, vocab):
         return refused
     if chunk["type"] == "hazard":
@@ -513,17 +552,26 @@ def _rule(text, chunk, chunks, vocab, vehicle) -> GateResult:
             continue
         parts, literal = req.parts, req.literal
         scoped = _job(doc_chunks[0]["title"], vocab) == job
+        doc_req = req
         if scoped:
             used = set().union(*(words(jev.passage_text(c), vocab) for c in doc_chunks))
             parts, literal = parts & used, literal & used
             if not parts:
                 continue
+            said = set(
+                re.findall(
+                    r"[a-z0-9]+",
+                    " ".join(c["body"].lower() for c in doc_chunks if c["type"] != "hazard"),
+                )
+            )
+            if not req.operations & said:
+                doc_req = replace(req, operations=frozenset())
         rep = next(
             (
                 c
                 for c in doc_chunks
                 if c["type"] != "hazard"
-                and _qualifies(c, req, parts, literal, parts_vocab, vocab, scoped)
+                and _qualifies(c, doc_req, parts, literal, parts_vocab, vocab, scoped)
             ),
             None,
         )
@@ -531,7 +579,35 @@ def _rule(text, chunk, chunks, vocab, vehicle) -> GateResult:
             candidates.append(_candidate(rep))
     if len(candidates) > 1:
         return GateResult(False, "ambiguous_job", candidates)
+    if _values_inside(chunk, req, parts_vocab, vocab) > 1:
+        return GateResult(False, "ambiguous_job", [])
     return GateResult(True, "ok", [])
+
+
+def _values_inside(chunk, req: Request, parts_vocab, vocab) -> int:
+    """How many different values of the asked kind the picked chunk gives the asked fastener.
+
+    A backstop for one chunk that holds two values for one fastener noun ("the terminal nuts to
+    4 ft-lb and the hold-down nuts to 6 ft-lb"): unless the question's other parts and modifiers
+    select exactly one clause, the pick is ambiguous, never ok. 0 or 1 when nothing is in doubt.
+    """
+    fasteners = req.parts & FASTENERS
+    if not req.kinds or not fasteners:
+        return 0
+    loose, strict = set(), set()
+    for span in spans(chunk["body"]):
+        for q in quantities(span):
+            if q.kind not in req.kinds or not fasteners & words(q.clause, vocab):
+                continue
+            loose.add((q.value, q.unit))
+            if req.parts <= _counted(q.clause, req.parts, parts_vocab, vocab) and req.literal <= words(
+                q.clause, vocab
+            ):
+                strict.add((q.value, q.unit))
+    selector = (req.parts - FASTENERS) or req.literal
+    if len(loose) > 1 and (not selector or len(strict) != 1):
+        return len(loose)
+    return len(strict)
 
 
 # Patrick's gates as they stood at 1804fef, kept only as the veto of step 6. The frozen copy in

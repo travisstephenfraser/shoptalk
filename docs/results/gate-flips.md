@@ -1,6 +1,6 @@
 # Gate flips: rebuilt context gates against Patrick's
 
-2026-11-09, Task 4 of the ShopTalk web-app plan, revised after two rounds of review the same day. This file
+2026-11-09, Task 4 of the ShopTalk web-app plan, revised after three rounds of review the same day. This file
 asks for review of a change to **Patrick's safety logic**: the context and ambiguity gates that
 decide whether ShopTalk may show one document's number at all moved from `app/pipeline.py`
 (`_context`, `_unambiguous`) to `app/gates.py`. His gates are frozen word for word in
@@ -15,18 +15,19 @@ choose. Read the numbers as directional.
 
 ## How it was measured
 
-`tests/test_gates.py` replays `tests/fixtures/gate_cases.jsonl`, which has 1,274 rows:
+`tests/test_gates.py` replays `tests/fixtures/gate_cases.jsonl`, which has 1,539 rows:
 
 - the 25 first_signal cases: their gold ids, the empty-gold rows, and every top-12 pick of each context, including same-document distractors;
 - the 7 confusers that `evals/confusers.py` generates;
 - 3 cases with a vehicle said aloud;
-- 3 cases written to catch planted errors: sentence-level side, a socket size read as a length, and a caliper credited with its bracket bolts' torque.
+- 3 cases written to catch planted errors: sentence-level side, a socket size read as a length, and a caliper credited with its bracket bolts' torque;
+- 8 cases from review: a bare "bolts" or "nuts" (f1, f2), one sentence holding two fastener values (f3 upper bolt, f4 hold-down nuts, f5 terminal nuts), a unit after "how many" (a1), and "take … off" as an operation (b1, b2).
 
 Each case runs with no chip, a compatible chip and a conflicting one. Patrick's gates take no chip, so for them the chip is said aloud ("... on the tarn sedan"). The expectations were written by hand from the corpus text, per case. The `mechanic` field says whether a careful mechanic would accept the pick, and the `note` fields mark where the mechanic would answer but the gate refuses.
 
 What a pick must show depends on the question:
 
-- **A question that asks for a number** needs a value of the asked kind in a clause that names every requested part and modifier. When in doubt a question is treated as numeric: "spec", "set to", "take", "be at" and "what are the <part>" all count. A bolt or nut does not count when an unrequested part names it, so the bolts in "slide pin bolts" are not the bracket bolts.
+- **A question that asks for a number** needs a value of the asked kind in a clause that names every requested part and modifier. When in doubt a question that names no quantity and no operation is treated as numeric: "spec", "set to", "take" (unless "take off/out"), "be at" and "what are the <part>" all count. A unit after "how many" ("foot pounds", "quarts") names the kind; it is not a count. A number for a bare "bolts" or "nuts" is refused, since the question does not say which, and a picked chunk that gives the asked fastener two values the question does not choose between is ambiguous, never ok. A bolt or nut does not count when an unrequested part names it, so the bolts in "slide pin bolts" are not the bracket bolts. The vocabulary names fasteners symmetrically: "upper" and "lower", "terminal" and "hold" (hold-down) are all part words.
 - **Any other question** needs its operation word, if it says one ("hang", "loosen", "where does it go"), in the same sentence as a part the sentence names.
 - **A "why" question** needs a background or hazard section.
 - **A request for the job's steps** (the pipeline's whole-job trigger) never binds a hazard, because a hazard is quoted alone.
@@ -37,14 +38,14 @@ The answer verifier (`checks.number_bound`) also binds every number in a draft, 
 
 | Patrick's gates | rebuilt gates as shipped | rows |
 |---|---|---:|
-| ok | ok | 45 |
-| ok | refused, a wrong pick | 163 |
+| ok | ok | 47 |
+| ok | refused, a wrong pick | 216 |
 | ok | refused, a right pick (listed under Withdrawn answers) | 7 |
-| refused | refused | 1,024 |
-| refused | would answer, held back by Patrick's veto (listed under Proposed) | 29 |
+| refused | refused | 1,225 |
+| refused | would answer, held back by Patrick's veto (listed under Proposed) | 38 |
 | shortlist empty | never reaches a gate | 6 |
 
-The 163 are picks his gates let through that do not hold the asked thing for the context. Among them:
+The 216 are picks his gates let through that do not hold the asked thing for the context. Among them:
 
 - the bracket-bolt and slide-pin sentences, accepted as the front caliper's "torque" (s3);
 - the hot-oil and used-oil hazards, quoted for "how much oil does the engine take" (p04, k3);
@@ -53,11 +54,11 @@ The 163 are picks his gates let through that do not hold the asked thing for the
 - the battery-spark hazard, accepted for "how do I keep the radio stations" (p07);
 - the front pad steps, accepted for "what brand of brake pads" (u04).
 
-None of the 163 is accepted by the rebuilt gates, with or without the veto.
+None of the 216 is accepted by the rebuilt gates, with or without the veto.
 
 ## Patrick's veto (rejected by default)
 
-The rebuilt rule on its own would answer the 29 rows below, all of which his gates refuse. I
+The rebuilt rule on its own would answer the 38 rows below, all of which his gates refuse. I
 checked each one against its passage, and each is a right pick for its context. The nine p09 rows are right picks for the job: the pipeline's whole-job path quotes the rear pad job's steps from any of its sections. That path still applies its own wording check, though, so for this exact phrasing ("changing") the pipeline would return NONE after the gate. None is approved,
 so the shipped gate keeps his refusal: `gates.check` runs his rule after the new one and refuses
 whatever he refused, with his reason and no candidates (`gates.PATRICK_VETO`). The rebuilt gates
@@ -108,6 +109,15 @@ sentence holds. A row with no number would have gone to generation with that pas
 | k7 | larch | `front-brake-pads-larch#6` | what's the torque on the slide pin bolts | Larch pickup | ambiguous_job | ok | 32 ft-lb (slide pin bolts) |
 | s1 | compatible | `front-brake-pads#2` | do i loosen the front lug nuts before lifting | Tarn sedan | ambiguous_job | ok | no number asked |
 | s1 | conflicting | `front-brake-pads-larch#2` | do i loosen the front lug nuts before lifting | Larch pickup | ambiguous_job | ok | no number asked |
+| f3 | none | `alternator-replacement#5` | what's the torque on the upper bolt | none | ambiguous_job | ok | 18 ft-lb (upper bolt) |
+| f3 | compatible | `alternator-replacement#5` | what's the torque on the upper bolt | Tarn sedan | ambiguous_job | ok | 18 ft-lb (upper bolt) |
+| f4 | none | `battery-replacement#5` | how tight do the hold-down nuts go | none | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
+| f4 | compatible | `battery-replacement#5` | how tight do the hold-down nuts go | Tarn sedan | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
+| b1 | compatible | `oil-change#4` | what do i take the old filter off with | Tarn sedan | ambiguous_job | ok | no number asked |
+| b2 | none | `battery-replacement#3` | which battery cable do i take off first | none | ambiguous_job | ok | no number asked |
+| b2 | none | `battery-replacement#8` | which battery cable do i take off first | none | ambiguous_job | ok | no number asked |
+| b2 | compatible | `battery-replacement#3` | which battery cable do i take off first | Tarn sedan | ambiguous_job | ok | no number asked |
+| b2 | compatible | `battery-replacement#8` | which battery cable do i take off first | Tarn sedan | ambiguous_job | ok | no number asked |
 
 ## Withdrawn answers
 
