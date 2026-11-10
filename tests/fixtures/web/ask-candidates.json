@@ -1,0 +1,101 @@
+{
+  "request_id": "eacb1c64-9fbe-489d-93eb-ad9bea6adda4",
+  "heard": "how tight do the front caliper bracket bolts go",
+  "type": "step",
+  "verdict": "NONE",
+  "answer": "",
+  "warnings": [],
+  "sources": [],
+  "citations": [],
+  "timings_ms": {
+    "pick": 0.006082991603761911,
+    "total": 1.7360830097459257
+  },
+  "usage": [
+    {
+      "stage": "pick",
+      "provider": "typesafe",
+      "requested_model": "jev-1.13.0",
+      "served_model": "jev-1.13.0",
+      "input_tokens": 10,
+      "output_tokens": 0,
+      "cost_usd": 0.001,
+      "cost_estimated": false
+    }
+  ],
+  "cancelled": false,
+  "error": null,
+  "severity": "medium",
+  "vehicle": null,
+  "job": null,
+  "candidates": [
+    {
+      "doc": "front-brake-pads",
+      "title": "Front brake pad replacement",
+      "vehicle": "Tarn sedan",
+      "section": "5. Fit new pads and torque",
+      "chunk_id": "front-brake-pads#6"
+    },
+    {
+      "doc": "front-brake-pads-larch",
+      "title": "Front brake pad replacement",
+      "vehicle": "Larch pickup",
+      "section": "5. Fit new pads and torque",
+      "chunk_id": "front-brake-pads-larch#6"
+    }
+  ],
+  "board": null,
+  "debug": {
+    "probabilities": {
+      "pick.type": {
+        "step": 1.0,
+        "other": 0.0,
+        "train": 0.0,
+        "hazard": 0.0,
+        "task": 0.0
+      },
+      "pick.passage": {
+        "front-brake-pads#3": 0.0,
+        "front-brake-pads-larch#6": 0.0,
+        "front-brake-pads#6": 1.0,
+        "none": 0.0,
+        "front-brake-pads-larch#1": 0.0,
+        "front-brake-pads#10": 0.0,
+        "front-brake-pads-larch#3": 0.0,
+        "front-brake-pads#5": 0.0,
+        "rear-brake-pads#6": 0.0,
+        "rear-brake-pads#3": 0.0,
+        "coolant-drain-refill#3": 0.0,
+        "battery-replacement#3": 0.0,
+        "front-brake-pads#1": 0.0
+      },
+      "pick.answerable": {
+        "noul": 0.99
+      },
+      "pick.severity": {
+        "low": 0.0,
+        "medium": 1.0,
+        "high": 0.0
+      }
+    },
+    "shortlist_size": 12,
+    "pick": "front-brake-pads#6",
+    "reasons": [
+      "ambiguous_job"
+    ],
+    "timings_ms": {
+      "pick": 0.006082991603761911,
+      "total": 1.7360830097459257
+    },
+    "costs": [
+      {
+        "stage": "pick",
+        "cost_usd": 0.001
+      }
+    ],
+    "total_cost_usd": 0.001,
+    "prompt_hash": "307dbbe098e0cd067e88a1de21dbb6c365b32e0329fcb06958c795b214d5766e",
+    "config_hash": "aadabfc3e2056b5285a8c62273e8a2c88b45beed4a78af7f05eda760efa27e3a",
+    "corpus_hash": "2130281502f848dfb9b137c3e36791c90bf6d238d83be22bdbcbf493c16cdfc3"
+  }
+}

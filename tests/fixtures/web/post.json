@@ -1,0 +1,19 @@
+{
+  "id": 1,
+  "author": {
+    "id": "4417",
+    "name": "Jordan R.",
+    "role": "technician"
+  },
+  "question": "What's the torque on the rear wheel bearing nut?",
+  "severity": "high",
+  "severity_classified": true,
+  "vehicle": "Tarn sedan",
+  "job": null,
+  "system": null,
+  "created_at": "2026-11-10T05:03:05.415047+00:00",
+  "answer_count": 0,
+  "latest_answer_at": null,
+  "approved": false,
+  "status": "open"
+}

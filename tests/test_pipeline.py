@@ -354,7 +354,9 @@ class PipelineTests(unittest.TestCase):
         )
         self.j.severity = "low"
         self.j.kind, self.j.pick = "hazard", "Warning"
-        self.assertEqual(self.ask("rear brake warning on the Tarn sedan").severity, "low")
+        self.assertEqual(
+            self.ask("rear brake warning on the Tarn sedan").severity, "low"
+        )
 
     def test_severity_high_on_error(self):
         self.j.severity = "low"
@@ -410,7 +412,9 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(
             pick_hash,
             hashlib.sha256(
-                (Path(__file__).resolve().parent.parent / "prompts/ask-v2.json").read_bytes()
+                (
+                    Path(__file__).resolve().parent.parent / "prompts/ask-v2.json"
+                ).read_bytes()
             ).hexdigest(),
         )
         # The sidecar composition, as __main__ builds it: RealServices(settings, data_dir,
@@ -423,8 +427,63 @@ class PipelineTests(unittest.TestCase):
             )
             self.assertIsNone(services.pipeline.clients)
             self.assert_sends_severity(
-                services.pipeline, jev_fake, services.ask,
+                services.pipeline,
+                jev_fake,
+                services.ask,
                 "rear brake pad bracket torque",
+            )
+
+    def test_web_entry_point_sends_severity(self):
+        """The web composition, as `python -m app.web` builds it: one Pipeline with the board,
+        injected into RealServices, asked through the authenticated /api/ask route."""
+        from fastapi.testclient import TestClient
+
+        from app import web
+        from app.board import SqliteBoardStore
+        from app.schemas import AskResponse
+
+        static = self.root / "static"
+        (static / "assets").mkdir(parents=True)
+        (static / "index.html").write_text("<html><head></head><body></body></html>")
+        settings = self.root / "settings.env"
+        settings.write_text("")
+        settings.chmod(0o600)
+        args = web.parse_args(
+            [
+                "--mode",
+                "team",
+                "--data-dir",
+                str(self.root / "web-data"),
+                "--settings",
+                str(settings),
+                "--roster",
+                str(Path(__file__).resolve().parent.parent / "roster.example.json"),
+                "--static",
+                str(static),
+            ]
+        )
+        jev_fake = FakeJev()
+        with patch("app.pipeline.make_jev_client", return_value=jev_fake):
+            built = web.launch(args, {})
+            self.addCleanup(built.services.close)
+            pipeline = built.services.pipeline
+            self.assertIsInstance(pipeline.board, SqliteBoardStore)
+            self.assertIs(pipeline.board, built.board)
+            self.assertIsNone(pipeline.clients)
+            token = built.settings.session_token.get_secret_value()
+            client = TestClient(built.app, base_url=f"http://127.0.0.1:{built.port}")
+            self.addCleanup(client.close)
+
+            def ask(text, *, request_id, cancel):
+                response = client.post(
+                    "/api/ask",
+                    headers={"Authorization": f"Bearer {token}", "X-ShopTalk": "1"},
+                    json={"request_id": request_id, "text": text},
+                )
+                return AskResponse.model_validate(response.json())
+
+            self.assert_sends_severity(
+                pipeline, jev_fake, ask, "rear brake pad bracket torque"
             )
 
     def assert_sends_severity(self, pipeline, fake, ask, text):
@@ -458,9 +517,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(logged["prompt_hash"], expected)
         self.assertEqual(logged["config_hash"], pipeline.settings.config_hash)
         settings = pipeline.settings
-        self.assertEqual(
-            settings.defaults["retrieval"]["shape"], "state"
-        )
+        self.assertEqual(settings.defaults["retrieval"]["shape"], "state")
         self.assertEqual(
             settings.defaults["profiles"]["jev"][settings.jev_provider][
                 "requested_model"
@@ -476,7 +533,9 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(prompt["version"], "ask-v1")
         self.assertNotIn("severity", prompt)
         pipeline = Pipeline(
-            old, self.root / "old", corpus_dir=self.corpus,
+            old,
+            self.root / "old",
+            corpus_dir=self.corpus,
             clients=lambda: (self.j, self.c),
         )
         self.assertEqual(self.ask_with(pipeline).severity, "high")
@@ -887,7 +946,9 @@ class ContextPipelineTests(unittest.TestCase):
                 (candidate.doc, candidate.vehicle, candidate.title, candidate.section),
             )
             self.assertNotEqual(chunk["type"], "hazard")
-        self.assertEqual((result.answer, result.sources, result.citations), ("", [], []))
+        self.assertEqual(
+            (result.answer, result.sources, result.citations), ("", [], [])
+        )
         self.assertEqual(len(self.j.calls), 1)
         self.assertEqual(self.c.calls, [])
         self.assertEqual(result.debug.reasons, ["ambiguous_job"])
@@ -980,7 +1041,9 @@ class ContextPipelineTests(unittest.TestCase):
         failed = self.ask(**context)
         self.assertEqual(failed.verdict, "ERROR")
         for result in (passed, free, failed):
-            self.assertEqual((result.vehicle, result.job), ("Tarn sedan", "front-brake-pads"))
+            self.assertEqual(
+                (result.vehicle, result.job), ("Tarn sedan", "front-brake-pads")
+            )
         self.j.invalid = False
         bare = self.ask()
         self.assertEqual((bare.vehicle, bare.job), (None, None))
@@ -1021,7 +1084,11 @@ class ContextPipelineTests(unittest.TestCase):
                 )
 
     def test_quoted_citations_start_at_the_offset(self):
-        self.j.title, self.j.pick, self.j.kind = FRONT_TARN, "Working under the car", "hazard"
+        self.j.title, self.j.pick, self.j.kind = (
+            FRONT_TARN,
+            "Working under the car",
+            "hazard",
+        )
         result = self.ask(
             "can i work under the car on just the jack", vehicle="Tarn sedan"
         )
@@ -1051,7 +1118,9 @@ class ContextPipelineTests(unittest.TestCase):
         with patch.object(self.j, "call", side_effect=jev.Fatal("sanitized")):
             failed = self.ask(vehicle="Tarn sedan")
         self.assertEqual(failed.verdict, "ERROR")
-        self.assertEqual([(c.stage, c.cost_usd) for c in failed.debug.costs], [("pick", None)])
+        self.assertEqual(
+            [(c.stage, c.cost_usd) for c in failed.debug.costs], [("pick", None)]
+        )
         self.assertIsNone(failed.debug.total_cost_usd)
         # Reported zero is a known zero.
         self.j.cost, self.c.cost = 0.0, 0.0
@@ -1214,7 +1283,12 @@ class SystemsIndexTests(unittest.TestCase):
             json.dumps(
                 {
                     "version": "systems-v1",
-                    "systems": ["Brakes", "Fluids & filters", "Electrical", "Shop safety"],
+                    "systems": [
+                        "Brakes",
+                        "Fluids & filters",
+                        "Electrical",
+                        "Shop safety",
+                    ],
                     "documents": docs,
                 }
             )
@@ -1275,24 +1349,31 @@ class SystemsIndexTests(unittest.TestCase):
 
     def test_banner_flag_follows_the_outside_of_chunk_marker(self):
         (self.corpus / "front.md").write_text(
-            DOC.replace("SYNTHETIC TEST DOCUMENT. All values are invented.\n", "")
-            .replace("Lift the rear safely.", "SYNTHETIC TEST DOCUMENT in a body.")
+            DOC.replace(
+                "SYNTHETIC TEST DOCUMENT. All values are invented.\n", ""
+            ).replace("Lift the rear safely.", "SYNTHETIC TEST DOCUMENT in a body.")
         )
         pipeline = self.open(self.map_path())
         self.assertEqual(pipeline.synthetic, {"rear": True, "front": False})
 
     def test_shortlist_and_docs_agree_on_system_and_synthetic(self):
         (self.corpus / "front.md").write_text(
-            DOC.replace("SYNTHETIC TEST DOCUMENT. All values are invented.\n", "")
-            .replace("Rear", "Front")
+            DOC.replace(
+                "SYNTHETIC TEST DOCUMENT. All values are invented.\n", ""
+            ).replace("Rear", "Front")
         )
         pipeline = self.open(self.map_path(front="Electrical"))
         with closing(sqlite3.connect(pipeline.paths.index)) as conn:
             rows = retrieve.shortlist(conn, "bracket bolt torque")
             docs = {d["doc"]: d for d in db.list_documents(conn)}
         self.assertTrue(rows)
-        self.assertEqual({r["doc"]: r["synthetic"] for r in rows}, {"rear": True, "front": False})
-        self.assertEqual({r["doc"]: r["system"] for r in rows}, {"rear": "Brakes", "front": "Electrical"})
+        self.assertEqual(
+            {r["doc"]: r["synthetic"] for r in rows}, {"rear": True, "front": False}
+        )
+        self.assertEqual(
+            {r["doc"]: r["system"] for r in rows},
+            {"rear": "Brakes", "front": "Electrical"},
+        )
         for row in rows:
             self.assertEqual(row["system"], docs[row["doc"]]["system"])
             self.assertEqual(row["synthetic"], docs[row["doc"]]["synthetic"])
@@ -1341,8 +1422,7 @@ class BoardPointerTests(unittest.TestCase):
     def logged(self):
         with closing(sqlite3.connect(self.pipeline.paths.logs)) as conn:
             return [
-                json.loads(r[0])
-                for r in conn.execute("select metadata from requests")
+                json.loads(r[0]) for r in conn.execute("select metadata from requests")
             ]
 
     def test_identical_pointer(self):
@@ -1354,12 +1434,16 @@ class BoardPointerTests(unittest.TestCase):
             (p["id"], True, "open"),
         )
         row = self.logged()[0]
-        self.assertEqual((row["board_post_id"], row["board_identical"]), (p["id"], True))
+        self.assertEqual(
+            (row["board_post_id"], row["board_identical"]), (p["id"], True)
+        )
 
     def test_related_pointer(self):
         p = self.post("is the weather zeppelin forecast ready")
         result = self.ask(vehicle="Tarn sedan")
-        self.assertEqual((result.board.post_id, result.board.identical), (p["id"], False))
+        self.assertEqual(
+            (result.board.post_id, result.board.identical), (p["id"], False)
+        )
         self.assertEqual(self.logged()[0]["board_identical"], False)
 
     def test_no_pointer_without_a_match(self):
@@ -1372,7 +1456,9 @@ class BoardPointerTests(unittest.TestCase):
     def test_same_vehicle_different_job_is_related_only(self):
         p = self.post(self.ASK, job="front-brake-pads", system="Brakes")
         result = self.ask(vehicle="Tarn sedan", job="front-brake-pads-larch")
-        self.assertEqual((result.board.post_id, result.board.identical), (p["id"], False))
+        self.assertEqual(
+            (result.board.post_id, result.board.identical), (p["id"], False)
+        )
 
     def test_job_derives_system_for_identical(self):
         # A post made from a job carries that job's system; an Ask from the same job matches it.
@@ -1464,7 +1550,10 @@ class BoardPointerTests(unittest.TestCase):
         # The asker's own words are theirs; the post's unmatched sentinel must not appear when the
         # asker never typed it.
         quiet = json.dumps(
-            [self.ask(text, vehicle="Tarn sedan").model_dump(mode="json") for text in (self.ASK,)]
+            [
+                self.ask(text, vehicle="Tarn sedan").model_dump(mode="json")
+                for text in (self.ASK,)
+            ]
             + self.logged()
             + self.j.calls
             + self.c.calls,

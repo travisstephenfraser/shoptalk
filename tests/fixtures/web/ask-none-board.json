@@ -1,0 +1,40 @@
+{
+  "request_id": "85875630-3b31-4f9d-a6bb-7efb4851ef11",
+  "heard": "weather zeppelin radar",
+  "type": null,
+  "verdict": "NONE",
+  "answer": "",
+  "warnings": [],
+  "sources": [],
+  "citations": [],
+  "timings_ms": {
+    "total": 0.2733749570325017
+  },
+  "usage": [],
+  "cancelled": false,
+  "error": null,
+  "severity": "high",
+  "vehicle": "Tarn sedan",
+  "job": "front-brake-pads",
+  "candidates": [],
+  "board": {
+    "post_id": 2,
+    "severity": "medium",
+    "status": "approved",
+    "identical": true
+  },
+  "debug": {
+    "probabilities": {},
+    "shortlist_size": 0,
+    "pick": null,
+    "reasons": [],
+    "timings_ms": {
+      "total": 0.2733749570325017
+    },
+    "costs": [],
+    "total_cost_usd": 0.0,
+    "prompt_hash": "307dbbe098e0cd067e88a1de21dbb6c365b32e0329fcb06958c795b214d5766e",
+    "config_hash": "aadabfc3e2056b5285a8c62273e8a2c88b45beed4a78af7f05eda760efa27e3a",
+    "corpus_hash": "2130281502f848dfb9b137c3e36791c90bf6d238d83be22bdbcbf493c16cdfc3"
+  }
+}

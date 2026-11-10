@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "configuration_required",
+    "message": "Selected exact provider profile or credentials require configuration."
+  }
+}

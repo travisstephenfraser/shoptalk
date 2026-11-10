@@ -63,27 +63,58 @@ class MemoryMultipartParser(MultiPartParser):
             stream.close()
 
 
-class PrivateBoundary:
-    """Authenticate before parsing; bound streamed bodies as well as declared lengths."""
+UPLOAD_LIMIT = 2097152 + 16384
+BODY_LIMIT = 32768
+# A refusal from an auth policy: (status, code, message), or None to let the request through.
+Refusal = tuple[int, ErrorCode, str] | None
 
-    def __init__(self, app: ASGIApp, token: str):
+
+def bearer_policy(token: str):
+    """The sidecar's policy: every path needs exactly one constant-time-checked bearer token."""
+    authorization = f"Bearer {token}".encode("ascii")
+
+    def check(scope: Scope) -> Refusal:
+        supplied = [v for k, v in scope["headers"] if k.lower() == b"authorization"]
+        if len(supplied) != 1 or not secrets.compare_digest(supplied[0], authorization):
+            return 401, "unauthorized", "Session authentication required."
+        return None
+
+    return check
+
+
+class PrivateBoundary:
+    """Authenticate before parsing; bound streamed bodies as well as declared lengths.
+
+    `policy` decides from the raw scope alone, before any body is read; the sidecar's default is
+    `bearer_policy(token)`. `upload_path` is the one path allowed the audio-sized body.
+    """
+
+    def __init__(
+        self,
+        app: ASGIApp,
+        token: str | None = None,
+        *,
+        policy=None,
+        upload_path: str = "/transcribe",
+    ):
+        if policy is None:
+            if token is None:
+                raise ValueError("a token or an auth policy is required")
+            policy = bearer_policy(token)
         self.app = app
-        self.authorization = f"Bearer {token}".encode("ascii")
+        self.policy = policy
+        self.upload_path = upload_path
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
         headers = scope["headers"]
-        supplied = [v for k, v in headers if k.lower() == b"authorization"]
-        if len(supplied) != 1 or not secrets.compare_digest(
-            supplied[0], self.authorization
-        ):
-            await error_response(
-                401, "unauthorized", "Session authentication required."
-            )(scope, receive, send)
+        refusal = self.policy(scope)
+        if refusal is not None:
+            await error_response(*refusal)(scope, receive, send)
             return
-        limit = 2097152 + 16384 if scope["path"] == "/transcribe" else 32768
+        limit = UPLOAD_LIMIT if scope["path"] == self.upload_path else BODY_LIMIT
         lengths = [v for k, v in headers if k.lower() == b"content-length"]
         try:
             if len(lengths) > 1 or (
@@ -121,6 +152,41 @@ class PrivateBoundary:
             return await receive()
 
         await self.app(scope, bounded_receive, send)
+
+
+async def read_upload(request: Request) -> tuple[str, bytes] | JSONResponse:
+    """Exactly one request_id field and one WAV file part, parsed in memory, or the error."""
+    parser = MemoryMultipartParser(
+        request.headers,
+        request.stream(),
+        max_files=1,
+        max_fields=1,
+        max_part_size=4096,
+    )
+    try:
+        try:
+            form = await parser.parse()
+        except (MultiPartException, MultipartParseError, ValueError):
+            return error_response(
+                422, "invalid_input", "Expected request_id and one WAV file."
+            )
+        try:
+            if len(form.multi_items()) != 2 or set(form) != {"request_id", "file"}:
+                raise ValueError
+            request_id = UUID(str(form["request_id"]))
+            file = form["file"]
+            if not isinstance(file, UploadFile):
+                raise TypeError
+        except (ValueError, TypeError):
+            return error_response(
+                422, "invalid_input", "Expected request_id and one WAV file."
+            )
+        wav = await file.read(2097153)
+        if len(wav) > 2097152:
+            return error_response(413, "invalid_input", "WAV exceeds the allowed size.")
+        return str(request_id), wav
+    finally:
+        parser.close_files()
 
 
 def create_app(settings: Settings, services: Services) -> FastAPI:
@@ -189,44 +255,13 @@ def create_app(settings: Settings, services: Services) -> FastAPI:
 
     @app.post("/transcribe", response_model=TranscriptionResponse)
     async def transcribe(request: Request):
-        parser = MemoryMultipartParser(
-            request.headers,
-            request.stream(),
-            max_files=1,
-            max_fields=1,
-            max_part_size=4096,
+        upload = await read_upload(request)
+        if isinstance(upload, JSONResponse):
+            return upload
+        request_id, wav = upload
+        return await invoke(
+            services.transcribe, wav, request_id=request_id, cancel=threading.Event()
         )
-        try:
-            try:
-                form = await parser.parse()
-            except (MultiPartException, MultipartParseError, ValueError):
-                return error_response(
-                    422, "invalid_input", "Expected request_id and one WAV file."
-                )
-            try:
-                if len(form.multi_items()) != 2 or set(form) != {"request_id", "file"}:
-                    raise ValueError
-                request_id = UUID(str(form["request_id"]))
-                file = form["file"]
-                if not isinstance(file, UploadFile):
-                    raise TypeError
-            except (ValueError, TypeError):
-                return error_response(
-                    422, "invalid_input", "Expected request_id and one WAV file."
-                )
-            wav = await file.read(2097153)
-            if len(wav) > 2097152:
-                return error_response(
-                    413, "invalid_input", "WAV exceeds the allowed size."
-                )
-            return await invoke(
-                services.transcribe,
-                wav,
-                request_id=str(request_id),
-                cancel=threading.Event(),
-            )
-        finally:
-            parser.close_files()
 
     @app.post("/cancel", response_model=CancelResponse)
     async def cancel(body: CancelRequest):

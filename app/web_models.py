@@ -1,0 +1,270 @@
+"""Strict request and response models for the localhost web routes (`app.web`).
+
+Every response model has fixture JSON in `tests/fixtures/web/<name>.json`, listed in RESPONSES; the
+front end's `types.ts` mirrors these. Errors use the protocol's envelope, plus an optional
+`detail` that names a web-only refusal (`not_in_script`).
+"""
+
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import Field, StringConstraints
+
+from app.schemas import (
+    AskResponse,
+    CancelResponse,
+    ErrorCode,
+    HealthResponse,
+    NonNegative,
+    Question,
+    Severity,
+    SourceType,
+    WireModel,
+)
+
+Mode = Literal["team", "session"]
+Role = Literal["technician", "lead"]
+Status = Literal["open", "answered", "approved"]
+Key = Annotated[
+    str, StringConstraints(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+]
+Reply = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
+]
+Name = Annotated[str, StringConstraints(min_length=1, max_length=200)]
+
+
+# --- requests --------------------------------------------------------------------------
+
+
+class SigninRequest(WireModel):
+    id: Annotated[str, StringConstraints(min_length=1, max_length=64)]
+
+
+class PostRequest(WireModel):
+    """No severity field: severity is set by the server at post time."""
+
+    question: Question
+    vehicle: Name | None = None
+    job: Name | None = None
+    system: Name | None = None
+    idempotency_key: Key
+
+
+class AnswerRequest(WireModel):
+    text: Reply
+
+
+class Scope(WireModel):
+    vehicle: Name
+    system: Name
+    job: Name | None = None
+
+
+class NoteRequest(WireModel):
+    target_doc: Name
+    confirmed_scope: Scope
+
+
+# --- responses -------------------------------------------------------------------------
+
+
+class WebErrorDetail(WireModel):
+    code: ErrorCode
+    message: str
+    detail: Literal["not_in_script"] | None = None
+
+
+class WebErrorResponse(WireModel):
+    error: WebErrorDetail
+
+
+class ModeResponse(WireModel):
+    mode: Mode
+
+
+class VehiclesResponse(WireModel):
+    vehicles: list[str]
+
+
+class VocabularyResponse(WireModel):
+    parts: list[str]
+
+
+class ScriptLine(WireModel):
+    id: str
+    text: str
+
+
+class ScriptResponse(WireModel):
+    questions: list[ScriptLine]
+    board_questions: list[ScriptLine]
+    board_replies: list[ScriptLine]
+
+
+class WebTranscriptionResponse(WireModel):
+    request_id: UUID
+    heard: str
+    no_speech: bool
+    timings_ms: dict[str, NonNegative]
+
+
+class DocSummary(WireModel):
+    doc: str
+    title: str
+    vehicle: str
+    system: str
+    synthetic: bool
+    steps: int = Field(ge=0)
+    hazards: int = Field(ge=0)
+
+
+class DocsResponse(WireModel):
+    documents: list[DocSummary]
+
+
+class DocSection(WireModel):
+    chunk_id: str
+    type: SourceType
+    section: str
+    body: str
+
+
+class Person(WireModel):
+    id: str
+    name: str
+    role: Role | None  # None when the id is no longer on the roster
+
+
+class Note(WireModel):
+    """A board answer appended to a document in Docs only, with who wrote, approved and added it."""
+
+    note_id: int
+    target_doc: str
+    text: str
+    author: Person
+    approver: Person
+    publisher: Person
+    published_at: str
+    simulated: Literal[True]
+
+
+class DocDetail(WireModel):
+    doc: str
+    title: str
+    vehicle: str
+    system: str
+    synthetic: bool
+    sections: list[DocSection]
+    notes: list[Note]
+
+
+class SearchHit(WireModel):
+    chunk_id: str
+    doc: str
+    section: str
+    snippet: str
+    synthetic: bool
+
+
+class SearchResponse(WireModel):
+    results: list[SearchHit]
+    related: list[SearchHit] = Field(max_length=5)
+    nothing_matched: bool
+
+
+class Employee(WireModel):
+    id: str
+    name: str
+    role: Role
+    bay: str
+
+
+class Post(WireModel):
+    id: int
+    author: Person
+    question: str
+    severity: Severity
+    severity_classified: bool
+    vehicle: str | None
+    job: str | None
+    system: str | None
+    created_at: str
+    answer_count: int = Field(ge=0)
+    latest_answer_at: str | None
+    approved: bool
+    status: Status
+
+
+class PostsResponse(WireModel):
+    posts: list[Post]
+
+
+class Answer(WireModel):
+    id: int
+    post_id: int
+    author: Person
+    text: str
+    votes: int = Field(ge=0)
+    approved: bool
+    created_at: str
+
+
+class Approval(WireModel):
+    answer_id: int
+    lead: Person
+    approved_at: str
+
+
+class Thread(Post):
+    """A post with its answers: the approved one first, then by Helpful votes."""
+
+    answers: list[Answer]
+    approval: Approval | None
+
+
+class VoteResponse(WireModel):
+    answer_id: int
+    votes: int = Field(ge=0)
+
+
+class ApproveResponse(WireModel):
+    post_id: int
+    answer_id: int
+    approver: Person
+    approved_at: str
+
+
+class NoteRemoved(WireModel):
+    note_id: int
+    removed: Literal[True]
+
+
+# Fixture name -> the model its JSON validates against. Several fixtures may share a model.
+RESPONSES: dict[str, type[WireModel]] = {
+    "health": HealthResponse,
+    "mode": ModeResponse,
+    "vehicles": VehiclesResponse,
+    "vocabulary": VocabularyResponse,
+    "script": ScriptResponse,
+    "ask-pass": AskResponse,
+    "ask-candidates": AskResponse,
+    "ask-none-board": AskResponse,
+    "transcribe": WebTranscriptionResponse,
+    "transcribe-no-speech": WebTranscriptionResponse,
+    "cancel": CancelResponse,
+    "docs": DocsResponse,
+    "doc": DocDetail,
+    "search": SearchResponse,
+    "signin": Employee,
+    "post": Post,
+    "posts": PostsResponse,
+    "thread": Thread,
+    "answer": Answer,
+    "vote": VoteResponse,
+    "approve": ApproveResponse,
+    "note": Note,
+    "note-removed": NoteRemoved,
+    "error": WebErrorResponse,
+    "error-not-in-script": WebErrorResponse,
+}

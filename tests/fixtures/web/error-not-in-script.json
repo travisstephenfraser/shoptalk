@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "invalid_input",
+    "message": "Say or choose a scripted line.",
+    "detail": "not_in_script"
+  }
+}

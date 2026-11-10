@@ -126,6 +126,9 @@ class SqliteBoardStore:
         approved = conn.execute(
             "select 1 from approvals where post_id = ?", (row["id"],)
         ).fetchone()
+        latest = conn.execute(
+            "select max(created_at) from answers where post_id = ?", (row["id"],)
+        ).fetchone()[0]
         return {
             "id": row["id"],
             "author": {"id": row["author_id"], "name": row["author_name"]},
@@ -137,6 +140,7 @@ class SqliteBoardStore:
             "system": row["system"],
             "created_at": row["created_at"],
             "answer_count": count,
+            "latest_answer_at": latest,
             "approved": approved is not None,
             "status": status_of(count, approved is not None),
         }
@@ -160,6 +164,15 @@ class SqliteBoardStore:
                 (author.id, idempotency_key),
             ).fetchone()
             return self._post(row, conn)
+
+    def post_for_key(self, author_id, idempotency_key):
+        """The post this author already made under this key, or None (read before any paid call)."""
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "select * from posts where author_id = ? and idempotency_key = ?",
+                (author_id, idempotency_key),
+            ).fetchone()
+            return self._post(row, conn) if row else None
 
     def list_posts(self, *, status=None, author_id=None, vehicle=None, system=None):
         if status is not None and status not in STATUSES:

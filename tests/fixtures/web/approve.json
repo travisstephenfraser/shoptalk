@@ -1,0 +1,10 @@
+{
+  "post_id": 1,
+  "answer_id": 1,
+  "approver": {
+    "id": "5120",
+    "name": "Dana M.",
+    "role": "lead"
+  },
+  "approved_at": "2026-11-10T05:03:05.478552+00:00"
+}

@@ -1,0 +1,13 @@
+{
+  "id": 1,
+  "post_id": 1,
+  "author": {
+    "id": "3301",
+    "name": "Chris P.",
+    "role": "technician"
+  },
+  "text": "It isn't in our documents. Ask the shop foreman before you start.",
+  "votes": 0,
+  "approved": false,
+  "created_at": "2026-11-10T05:03:05.475897+00:00"
+}

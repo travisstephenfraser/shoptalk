@@ -1,0 +1,84 @@
+{
+  "results": [
+    {
+      "chunk_id": "rear-brake-pads#6",
+      "doc": "rear-brake-pads",
+      "section": "5. Fit new pads and torque",
+      "snippet": "…Tighten the rear caliper bracket bolts to 58 ft-lb. Tighten the rear slide pin bolts…",
+      "synthetic": true
+    },
+    {
+      "chunk_id": "front-brake-pads#6",
+      "doc": "front-brake-pads",
+      "section": "5. Fit new pads and torque",
+      "snippet": "…Tighten the front caliper bracket bolts to 79 ft-lb. Tighten the front slide pin bolts…",
+      "synthetic": true
+    },
+    {
+      "chunk_id": "front-brake-pads#3",
+      "doc": "front-brake-pads",
+      "section": "2. Remove the caliper",
+      "snippet": "…slide pin bolts and lift the front caliper off the bracket. Hang the caliper from the…",
+      "synthetic": true
+    },
+    {
+      "chunk_id": "front-brake-pads-larch#6",
+      "doc": "front-brake-pads-larch",
+      "section": "5. Fit new pads and torque",
+      "snippet": "…Tighten the front caliper bracket bolts to 129 ft-lb. Tighten the front slide pin bolts…",
+      "synthetic": true
+    },
+    {
+      "chunk_id": "rear-brake-pads#3",
+      "doc": "rear-brake-pads",
+      "section": "2. Remove the caliper",
+      "snippet": "…mm slide pin bolts and lift the rear caliper off the bracket. Hang it from the…",
+      "synthetic": true
+    },
+    {
+      "chunk_id": "front-brake-pads-larch#3",
+      "doc": "front-brake-pads-larch",
+      "section": "2. Remove the caliper",
+      "snippet": "…Remove the two 18 mm slide pin bolts and lift the caliper off the bracket. Hang…",
+      "synthetic": true
+    }
+  ],
+  "related": [
+    {
+      "chunk_id": "battery-replacement#3",
+      "doc": "battery-replacement",
+      "section": "2. Disconnect",
+      "snippet": "…Remove the hold-down bracket.",
+      "synthetic": true
+    },
+    {
+      "chunk_id": "alternator-replacement#5",
+      "doc": "alternator-replacement",
+      "section": "4. Fit the new alternator",
+      "snippet": "…Tighten the lower bolt to 32 ft-lb and the upper bolt to 18 ft-lb…",
+      "synthetic": true
+    },
+    {
+      "chunk_id": "alternator-replacement#4",
+      "doc": "alternator-replacement",
+      "section": "3. Unplug and unbolt",
+      "snippet": "…Remove the 12 mm upper bolt and the 14 mm lower bolt, and lift the alternator…",
+      "synthetic": true
+    },
+    {
+      "chunk_id": "front-brake-pads-larch#1",
+      "doc": "front-brake-pads-larch",
+      "section": "Overview",
+      "snippet": "…The front calipers have two pistons each. Parts: one front pad set and one pad wear…",
+      "synthetic": true
+    },
+    {
+      "chunk_id": "lift-operation#1",
+      "doc": "lift-operation",
+      "section": "Daily lift check",
+      "snippet": "…the locks, the arm restraints and the floor bolts. Sign the check sheet on the post.",
+      "synthetic": true
+    }
+  ],
+  "nothing_matched": false
+}

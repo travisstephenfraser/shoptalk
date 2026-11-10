@@ -1,0 +1,148 @@
+{
+  "documents": [
+    {
+      "doc": "brake-fluid-flush",
+      "title": "Brake fluid flush",
+      "vehicle": "Tarn sedan",
+      "system": "Brakes",
+      "synthetic": true,
+      "steps": 4,
+      "hazards": 2
+    },
+    {
+      "doc": "front-brake-pads",
+      "title": "Front brake pad replacement",
+      "vehicle": "Tarn sedan",
+      "system": "Brakes",
+      "synthetic": true,
+      "steps": 6,
+      "hazards": 2
+    },
+    {
+      "doc": "front-brake-pads-larch",
+      "title": "Front brake pad replacement",
+      "vehicle": "Larch pickup",
+      "system": "Brakes",
+      "synthetic": true,
+      "steps": 6,
+      "hazards": 2
+    },
+    {
+      "doc": "rear-brake-pads",
+      "title": "Rear brake pad replacement",
+      "vehicle": "Tarn sedan",
+      "system": "Brakes",
+      "synthetic": true,
+      "steps": 6,
+      "hazards": 1
+    },
+    {
+      "doc": "rear-brake-shoes",
+      "title": "Rear brake shoe replacement",
+      "vehicle": "Larch pickup",
+      "system": "Brakes",
+      "synthetic": true,
+      "steps": 6,
+      "hazards": 2
+    },
+    {
+      "doc": "battery-replacement",
+      "title": "12-volt battery replacement",
+      "vehicle": "Tarn sedan",
+      "system": "Electrical",
+      "synthetic": true,
+      "steps": 4,
+      "hazards": 2
+    },
+    {
+      "doc": "alternator-replacement",
+      "title": "Alternator replacement",
+      "vehicle": "Tarn sedan",
+      "system": "Electrical",
+      "synthetic": true,
+      "steps": 5,
+      "hazards": 2
+    },
+    {
+      "doc": "transmission-fluid-service",
+      "title": "Automatic transmission fluid drain and fill",
+      "vehicle": "Larch pickup",
+      "system": "Fluids & filters",
+      "synthetic": true,
+      "steps": 4,
+      "hazards": 2
+    },
+    {
+      "doc": "coolant-drain-refill",
+      "title": "Coolant drain and refill",
+      "vehicle": "Tarn sedan",
+      "system": "Fluids & filters",
+      "synthetic": true,
+      "steps": 4,
+      "hazards": 2
+    },
+    {
+      "doc": "engine-air-filter",
+      "title": "Engine air filter replacement",
+      "vehicle": "Larch pickup",
+      "system": "Fluids & filters",
+      "synthetic": true,
+      "steps": 3,
+      "hazards": 1
+    },
+    {
+      "doc": "oil-change",
+      "title": "Engine oil and filter change",
+      "vehicle": "Tarn sedan",
+      "system": "Fluids & filters",
+      "synthetic": true,
+      "steps": 4,
+      "hazards": 2
+    },
+    {
+      "doc": "oil-change-larch",
+      "title": "Engine oil and filter change",
+      "vehicle": "Larch pickup",
+      "system": "Fluids & filters",
+      "synthetic": true,
+      "steps": 4,
+      "hazards": 2
+    },
+    {
+      "doc": "osha-brake-clutch-asbestos",
+      "title": "Asbestos-Automotive Brake and Clutch Repair Work",
+      "vehicle": "all vehicles",
+      "system": "Shop safety",
+      "synthetic": false,
+      "steps": 0,
+      "hazards": 2
+    },
+    {
+      "doc": "shop-waste",
+      "title": "Shop waste and disposal",
+      "vehicle": "all vehicles",
+      "system": "Shop safety",
+      "synthetic": true,
+      "steps": 0,
+      "hazards": 5
+    },
+    {
+      "doc": "shop-safety",
+      "title": "Shop-wide safety rules",
+      "vehicle": "all vehicles",
+      "system": "Shop safety",
+      "synthetic": true,
+      "steps": 0,
+      "hazards": 4
+    },
+    {
+      "doc": "lift-operation",
+      "title": "Two-post lift operation",
+      "vehicle": "all vehicles",
+      "system": "Shop safety",
+      "synthetic": true,
+      "steps": 3,
+      "hazards": 2
+    }
+  ]
+}

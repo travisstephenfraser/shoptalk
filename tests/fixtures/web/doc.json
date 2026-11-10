@@ -1,0 +1,93 @@
+{
+  "doc": "front-brake-pads",
+  "title": "Front brake pad replacement",
+  "vehicle": "Tarn sedan",
+  "system": "Brakes",
+  "synthetic": true,
+  "sections": [
+    {
+      "chunk_id": "front-brake-pads#1",
+      "type": "task",
+      "section": "Overview",
+      "body": "Replacing the front brake pads on the Tarn sedan takes about one hour for both sides. Parts: one front pad set with anti-squeal shims. Tools: 14 mm and 17 mm sockets, a piston press tool, a torque wrench, and a wire hook for the caliper."
+    },
+    {
+      "chunk_id": "front-brake-pads#2",
+      "type": "step",
+      "section": "1. Lift and wheel removal",
+      "body": "Loosen the front lug nuts a quarter turn while the car is on the ground. Raise the front and set jack stands under the front subframe points. Remove both front wheels."
+    },
+    {
+      "chunk_id": "front-brake-pads#3",
+      "type": "step",
+      "section": "2. Remove the caliper",
+      "body": "Remove the two 14 mm slide pin bolts and lift the front caliper off the bracket. Hang the caliper from the coil spring with the wire hook. Never let it hang by the brake hose."
+    },
+    {
+      "chunk_id": "front-brake-pads#4",
+      "type": "step",
+      "section": "3. Remove pads and check the rotor",
+      "body": "Pull out both pads and their shims. Replace the pads when less than 3 mm of friction material is left. Measure the front rotor: the minimum thickness is 22 mm, and a rotor under that is replaced, not machined."
+    },
+    {
+      "chunk_id": "front-brake-pads#5",
+      "type": "step",
+      "section": "4. Press the piston back",
+      "body": "Press the front caliper piston straight back into its bore with the piston press tool. Watch the fluid reservoir while you press so it does not overflow."
+    },
+    {
+      "chunk_id": "front-brake-pads#6",
+      "type": "step",
+      "section": "5. Fit new pads and torque",
+      "body": "Fit the new pads and shims, then refit the caliper. Tighten the front caliper bracket bolts to 79 ft-lb. Tighten the front slide pin bolts to 25 ft-lb."
+    },
+    {
+      "chunk_id": "front-brake-pads#7",
+      "type": "step",
+      "section": "6. Finish",
+      "body": "Refit the wheels and tighten the lug nuts to 76 ft-lb in a star pattern. Pump the brake pedal until it is firm before the car moves. Road test at low speed."
+    },
+    {
+      "chunk_id": "front-brake-pads#8",
+      "type": "hazard",
+      "section": "Brake dust",
+      "body": "Never blow brake dust off with compressed air. Wet the parts with brake cleaner over a catch pan and wipe them down. Wear an N95 respirator while cleaning brake parts."
+    },
+    {
+      "chunk_id": "front-brake-pads#9",
+      "type": "hazard",
+      "section": "Working under the car",
+      "body": "Support the car on jack stands before any part of your body goes under it. Never work under a car held up by the jack alone."
+    },
+    {
+      "chunk_id": "front-brake-pads#10",
+      "type": "train",
+      "section": "Why pads wear unevenly",
+      "body": "When a slide pin seizes, the caliper cannot centre itself and the inner pad does most of the braking, so it wears faster than the outer one. Check that both pins move freely and grease them with silicone brake grease."
+    }
+  ],
+  "notes": [
+    {
+      "note_id": 1,
+      "target_doc": "front-brake-pads",
+      "text": "Never guess a torque value. Ask the shop foreman before you start.",
+      "author": {
+        "id": "3301",
+        "name": "Chris P.",
+        "role": "technician"
+      },
+      "approver": {
+        "id": "5120",
+        "name": "Dana M.",
+        "role": "lead"
+      },
+      "publisher": {
+        "id": "5120",
+        "name": "Dana M.",
+        "role": "lead"
+      },
+      "published_at": "2026-11-10T05:03:05.355005+00:00",
+      "simulated": true
+    }
+  ]
+}

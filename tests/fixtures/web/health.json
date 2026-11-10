@@ -1,0 +1,25 @@
+{
+  "protocol_version": 2,
+  "index_ready": true,
+  "providers": {
+    "jev": {
+      "provider": "typesafe",
+      "configured": false,
+      "supported": true
+    },
+    "claude": {
+      "provider": "anthropic",
+      "configured": false,
+      "supported": true
+    }
+  },
+  "voice": {
+    "available": true,
+    "model_present": true,
+    "reason": "ready"
+  },
+  "operations": {
+    "ask": true,
+    "transcribe": true
+  }
+}

@@ -1,0 +1,149 @@
+{
+  "request_id": "6414c8b7-d19d-42f4-bdba-b53fcf1ea24b",
+  "heard": "how tight do the front caliper bracket bolts go",
+  "type": "step",
+  "verdict": "PASS",
+  "answer": "Tighten the front caliper bracket bolts to 79 ft-lb.",
+  "warnings": [
+    "Never blow brake dust off with compressed air. Wet the parts with brake cleaner over a catch pan and wipe them down. Wear an N95 respirator while cleaning brake parts.",
+    "Support the car on jack stands before any part of your body goes under it. Never work under a car held up by the jack alone."
+  ],
+  "sources": [
+    {
+      "chunk_id": "front-brake-pads#6",
+      "document": "front-brake-pads",
+      "section": "5. Fit new pads and torque",
+      "type": "step",
+      "text": "Tarn sedan | Front brake pad replacement | 5. Fit new pads and torque\nFit the new pads and shims, then refit the caliper. Tighten the front caliper bracket bolts to 79 ft-lb. Tighten the front slide pin bolts to 25 ft-lb.",
+      "synthetic": true,
+      "provenance": null,
+      "vehicle": "Tarn sedan",
+      "system": "Brakes",
+      "section_body": "Fit the new pads and shims, then refit the caliper. Tighten the front caliper bracket bolts to 79 ft-lb. Tighten the front slide pin bolts to 25 ft-lb.",
+      "citation_offset": 70
+    }
+  ],
+  "citations": [
+    {
+      "type": "char_location",
+      "source_id": "front-brake-pads#6",
+      "document_index": 0,
+      "document_title": null,
+      "start_char_index": 122,
+      "end_char_index": 174,
+      "cited_text": "Tighten the front caliper bracket bolts to 79 ft-lb."
+    }
+  ],
+  "timings_ms": {
+    "pick": 0.006208021659404039,
+    "generate": 0.048708985559642315,
+    "verify": 0.00200001522898674,
+    "total": 2.443166042212397
+  },
+  "usage": [
+    {
+      "stage": "pick",
+      "provider": "typesafe",
+      "requested_model": "jev-1.13.0",
+      "served_model": "jev-1.13.0",
+      "input_tokens": 10,
+      "output_tokens": 0,
+      "cost_usd": 0.001,
+      "cost_estimated": false
+    },
+    {
+      "stage": "generate",
+      "provider": "anthropic",
+      "requested_model": "claude-haiku-5-5",
+      "served_model": "claude-haiku-5-5",
+      "input_tokens": 20,
+      "output_tokens": 10,
+      "cost_usd": 0.002,
+      "cost_estimated": false
+    },
+    {
+      "stage": "verify",
+      "provider": "typesafe",
+      "requested_model": "jev-1.13.0",
+      "served_model": "jev-1.13.0",
+      "input_tokens": 10,
+      "output_tokens": 0,
+      "cost_usd": 0.001,
+      "cost_estimated": false
+    }
+  ],
+  "cancelled": false,
+  "error": null,
+  "severity": "medium",
+  "vehicle": "Tarn sedan",
+  "job": "front-brake-pads",
+  "candidates": [],
+  "board": null,
+  "debug": {
+    "probabilities": {
+      "pick.type": {
+        "step": 1.0,
+        "other": 0.0,
+        "train": 0.0,
+        "hazard": 0.0,
+        "task": 0.0
+      },
+      "pick.passage": {
+        "alternator-replacement#5": 0.0,
+        "front-brake-pads#3": 0.0,
+        "lift-operation#1": 0.0,
+        "none": 0.0,
+        "front-brake-pads#10": 0.0,
+        "front-brake-pads#5": 0.0,
+        "coolant-drain-refill#3": 0.0,
+        "front-brake-pads#1": 0.0,
+        "rear-brake-pads#6": 0.0,
+        "alternator-replacement#4": 0.0,
+        "rear-brake-pads#3": 0.0,
+        "battery-replacement#3": 0.0,
+        "front-brake-pads#6": 1.0
+      },
+      "pick.answerable": {
+        "noul": 0.99
+      },
+      "pick.severity": {
+        "low": 0.0,
+        "medium": 1.0,
+        "high": 0.0
+      },
+      "verify.supported_0": {
+        "noul": 0.99
+      },
+      "verify.responsive": {
+        "noul": 0.99
+      }
+    },
+    "shortlist_size": 12,
+    "pick": "front-brake-pads#6",
+    "reasons": [],
+    "timings_ms": {
+      "pick": 0.006208021659404039,
+      "generate": 0.048708985559642315,
+      "verify": 0.00200001522898674,
+      "total": 2.443166042212397
+    },
+    "costs": [
+      {
+        "stage": "pick",
+        "cost_usd": 0.001
+      },
+      {
+        "stage": "generate",
+        "cost_usd": 0.002
+      },
+      {
+        "stage": "verify",
+        "cost_usd": 0.001
+      }
+    ],
+    "total_cost_usd": 0.004,
+    "prompt_hash": "307dbbe098e0cd067e88a1de21dbb6c365b32e0329fcb06958c795b214d5766e",
+    "config_hash": "aadabfc3e2056b5285a8c62273e8a2c88b45beed4a78af7f05eda760efa27e3a",
+    "corpus_hash": "2130281502f848dfb9b137c3e36791c90bf6d238d83be22bdbcbf493c16cdfc3"
+  }
+}
