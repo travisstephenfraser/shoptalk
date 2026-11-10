@@ -2,9 +2,9 @@
 
     uv run --locked python -m deploy.build_vercel_demo --mockups ABS [--out build/vercel-demo]
 
-The bundle replaces the `shoptalk-mockups` project's content, so it carries the mockup pages at the
-root (the same files as before) and the demo under `/app`. Everything else lives in `api/_demo/`,
-which Vercel never serves as static files; `api/index.py` is the one function. The bundle holds no
+The bundle replaces the `shoptalk-mockups` project's content, so it carries the mockup pages (the
+same files as before) in `public/`, which is then the project's only static output, and the demo
+under `/app`. Everything else lives in `api/_demo/`; `api/index.py` is the one function. The bundle holds no
 `.env`, no `evals/`, no `data/` and only the test module the demo imports.
 """
 
@@ -68,8 +68,9 @@ def build(out: Path, *, mockups: Path, static: Path = ROOT / "web" / "dist") -> 
         shutil.rmtree(out)
     lib = out / "api" / "_demo"
     lib.mkdir(parents=True)
+    (out / "public").mkdir()
     for page in sorted(Path(mockups).glob("*.html")):
-        shutil.copy2(page, out / page.name)
+        shutil.copy2(page, out / "public" / page.name)
     for folder in ("app", "corpus", "prompts"):
         shutil.copytree(ROOT / folder, lib / folder, ignore=IGNORE)
     (lib / "deploy").mkdir()

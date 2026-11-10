@@ -28,22 +28,15 @@ class BuildVercelDemoTests(unittest.TestCase):
         self.out = tmp / "out"
         build_vercel_demo.build(self.out, mockups=self.mockups, static=self.static)
 
-    def test_only_mockups_sit_outside_api(self):
-        public = sorted(
-            str(p.relative_to(self.out))
-            for p in self.out.rglob("*")
-            if p.is_file()
-            and p.relative_to(self.out).parts[0] not in ("api", ".vercel")
+    def test_only_mockups_are_static(self):
+        # With a public/ folder, Vercel serves only public/ as static files.
+        static = sorted(
+            str(p.relative_to(self.out / "public")) for p in (self.out / "public").rglob("*")
         )
+        self.assertEqual(static, ["board.html", "index.html"])
+        top = sorted(p.name for p in self.out.iterdir())
         self.assertEqual(
-            public,
-            [
-                ".python-version",
-                "board.html",
-                "index.html",
-                "requirements.txt",
-                "vercel.json",
-            ],
+            top, [".python-version", "api", "public", "requirements.txt", "vercel.json"]
         )
 
     def test_bundle_has_the_demo_and_nothing_secret(self):
