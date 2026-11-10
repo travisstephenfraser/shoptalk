@@ -595,6 +595,13 @@ class SessionTests(WebHarness):
         self.assertNotIn(raw_text.encode(), self.log_bytes())
         self.assertNotIn(raw_text, response.text)
 
+    def test_session_mode_lists_the_roster(self):
+        response = self.get("/api/roster")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [p["id"] for p in response.json()["roster"]], [p.id for p in self.roster]
+        )
+
     def test_session_rejects_typed_out_of_script(self):
         text = "what's the torque on the front caliper bracket bolts"
         self.assert_refused(self.ask(text), text)
@@ -920,6 +927,22 @@ class RouteTests(WebHarness):
         )
         self.fixture("signin", signin.json())
 
+    def test_roster_lists_the_fictional_people(self):
+        response = self.get("/api/roster")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {
+                "roster": [
+                    {"id": p.id, "name": p.name, "role": p.role, "bay": p.bay}
+                    for p in self.roster
+                ]
+            },
+        )
+        self.fixture("roster", response.json())
+        # Reading the roster needs the page token like every other route, but no employee.
+        self.assertEqual(self.client.get("/api/roster").status_code, 401)
+
     def test_feed_thread_and_vote(self):
         post = self.new_post(job="front-brake-pads").json()
         a1 = self.post(
@@ -1077,6 +1100,14 @@ class RouteTests(WebHarness):
         )
         self.assertEqual(note.status_code, 200)
         self.fixture("note", note.json())
+        self.assertEqual(
+            (note.json()["post_id"], note.json()["answer_id"]), (post["id"], answer["id"])
+        )
+        thread = self.get(f"/api/board/posts/{post['id']}").json()
+        self.assertEqual(thread["notes"], [note.json()])
+        self.fixture("thread", thread)
+        other = self.new_post("another question entirely").json()
+        self.assertEqual(self.get(f"/api/board/posts/{other['id']}").json()["notes"], [])
         doc = self.get("/api/docs/front-brake-pads").json()
         self.assertEqual([n["note_id"] for n in doc["notes"]], [note.json()["note_id"]])
         self.fixture("doc", doc)
@@ -1089,6 +1120,7 @@ class RouteTests(WebHarness):
         )
         self.fixture("note-removed", removed.json())
         self.assertEqual(self.get("/api/docs/front-brake-pads").json()["notes"], [])
+        self.assertEqual(self.get(f"/api/board/posts/{post['id']}").json()["notes"], [])
 
     def test_payload_has_no_roster_data(self):
         self.post("/api/signin", json={"id": DANA})

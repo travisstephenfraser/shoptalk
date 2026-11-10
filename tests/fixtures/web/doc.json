@@ -69,6 +69,8 @@
   "notes": [
     {
       "note_id": 1,
+      "post_id": 1,
+      "answer_id": 2,
       "target_doc": "front-brake-pads",
       "text": "Never guess a torque value. Ask the shop foreman before you start.",
       "author": {

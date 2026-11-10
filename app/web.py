@@ -74,6 +74,7 @@ from app.web_models import (
     Post,
     PostRequest,
     PostsResponse,
+    RosterResponse,
     ScriptResponse,
     SearchResponse,
     SigninRequest,
@@ -275,6 +276,8 @@ def create_web_app(
     def as_note(n) -> Note:
         return Note(
             note_id=n["note_id"],
+            post_id=n["post_id"],
+            answer_id=n["answer_id"],
             target_doc=n["target_doc"],
             text=n["text"],
             author=who(n["author"]),
@@ -419,6 +422,15 @@ def create_web_app(
         return CancelResponse(request_id=body.request_id, cancelled=cancelled)
 
     # --- board (role-play identity) ------------------------------------------------------
+    @app.get("/api/roster", response_model=RosterResponse)
+    async def roster_list():
+        return RosterResponse(
+            roster=[
+                Employee(id=p.id, name=p.name, role=p.role, bay=p.bay)
+                for p in people.values()
+            ]
+        )
+
     @app.post("/api/signin", response_model=Employee)
     async def signin(body: SigninRequest):
         person = people.get(body.id)
@@ -514,6 +526,7 @@ def create_web_app(
             )
             if approval
             else None,
+            notes=[as_note(n) for n in p["notes"]],
         )
 
     @app.get("/api/board/posts/{post_id}", response_model=Thread)

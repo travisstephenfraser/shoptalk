@@ -1,0 +1,28 @@
+{
+  "roster": [
+    {
+      "id": "4417",
+      "name": "Jordan R.",
+      "role": "technician",
+      "bay": "Bay 3"
+    },
+    {
+      "id": "5120",
+      "name": "Dana M.",
+      "role": "lead",
+      "bay": "Bay 1"
+    },
+    {
+      "id": "3301",
+      "name": "Chris P.",
+      "role": "technician",
+      "bay": "Bay 2"
+    },
+    {
+      "id": "2208",
+      "name": "Priya S.",
+      "role": "technician",
+      "bay": "Bay 4"
+    }
+  ]
+}

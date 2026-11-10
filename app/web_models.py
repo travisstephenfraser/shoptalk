@@ -140,6 +140,8 @@ class Note(WireModel):
     """A board answer appended to a document in Docs only, with who wrote, approved and added it."""
 
     note_id: int
+    post_id: int
+    answer_id: int
     target_doc: str
     text: str
     author: Person
@@ -180,6 +182,12 @@ class Employee(WireModel):
     bay: str
 
 
+class RosterResponse(WireModel):
+    """The fictional roster: role-play sign-in lists these people."""
+
+    roster: list[Employee]
+
+
 class Post(WireModel):
     id: int
     author: Person
@@ -217,10 +225,11 @@ class Approval(WireModel):
 
 
 class Thread(Post):
-    """A post with its answers: the approved one first, then by Helpful votes."""
+    """A post with its answers (the approved one first, then by Helpful votes) and its notes."""
 
     answers: list[Answer]
     approval: Approval | None
+    notes: list[Note]
 
 
 class VoteResponse(WireModel):
@@ -257,6 +266,7 @@ RESPONSES: dict[str, type[WireModel]] = {
     "doc": DocDetail,
     "search": SearchResponse,
     "signin": Employee,
+    "roster": RosterResponse,
     "post": Post,
     "posts": PostsResponse,
     "thread": Thread,

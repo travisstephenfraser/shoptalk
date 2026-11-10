@@ -210,6 +210,10 @@ class SqliteBoardStore:
                 " order by (a.id = ?) desc, votes desc, a.created_at asc, a.id asc",
                 (post_id, approved_id if approved_id is not None else -1),
             ).fetchall()
+            notes = conn.execute(
+                "select * from notes where post_id = ? order by note_id", (post_id,)
+            ).fetchall()
+        post["notes"] = [self._note(r) for r in notes]
         post["answers"] = [
             {
                 "id": r["id"],
@@ -320,6 +324,8 @@ class SqliteBoardStore:
             )
             return {
                 "note_id": cur.lastrowid,
+                "post_id": post["id"],
+                "answer_id": answer_id,
                 "target_doc": target_doc,
                 "text": ans["text"],
                 "author": {"id": ans["author_id"], "name": ans["author_name"]},
@@ -346,6 +352,8 @@ class SqliteBoardStore:
     def _note(r):
         return {
             "note_id": r["note_id"],
+            "post_id": r["post_id"],
+            "answer_id": r["answer_id"],
             "target_doc": r["target_doc"],
             "text": r["text"],
             "author": {"id": r["author_id"], "name": r["author_name"]},
