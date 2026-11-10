@@ -1,6 +1,6 @@
 # Gate flips: rebuilt context gates against Patrick's
 
-2026-11-09, Task 4 of the ShopTalk web-app plan, revised after four rounds of review the same day. This file
+2026-11-09, Task 4 of the ShopTalk web-app plan, revised after five rounds of review the same day. This file
 asks for review of a change to **Patrick's safety logic**: the context and ambiguity gates that
 decide whether ShopTalk may show one document's number at all moved from `app/pipeline.py`
 (`_context`, `_unambiguous`) to `app/gates.py`. His gates are frozen word for word in
@@ -15,13 +15,14 @@ choose. Read the numbers as directional.
 
 ## How it was measured
 
-`tests/test_gates.py` replays `tests/fixtures/gate_cases.jsonl`, which has 5,300 rows:
+`tests/test_gates.py` replays `tests/fixtures/gate_cases.jsonl`, which has 8,061 rows:
 
 - the 25 first_signal cases: their gold ids, the empty-gold rows, and every top-12 pick of each context, including same-document distractors;
 - the 7 confusers that `evals/confusers.py` generates;
 - 3 cases with a vehicle said aloud;
 - 3 cases written to catch planted errors: sentence-level side, a socket size read as a length, and a caliper credited with its bracket bolts' torque;
 - 8 cases from the first review rounds: a bare "bolts" or "nuts" (f1, f2), one sentence holding two fastener values (f3 upper bolt, f4 hold-down nuts, f5 terminal nuts), a unit after "how many" (a1), and "take … off" as an operation (b1, b2);
+- 79 review probes from the fifth round (r01 to r79): every question in the round-4 reviewer's lists (step durations against job durations, fill questions phrased "where … go", the job-document rule across six jobs, spec words beside fifteen operations, "what is the <modifier> <part>" across fourteen parts), the corpus's own hazard questions kept as tests, and two fill questions with a right pick;
 - 111 review probes (q01 to q111): every question the round-2 and round-3 reviewers ran (fastener naming, units after "how many", "go to" and "pour" phrasings, whole-job durations, "what is the <part>", disposal questions, hazard questions), plus two written for the first backstop (a hazard's duration and a hazard's weight beside the asked part), each with no chip, the Tarn chip and the Larch chip.
 
 Each case runs with no chip, a compatible chip and a conflicting one. Patrick's gates take no chip, so for them the chip is said aloud ("... on the tarn sedan"). The expectations were written by hand from the corpus text, per case. The `mechanic` field says whether a careful mechanic would accept the pick, and the `note` fields mark where the mechanic would answer but the gate refuses.
@@ -29,31 +30,32 @@ Each case runs with no chip, a compatible chip and a conflicting one. Patrick's 
 What a pick must show depends on the question:
 
 - **A question that asks for a number** needs a value of the asked kind in a clause that names every requested part and modifier. When in doubt a question that names no quantity is treated as numeric: a spec word ("spec", "setting", "value", "rating", "number"), "set to" and "be at" count whatever else the question says; "take" (unless "take off/out") and "what is/are the <part>" count when the question names no operation; "go to" and "goes to" count in the fill sense (below). A unit after "how many" ("foot pounds", "quarts") names the kind; it is not a count. A number for a bare "bolts" or "nuts" is refused, since the question does not say which, and a picked chunk that gives the asked fastener two values the question does not choose between is ambiguous, never ok. A bolt or nut does not count when an unrequested part names it, so the bolts in "slide pin bolts" are not the bracket bolts. The vocabulary names fasteners symmetrically: "upper" and "lower", "terminal" and "hold" (hold-down) are all part words.
-- **Any other question** needs its operation word, if it says one ("hang", "loosen", "where does it go"), in the same sentence as a part the sentence names.
+- **Any other question** needs its operation word, if it says one ("hang", "loosen", "where does it go"), in the same sentence as a part the sentence names. A quoted hazard needs *every* operation group the question says in that one sentence, and the part must be the sentence's own, not the modifier of another noun. A vocabulary word used as a verb ("lower the lift", "oil the gasket") names no part, and loosening asks for no torque, since the corpus gives no loosening spec.
 - **A "why" question** needs a background or hazard section.
 - **A request for the job's steps** (the pipeline's whole-job trigger) never binds a hazard, because a hazard is quoted alone.
 - **A question that names a job** ("replace the battery", "the oil change", "walk me through") and asks for no number binds only the job's own document, whose title names every requested part: the Friday waste check that counts batteries is not the battery job.
 
-Three structural backstops, added in the fourth round, sit under those rules. Each is checked with the veto on and off (`test_hazard_never_answers_a_numeric_request`, `test_disposal_words_need_a_disposal_cue`, `test_whole_job_duration_comes_from_the_overview`):
+Four structural backstops sit under those rules, three from the fourth round and one from the fifth. Each is checked with the veto on and off (`test_hazard_never_answers_a_numeric_request`, `test_disposal_words_need_a_disposal_cue`, `test_whole_job_duration_comes_from_the_overview`, `test_job_duration_and_step_duration_do_not_swap`, `test_where_go_alone_is_a_fill_question`, `test_hazard_needs_a_safety_cue`):
 
 1. **A hazard never answers a numeric request.** A hazard's numbers ("Let oil filters drain for twelve hours") are never a spec, capacity, torque or duration; numeric requests bind step, task and background chunks only. This closes "what's the oil filter" and "what's the tightening spec for the oil filter", which took the shop-waste filter hazard in every context.
-2. **"go", "goes" and "pour" are disposal words only with a disposal cue** (old, used, waste, dispose, recycle, drum, jug, pallet, "where … go"), and the answering span must mark its item as waste too ("Pour *used* oil into the labelled used-oil tank"). Without a cue the question is about a fill or a level: "what does the drain plug go to" and "what does the coolant level go to" are numeric, the hazards never answer, and "where do i pour the new coolant" binds the refill step that says pour beside coolant. This closes the pour and "go to" questions that quoted the used-oil hazards, and refuses the OSHA asbestos hazard for "where do old filters go".
-3. **A whole-job duration comes from the job's overview.** A request that names the job ("how long does the oil change take", "what does the oil change take") binds a duration in a task chunk only, never a step's "two to three minutes"; a bare spec question that names no job binds no duration at all. For this the clause splitter keeps an "and" between two vocabulary nouns ("an engine oil and filter change") inside one clause, so the overview's "thirty minutes" is accepted with "oil" in its clause.
+2. **"go", "goes", "pour", "put" and "dump" are disposal words only with a disposal cue**: a waste word said in the question itself (old, used, waste, recycle, dump, trash) or "dispose". The answering span must mark its item as waste too ("Pour *used* oil into the labelled used-oil tank"), and the part must be that sentence's own. Without a cue the question is about a fill or a level: "what does the drain plug go to" and "what does the coolant level go to" are numeric, the hazards never answer, and "where does the new coolant go" binds the refill step that says pour beside coolant. **"where … go" is not itself a cue** (the fifth round): "where does the new oil go", "where does the new brake fluid go", "where does the new transmission fluid go", "where do i put the new oil" and the bare "where does the oil go" quote no disposal hazard. With a waste word they still do, while the OSHA asbestos hazard stays refused for "where do old filters go" because its sentence names no waste, and "Never put it in the used-oil tank" stays refused for "where does the used oil go" because that sentence is about brake fluid.
+3. **A job's duration sits in its overview, and nowhere else.** A request that names the job ("how long does the oil change take", "how long does the brake fluid flush take") binds a duration in a task chunk only, never a step's "two to three minutes". The rule runs both ways (the fifth round): the overview's duration binds only such a request, so "how long should the oil drain", "how long do i let the oil drain", "how long does the oil need to warm up", "how long does the oil take" and "how long does the battery take" are refused rather than served the whole job's figure. A step's duration binds only in a clause that says what the question times, so "how long do i run the oil" takes the warm-up's minutes while the drain questions take nothing, since no sentence in the corpus times the drain. A bare spec question that names no job binds no duration at all. For this the clause splitter keeps an "and" that joins two vocabulary nouns ("an engine oil and filter change") inside one clause, so the overview's "thirty minutes" is accepted with "oil" in its clause.
+4. **A hazard is quoted only for a safety question** (the fifth round, by controller ruling). A question that asks for no number and names no operation quotes a hazard only when it says a safety word or uses a permission form, both versioned on the `!` and `?` lines of `prompts/gates-v1.txt` (safe, safety, hazard, danger, careful, gloves, respirator, burn, spark, fire, risk, warning …; "can i", "should i", "is it safe", "do i need to" …), and a disposal hazard only when it also names waste. This closes "what is the old filter" and "what is the new filter", which quoted the hot-oil, used-oil, shop-waste and air-filter hazards in every context, and "where do i put the new oil" and "where do i dump the old oil", which quoted hazards from four documents. The corpus's own hazard questions still work and are kept as tests: "can i blow the brake dust off with air", "can i work under the car on just the jack", "is it safe to open the radiator cap hot", "what's the hazard when i change the filter", "is there any danger when i change the fluid".
 
 The answer verifier (`checks.number_bound`) also binds every number in a draft, clause by clause, to a cited source clause. That clause must count every question part and hold every question modifier, so an answer that says only "the nuts" or "them" cannot take the neighbouring clause's value. It cuts clauses exactly where the gates do.
 
-**Planted-error check.** The replay was run against mutations of the new gate: side binding off, modifiers off, spoken vehicle ignored, numeric requests treated as plain, socket sizes counted as lengths, the bolt-and-nut rule off, sibling relaxation off, operation binding off, and each of the three backstops off. Each one breaks rows. `test_planted_errors_are_caught` keeps eight of these checks.
+**Planted-error check.** The replay was run against mutations of the new gate: side binding off, modifiers off, spoken vehicle ignored, numeric requests treated as plain, socket sizes counted as lengths, the bolt-and-nut rule off, sibling relaxation off, operation binding off, and each of the four backstops off, the duration mirror counting as two rules (a job duration free to answer a step question, and the step anchor ignored) since either half alone still refuses those rows. Each one breaks rows. `test_planted_errors_are_caught` keeps eleven of these checks.
 
 | Patrick's gates | rebuilt gates as shipped | rows |
 |---|---|---:|
-| ok | ok | 89 |
-| ok | refused, a wrong pick | 817 |
-| ok | refused, a right pick (listed under Withdrawn answers) | 21 |
-| refused | refused | 4,190 |
-| refused | would answer, held back by Patrick's veto (listed under Proposed) | 177 |
+| ok | ok | 133 |
+| ok | refused, a wrong pick | 1,506 |
+| ok | refused, a right pick (listed under Withdrawn answers) | 34 |
+| refused | refused | 6,040 |
+| refused | would answer, held back by Patrick's veto (listed under Proposed) | 342 |
 | shortlist empty | never reaches a gate | 6 |
 
-The 817 are picks his gates let through that do not hold the asked thing for the context. Among them:
+The 1,506 are picks his gates let through that do not hold the asked thing for the context. Among them:
 
 - the bracket-bolt and slide-pin sentences, accepted as the front caliper's "torque" (s3);
 - the hot-oil and used-oil hazards, quoted for "how much oil does the engine take" (p04, k3);
@@ -66,11 +68,11 @@ The 817 are picks his gates let through that do not hold the asked thing for the
 - the battery-spark hazard, accepted for "how do I keep the radio stations" (p07);
 - the front pad steps, accepted for "what brand of brake pads" (u04).
 
-None of the 817 is accepted by the rebuilt gates, with or without the veto. Against the gate shipped at 3326a9d (the third round), this round accepts nothing new on the shipped gate and refuses 77 more rows: 75 wrong picks, and the two hazards that hold a number beside the asked part (q110, q111), which the first backstop refuses by ruling and which are listed under Withdrawn answers. The rule alone newly accepts 46 rows, all listed under Proposed.
+None of the 1,506 is accepted by the rebuilt gates, with or without the veto. Against the gate shipped at 428a65e (the fourth round), the fifth round refuses 92 more rows on the shipped gate and newly accepts two: `oil-change#7` for "where do old filters go" with no chip and with the Tarn chip, a right pick ("Let old filters drain for twelve hours, then put them in the filter drum") that became reachable when "put" joined the disposal group. Of the 92, four are the hot-oil hazard for "how do i take the drain plug out", a right pick the safety-cue backstop now withholds and which is listed under Withdrawn answers; the other 88 are wrong picks. The rule alone newly accepts eight rows, all right picks and all under Proposed: those two, plus the coolant refill step for "where does the new coolant go", "where does the coolant go" and "where should the new coolant go".
 
 ## Patrick's veto (rejected by default)
 
-The rebuilt rule on its own would answer the 177 rows below, all of which his gates refuse. I
+The rebuilt rule on its own would answer the 342 rows below, all of which his gates refuse. I
 checked each one against its passage, and each is a right pick for its context. The nine p09 rows and the twenty q87/q88 rows are right picks for the job: the pipeline's whole-job path quotes the rear pad job's steps from any of its sections. That path still applies its own wording check, though, so for the "changing" phrasing the pipeline would return NONE after the gate. None is approved,
 so the shipped gate keeps his refusal: `gates.check` runs his rule after the new one and refuses
 whatever he refused, with his reason and no candidates (`gates.PATRICK_VETO`). The rebuilt gates
@@ -167,7 +169,6 @@ sentence holds. A row with no number would have gone to generation with that pas
 | q29 | tarn | `oil-change#3` | what's the tighten spec for the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
 | q33 | tarn | `oil-change#3` | what's the spec when i tighten the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
 | q36 | tarn | `oil-change#3` | what do i tighten the drain plug to | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
-| q37 | tarn | `oil-change#3` | what's the loosen spec on the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
 | q40 | tarn | `oil-change#1` | how do i take the drain plug out | Tarn sedan | ambiguous_job | ok | no number asked |
 | q40 | tarn | `oil-change#3` | how do i take the drain plug out | Tarn sedan | ambiguous_job | ok | no number asked |
 | q41 | tarn | `oil-change#1` | what does the oil change take | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
@@ -271,6 +272,172 @@ sentence holds. A row with no number would have gone to generation with that pas
 | q107 | tarn | `oil-change#3` | what is the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
 | q109 | none | `coolant-drain-refill#3` | where do i pour the new coolant | none | ambiguous_job | ok | no number asked |
 | q109 | tarn | `coolant-drain-refill#3` | where do i pour the new coolant | Tarn sedan | ambiguous_job | ok | no number asked |
+| r04 | tarn | `oil-change#2` | how long do i run the oil | Tarn sedan | ambiguous_job | ok | three minutes (oil) |
+| r04 | larch | `oil-change-larch#2` | how long do i run the oil | Larch pickup | ambiguous_job | ok | three minutes (oil) |
+| r10 | none | `coolant-drain-refill#3` | where does the new coolant go | none | ambiguous_job | ok | no number asked |
+| r10 | tarn | `coolant-drain-refill#3` | where does the new coolant go | Tarn sedan | ambiguous_job | ok | no number asked |
+| r12 | none | `coolant-drain-refill#3` | where does the coolant go | none | ambiguous_job | ok | no number asked |
+| r12 | tarn | `coolant-drain-refill#3` | where does the coolant go | Tarn sedan | ambiguous_job | ok | no number asked |
+| r14 | tarn | `oil-change#1` | how much oil goes in | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
+| r14 | larch | `oil-change-larch#1` | how much oil goes in | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
+| r15 | tarn | `oil-change#1` | what does the oil take | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
+| r15 | larch | `oil-change-larch#1` | what does the oil take | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
+| r16 | none | `coolant-drain-refill#1` | what does the coolant take | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| r16 | none | `coolant-drain-refill#3` | what does the coolant take | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| r16 | tarn | `coolant-drain-refill#1` | what does the coolant take | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| r16 | tarn | `coolant-drain-refill#3` | what does the coolant take | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| r19 | none | `brake-fluid-flush#1` | how long does the brake fluid flush take | none | ambiguous_job | ok | forty-five minutes (brake fluid flush) |
+| r19 | tarn | `brake-fluid-flush#1` | how long does the brake fluid flush take | Tarn sedan | ambiguous_job | ok | forty-five minutes (brake fluid flush) |
+| r20 | none | `battery-replacement#1` | how long does the battery replacement take | none | ambiguous_job | ok | twenty minutes (battery replacement) |
+| r20 | tarn | `battery-replacement#1` | how long does the battery replacement take | Tarn sedan | ambiguous_job | ok | twenty minutes (battery replacement) |
+| r21 | none | `battery-replacement#1` | how long does it take to replace the battery | none | ambiguous_job | ok | twenty minutes (battery replacement) |
+| r21 | tarn | `battery-replacement#1` | how long does it take to replace the battery | Tarn sedan | ambiguous_job | ok | twenty minutes (battery replacement) |
+| r23 | tarn | `oil-change#1` | how do i change the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r23 | tarn | `oil-change#4` | how do i change the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r23 | tarn | `oil-change#8` | how do i change the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r23 | tarn | `oil-change#2` | how do i change the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r23 | tarn | `oil-change#3` | how do i change the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r23 | tarn | `oil-change#5` | how do i change the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r24 | tarn | `oil-change#4` | how do i replace the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r24 | tarn | `oil-change#1` | how do i replace the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r24 | tarn | `oil-change#2` | how do i replace the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r24 | tarn | `oil-change#3` | how do i replace the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r24 | tarn | `oil-change#5` | how do i replace the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r24 | tarn | `oil-change#8` | how do i replace the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r25 | none | `engine-air-filter#1` | how do i change the air filter | none | ambiguous_job | ok | no number asked |
+| r25 | larch | `engine-air-filter#1` | how do i change the air filter | Larch pickup | ambiguous_job | ok | no number asked |
+| r26 | larch | `front-brake-pads-larch#4` | how do i replace the pads | Larch pickup | ambiguous_job | ok | no number asked |
+| r26 | larch | `front-brake-pads-larch#6` | how do i replace the pads | Larch pickup | ambiguous_job | ok | no number asked |
+| r26 | larch | `front-brake-pads-larch#10` | how do i replace the pads | Larch pickup | context_mismatch | ok | no number asked |
+| r26 | larch | `front-brake-pads-larch#1` | how do i replace the pads | Larch pickup | ambiguous_job | ok | no number asked |
+| r26 | larch | `front-brake-pads-larch#7` | how do i replace the pads | Larch pickup | context_mismatch | ok | no number asked |
+| r26 | larch | `front-brake-pads-larch#5` | how do i replace the pads | Larch pickup | context_mismatch | ok | no number asked |
+| r26 | larch | `front-brake-pads-larch#3` | how do i replace the pads | Larch pickup | context_mismatch | ok | no number asked |
+| r26 | larch | `front-brake-pads-larch#2` | how do i replace the pads | Larch pickup | context_mismatch | ok | no number asked |
+| r27 | none | `rear-brake-pads#9` | how do i replace the rear pads | none | context_mismatch | ok | no number asked |
+| r27 | none | `rear-brake-pads#2` | how do i replace the rear pads | none | context_mismatch | ok | no number asked |
+| r27 | none | `rear-brake-pads#5` | how do i replace the rear pads | none | context_mismatch | ok | no number asked |
+| r27 | none | `rear-brake-pads#3` | how do i replace the rear pads | none | context_mismatch | ok | no number asked |
+| r27 | none | `rear-brake-pads#7` | how do i replace the rear pads | none | context_mismatch | ok | no number asked |
+| r27 | tarn | `rear-brake-pads#9` | how do i replace the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| r27 | tarn | `rear-brake-pads#2` | how do i replace the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| r27 | tarn | `rear-brake-pads#5` | how do i replace the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| r27 | tarn | `rear-brake-pads#3` | how do i replace the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| r27 | tarn | `rear-brake-pads#7` | how do i replace the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| r29 | tarn | `brake-fluid-flush#8` | how do i replace the fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r29 | tarn | `brake-fluid-flush#2` | how do i replace the fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r29 | tarn | `brake-fluid-flush#1` | how do i replace the fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r29 | tarn | `brake-fluid-flush#3` | how do i replace the fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r29 | tarn | `brake-fluid-flush#4` | how do i replace the fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r29 | tarn | `brake-fluid-flush#5` | how do i replace the fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r29 | larch | `transmission-fluid-service#1` | how do i replace the fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r29 | larch | `transmission-fluid-service#8` | how do i replace the fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r29 | larch | `transmission-fluid-service#3` | how do i replace the fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r29 | larch | `transmission-fluid-service#2` | how do i replace the fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r29 | larch | `transmission-fluid-service#4` | how do i replace the fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r29 | larch | `transmission-fluid-service#5` | how do i replace the fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r30 | tarn | `brake-fluid-flush#8` | how do i change the fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r30 | tarn | `brake-fluid-flush#2` | how do i change the fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r30 | tarn | `brake-fluid-flush#1` | how do i change the fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r30 | tarn | `brake-fluid-flush#3` | how do i change the fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r30 | tarn | `brake-fluid-flush#4` | how do i change the fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r30 | larch | `transmission-fluid-service#1` | how do i change the fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r30 | larch | `transmission-fluid-service#8` | how do i change the fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r30 | larch | `transmission-fluid-service#3` | how do i change the fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r30 | larch | `transmission-fluid-service#2` | how do i change the fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r30 | larch | `transmission-fluid-service#4` | how do i change the fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r31 | none | `transmission-fluid-service#1` | how do i change the transmission fluid | none | ambiguous_job | ok | no number asked |
+| r31 | none | `transmission-fluid-service#8` | how do i change the transmission fluid | none | ambiguous_job | ok | no number asked |
+| r31 | none | `transmission-fluid-service#4` | how do i change the transmission fluid | none | ambiguous_job | ok | no number asked |
+| r31 | none | `transmission-fluid-service#3` | how do i change the transmission fluid | none | ambiguous_job | ok | no number asked |
+| r31 | none | `transmission-fluid-service#2` | how do i change the transmission fluid | none | ambiguous_job | ok | no number asked |
+| r31 | none | `transmission-fluid-service#5` | how do i change the transmission fluid | none | ambiguous_job | ok | no number asked |
+| r31 | larch | `transmission-fluid-service#1` | how do i change the transmission fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r31 | larch | `transmission-fluid-service#8` | how do i change the transmission fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r31 | larch | `transmission-fluid-service#4` | how do i change the transmission fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r31 | larch | `transmission-fluid-service#3` | how do i change the transmission fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r31 | larch | `transmission-fluid-service#2` | how do i change the transmission fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r31 | larch | `transmission-fluid-service#5` | how do i change the transmission fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r32 | none | `brake-fluid-flush#8` | how do i replace the brake fluid | none | ambiguous_job | ok | no number asked |
+| r32 | none | `brake-fluid-flush#1` | how do i replace the brake fluid | none | ambiguous_job | ok | no number asked |
+| r32 | none | `brake-fluid-flush#2` | how do i replace the brake fluid | none | ambiguous_job | ok | no number asked |
+| r32 | tarn | `brake-fluid-flush#8` | how do i replace the brake fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r32 | tarn | `brake-fluid-flush#1` | how do i replace the brake fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r32 | tarn | `brake-fluid-flush#2` | how do i replace the brake fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r32 | tarn | `brake-fluid-flush#3` | how do i replace the brake fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r32 | tarn | `brake-fluid-flush#5` | how do i replace the brake fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r32 | tarn | `brake-fluid-flush#4` | how do i replace the brake fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r33 | tarn | `brake-fluid-flush#8` | walk me through the fluid change | Tarn sedan | ambiguous_job | ok | no number asked |
+| r33 | tarn | `brake-fluid-flush#2` | walk me through the fluid change | Tarn sedan | ambiguous_job | ok | no number asked |
+| r33 | tarn | `brake-fluid-flush#1` | walk me through the fluid change | Tarn sedan | ambiguous_job | ok | no number asked |
+| r33 | tarn | `brake-fluid-flush#3` | walk me through the fluid change | Tarn sedan | ambiguous_job | ok | no number asked |
+| r33 | larch | `transmission-fluid-service#1` | walk me through the fluid change | Larch pickup | ambiguous_job | ok | no number asked |
+| r33 | larch | `transmission-fluid-service#8` | walk me through the fluid change | Larch pickup | ambiguous_job | ok | no number asked |
+| r33 | larch | `transmission-fluid-service#3` | walk me through the fluid change | Larch pickup | ambiguous_job | ok | no number asked |
+| r33 | larch | `transmission-fluid-service#2` | walk me through the fluid change | Larch pickup | ambiguous_job | ok | no number asked |
+| r34 | none | `battery-replacement#1` | how do i replace the battery | none | ambiguous_job | ok | no number asked |
+| r34 | none | `battery-replacement#4` | how do i replace the battery | none | ambiguous_job | ok | no number asked |
+| r34 | none | `battery-replacement#2` | how do i replace the battery | none | ambiguous_job | ok | no number asked |
+| r34 | none | `battery-replacement#3` | how do i replace the battery | none | ambiguous_job | ok | no number asked |
+| r34 | none | `battery-replacement#5` | how do i replace the battery | none | ambiguous_job | ok | no number asked |
+| r34 | tarn | `battery-replacement#1` | how do i replace the battery | Tarn sedan | ambiguous_job | ok | no number asked |
+| r34 | tarn | `battery-replacement#4` | how do i replace the battery | Tarn sedan | ambiguous_job | ok | no number asked |
+| r34 | tarn | `battery-replacement#2` | how do i replace the battery | Tarn sedan | ambiguous_job | ok | no number asked |
+| r34 | tarn | `battery-replacement#3` | how do i replace the battery | Tarn sedan | ambiguous_job | ok | no number asked |
+| r34 | tarn | `battery-replacement#5` | how do i replace the battery | Tarn sedan | ambiguous_job | ok | no number asked |
+| r35 | tarn | `oil-change#1` | what's the hazard when i change the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r35 | tarn | `oil-change#4` | what's the hazard when i change the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r35 | tarn | `oil-change#8` | what's the hazard when i change the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r35 | tarn | `oil-change#2` | what's the hazard when i change the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r35 | tarn | `oil-change#3` | what's the hazard when i change the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r35 | tarn | `oil-change#5` | what's the hazard when i change the filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r36 | tarn | `brake-fluid-flush#8` | is there any danger when i change the fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r36 | tarn | `brake-fluid-flush#2` | is there any danger when i change the fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r36 | tarn | `brake-fluid-flush#1` | is there any danger when i change the fluid | Tarn sedan | ambiguous_job | ok | no number asked |
+| r36 | larch | `transmission-fluid-service#1` | is there any danger when i change the fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r36 | larch | `transmission-fluid-service#8` | is there any danger when i change the fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r36 | larch | `transmission-fluid-service#3` | is there any danger when i change the fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r36 | larch | `transmission-fluid-service#2` | is there any danger when i change the fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r37 | tarn | `oil-change#4` | how do i install the new filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r37 | tarn | `oil-change#1` | how do i install the new filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r37 | tarn | `oil-change#3` | how do i install the new filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r37 | tarn | `oil-change#8` | how do i install the new filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r38 | tarn | `oil-change#1` | how do i swap the oil | Tarn sedan | ambiguous_job | ok | no number asked |
+| r38 | tarn | `oil-change#2` | how do i swap the oil | Tarn sedan | ambiguous_job | ok | no number asked |
+| r38 | tarn | `oil-change#3` | how do i swap the oil | Tarn sedan | ambiguous_job | ok | no number asked |
+| r38 | tarn | `oil-change#5` | how do i swap the oil | Tarn sedan | ambiguous_job | ok | no number asked |
+| r38 | tarn | `oil-change#8` | how do i swap the oil | Tarn sedan | ambiguous_job | ok | no number asked |
+| r38 | tarn | `oil-change#4` | how do i swap the oil | Tarn sedan | ambiguous_job | ok | no number asked |
+| r38 | larch | `oil-change-larch#1` | how do i swap the oil | Larch pickup | ambiguous_job | ok | no number asked |
+| r38 | larch | `oil-change-larch#3` | how do i swap the oil | Larch pickup | ambiguous_job | ok | no number asked |
+| r38 | larch | `oil-change-larch#8` | how do i swap the oil | Larch pickup | ambiguous_job | ok | no number asked |
+| r38 | larch | `oil-change-larch#2` | how do i swap the oil | Larch pickup | ambiguous_job | ok | no number asked |
+| r38 | larch | `oil-change-larch#4` | how do i swap the oil | Larch pickup | ambiguous_job | ok | no number asked |
+| r39 | tarn | `oil-change#3` | what's the spec when i remove the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
+| r40 | tarn | `oil-change#1` | what's the spec when i drain the oil | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
+| r40 | larch | `oil-change-larch#1` | what's the spec when i drain the oil | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
+| r52 | none | `coolant-drain-refill#1` | what's the spec when i drain the coolant | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| r52 | none | `coolant-drain-refill#3` | what's the spec when i drain the coolant | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| r52 | tarn | `coolant-drain-refill#1` | what's the spec when i drain the coolant | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| r52 | tarn | `coolant-drain-refill#3` | what's the spec when i drain the coolant | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| r53 | none | `brake-fluid-flush#1` | what's the spec when i flush the brake fluid | none | ambiguous_job | ok | one litre (brake fluid) |
+| r53 | tarn | `brake-fluid-flush#1` | what's the spec when i flush the brake fluid | Tarn sedan | ambiguous_job | ok | one litre (brake fluid) |
+| r59 | none | `battery-replacement#5` | what is the hold down nut | none | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
+| r59 | tarn | `battery-replacement#5` | what is the hold down nut | Tarn sedan | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
+| r65 | none | `transmission-fluid-service#4` | what is the fill plug | none | ambiguous_job | ok | 29 ft-lb (fill plug) |
+| r65 | larch | `transmission-fluid-service#4` | what is the fill plug | Larch pickup | ambiguous_job | ok | 29 ft-lb (fill plug) |
+| r67 | none | `brake-fluid-flush#1` | what is the brake fluid | none | ambiguous_job | ok | one litre (brake fluid) |
+| r67 | tarn | `brake-fluid-flush#1` | what is the brake fluid | Tarn sedan | ambiguous_job | ok | one litre (brake fluid) |
+| r68 | none | `coolant-drain-refill#1` | what is the coolant | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| r68 | none | `coolant-drain-refill#3` | what is the coolant | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| r68 | tarn | `coolant-drain-refill#1` | what is the coolant | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| r68 | tarn | `coolant-drain-refill#3` | what is the coolant | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| r69 | none | `oil-change-larch#1` | how long does the oil change take on the larch | none | ambiguous_job | ok | forty minutes (oil change) |
+| r69 | compatible | `oil-change-larch#1` | how long does the oil change take on the larch | Larch pickup | ambiguous_job | ok | forty minutes (oil change) |
+| r73 | none | `coolant-drain-refill#3` | where should the new coolant go | none | ambiguous_job | ok | no number asked |
+| r73 | tarn | `coolant-drain-refill#3` | where should the new coolant go | Tarn sedan | ambiguous_job | ok | no number asked |
+| r79 | none | `coolant-drain-refill#2` | is it safe to open the radiator cap hot | none | ambiguous_job | ok | no number asked |
+| r79 | tarn | `coolant-drain-refill#2` | is it safe to open the radiator cap hot | Tarn sedan | ambiguous_job | ok | no number asked |
 
 ## Withdrawn answers
 
@@ -289,10 +456,13 @@ for word.
 | c03 | compatible | `rear-brake-pads#1` | do i press the rear piston straight back | Tarn sedan | ok | context_mismatch | The overview says the rear piston screws in, which answers it, without the word press or push. |
 | q08 | none | `battery-replacement#5` | what's the torque on the battery terminal nuts | none | ok | context_mismatch | The terminal nuts' clause gives 4 ft-lb but does not say battery. |
 | q08 | tarn | `battery-replacement#5` | what's the torque on the battery terminal nuts | Tarn sedan | ok | context_mismatch | The terminal nuts' clause gives 4 ft-lb but does not say battery. |
-| q39 | none | `oil-change#7` | where do old filters go | none | ok | context_mismatch | Says put them in the filter drum, not where they go; the asked disposal word is absent. |
-| q39 | tarn | `oil-change#7` | where do old filters go | Tarn sedan | ok | context_mismatch | Says put them in the filter drum, not where they go; the asked disposal word is absent. |
-| q39 | tarn | `shop-waste#5` | where do old filters go | Tarn sedan | ok | context_mismatch | Says put them in the filter drum, not where they go; the asked disposal word is absent. |
-| q39 | larch | `shop-waste#5` | where do old filters go | Larch pickup | ok | context_mismatch | Says put them in the filter drum, not where they go; the asked disposal word is absent. |
+| q39 | none | `oil-change-larch#7` | where do old filters go | none | ok | context_mismatch | Says put them in the filter drum, but shop-waste#5 names no waste word in that sentence and the Larch hazard calls the part a cartridge ('filter' only modifies 'drum'). |
+| q39 | tarn | `shop-waste#5` | where do old filters go | Tarn sedan | ok | context_mismatch | Says put them in the filter drum, but shop-waste#5 names no waste word in that sentence and the Larch hazard calls the part a cartridge ('filter' only modifies 'drum'). |
+| q39 | larch | `oil-change-larch#7` | where do old filters go | Larch pickup | ok | context_mismatch | Says put them in the filter drum, but shop-waste#5 names no waste word in that sentence and the Larch hazard calls the part a cartridge ('filter' only modifies 'drum'). |
+| q39 | larch | `shop-waste#5` | where do old filters go | Larch pickup | ok | context_mismatch | Says put them in the filter drum, but shop-waste#5 names no waste word in that sentence and the Larch hazard calls the part a cartridge ('filter' only modifies 'drum'). |
+| q40 | none | `oil-change-larch#6` | how do i take the drain plug out | none | ok | context_mismatch | The hot-oil hazard warns about pulling the drain plug, but the question asks how and carries no safety cue. |
+| q40 | tarn | `oil-change#6` | how do i take the drain plug out | Tarn sedan | ok | context_mismatch | The hot-oil hazard warns about pulling the drain plug, but the question asks how and carries no safety cue. |
+| q40 | larch | `oil-change-larch#6` | how do i take the drain plug out | Larch pickup | ok | context_mismatch | The hot-oil hazard warns about pulling the drain plug, but the question asks how and carries no safety cue. |
 | q51 | tarn | `oil-change#4` | what's the tightening spec for the oil filter | Tarn sedan | ok | context_mismatch | The filter is tightened by hand, three quarters of a turn: no unit value binds. |
 | q68 | larch | `front-brake-pads-larch#6` | what's the torque on the bracket bolts | Larch pickup | ok | context_mismatch | The bracket bolts are named by caliper, an unrequested part (parked walk-back). |
 | q69 | tarn | `front-brake-pads#6` | what's the torque on the front bracket bolts | Tarn sedan | ok | context_mismatch | The bracket bolts are named by caliper, an unrequested part (parked walk-back). |
@@ -301,3 +471,13 @@ for word.
 | q110 | larch | `oil-change-larch#7` | how many hours does the old cartridge drain | Larch pickup | ok | context_mismatch | The Larch disposal hazard stands the old cartridge on the rack for twelve hours, but a hazard is never a numeric answer. |
 | q111 | none | `front-brake-pads-larch#9` | what are the jack stands rated | none | ok | context_mismatch | The Larch under-truck hazard rates the stands at six tons per pair, but a hazard is never a numeric answer. |
 | q111 | larch | `front-brake-pads-larch#9` | what are the jack stands rated | Larch pickup | ok | context_mismatch | The Larch under-truck hazard rates the stands at six tons per pair, but a hazard is never a numeric answer. |
+| r05 | none | `oil-change#7` | how long do i let the old filter drain | none | ok | context_mismatch | The filter hazards hold twelve hours, but a hazard is never a numeric answer. |
+| r05 | none | `shop-waste#5` | how long do i let the old filter drain | none | ok | context_mismatch | The filter hazards hold twelve hours, but a hazard is never a numeric answer. |
+| r05 | tarn | `oil-change#7` | how long do i let the old filter drain | Tarn sedan | ok | context_mismatch | The filter hazards hold twelve hours, but a hazard is never a numeric answer. |
+| r05 | tarn | `shop-waste#5` | how long do i let the old filter drain | Tarn sedan | ok | context_mismatch | The filter hazards hold twelve hours, but a hazard is never a numeric answer. |
+| r05 | larch | `shop-waste#5` | how long do i let the old filter drain | Larch pickup | ok | context_mismatch | The filter hazards hold twelve hours, but a hazard is never a numeric answer. |
+| r77 | none | `shop-waste#5` | what goes in the filter drum | none | ok | context_mismatch | The filter-drum sentences say put, not go, and the question names no waste. |
+| r77 | none | `oil-change#7` | what goes in the filter drum | none | ok | context_mismatch | The filter-drum sentences say put, not go, and the question names no waste. |
+| r77 | tarn | `shop-waste#5` | what goes in the filter drum | Tarn sedan | ok | context_mismatch | The filter-drum sentences say put, not go, and the question names no waste. |
+| r77 | tarn | `oil-change#7` | what goes in the filter drum | Tarn sedan | ok | context_mismatch | The filter-drum sentences say put, not go, and the question names no waste. |
+| r77 | larch | `shop-waste#5` | what goes in the filter drum | Larch pickup | ok | context_mismatch | The filter-drum sentences say put, not go, and the question names no waste. |

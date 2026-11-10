@@ -35,22 +35,33 @@ The rule, in order:
    and a picked chunk that gives the asked fastener two values the question does not choose
    between is `ambiguous_job`, never ok.
    A pick without such a span is `context_mismatch`.
-   Three structural backstops sit under the lexical rules:
+   Four structural backstops sit under the lexical rules:
    - **A hazard never answers a numeric request.** A hazard's numbers ("let old filters drain
      for twelve hours") are never a spec, capacity, torque or duration; a numeric request binds
      step, task and background chunks only.
-   - **"go", "goes" and "pour" are disposal words only with a disposal cue** (old, used, waste,
-     dispose, recycle, drum, jug, pallet, "where … go"), and a disposal span marks its item as
-     waste too ("Pour used oil into the labelled used-oil tank"). Without a cue the question asks
-     about a fill or a level: "go to" and "goes to" ask for a value ("what does the drain plug go
-     to", "what does the coolant level go to"), and a hazard is never the pick.
-   - **A whole-job duration comes from the job's overview.** A request that names the job
-     ("how long does the oil change take", "what does the oil change take") binds a duration in a
-     task chunk only; a step's "two to three minutes" never answers it. A bare spec question that
-     names no job binds no duration at all. For this the clause splitter keeps an "and" that joins
-     two vocabulary nouns ("an engine oil and filter change") inside one clause.
+   - **"go", "goes", "pour" and "dump" are disposal words only with a disposal cue**: a waste
+     word said in the question (old, used, waste, recycle, dump, trash) or "dispose". The
+     answering span marks its item as waste too ("Pour used oil into the labelled used-oil
+     tank"). Without a cue the question asks about a fill or a level, "where … go" included:
+     "go to" and "goes to" ask for a value ("what does the drain plug go to", "what does the
+     coolant level go to"), "where does the new coolant go" binds the refill step that says pour
+     beside coolant, and a hazard is never the pick.
+   - **A job's duration sits in its overview, and nowhere else.** A request that names the job
+     ("how long does the oil change take", "what does the oil change take") binds a duration in
+     a task chunk only, and the overview's duration binds only such a request: "how long should
+     the oil drain" never gets the whole job's thirty minutes. A step's duration binds only in a
+     clause that says what the question times ("run", "drain"); a bare spec question that names
+     no job binds no duration at all. For this the clause splitter keeps an "and" that joins two
+     vocabulary nouns ("an engine oil and filter change") inside one clause.
+   - **A hazard is quoted for a safety question.** A question that asks for no number and names
+     no operation quotes a hazard only when it says a safety word or uses a permission form (the
+     `!` and `?` lines of `prompts/gates-v1.txt`: "is it safe to open the radiator cap hot", "can
+     i work under the car on just the jack"), and a disposal hazard only when it also names
+     waste. "what is the old filter" and "where do i put the new oil" quote no hazard.
    A question that names a job ("change the battery", "walk me through…") and asks for no number
-   binds only the job's own document, whose title names every requested part.
+   binds only the job's own document, whose title names every requested part. A vocabulary word
+   used as a verb ("lower the lift", "oil the gasket") names no part, and loosening asks for no
+   torque.
 4. Hazard picks are quoted word for word and skip step 5, as in Patrick's pipeline; a request
    for the job's steps (the pipeline's whole-job trigger) never binds a hazard, which is quoted
    alone.
@@ -100,17 +111,26 @@ WASTE_WORDS = frozenset(
     "old used waste wastes recycle recycles recycled recycling trash dump dumps dumped dumping "
     "throw throws threw thrown".split()
 )
+# A disposal cue is a waste word said in the question itself, or "dispose". "where ... go" alone is
+# not one: "where does the new oil go" asks where to fill.
 DISPOSAL_CUES = WASTE_WORDS | frozenset(
-    "dispose disposes disposed disposing disposal drum drums jug jugs pallet pallets".split()
+    "dispose disposes disposed disposing disposal".split()
 )
-WHERE_GO = re.compile(r"\bwhere\b.*\b(?:go|goes|went)\b")
-# The operation group in the vocabulary that lists this word is the disposal group.
+# The operation group in the vocabulary that lists this word is the disposal group; the one that
+# lists "loosen" is the loosening group, which asks for no torque.
 DISPOSAL_MARK = "disposal"
-# Words that name a job rather than one of its steps ("change the battery", "the oil change").
-# Past participles are left out: "why is the crush washer replaced" names a part, not the job.
+LOOSEN_MARK = "loosen"
+# Words that name a job rather than one of its steps ("change the battery", "the oil change", "the
+# brake fluid flush"). Past participles are left out: "why is the crush washer replaced" names a
+# part, not the job; and "drain" names a step.
 JOB_WORDS = frozenset(
     "change changes changing replace replaces replacing replacement install installs installing "
-    "installation swap swaps swapping service job".split()
+    "installation swap swaps swapping service flush flushes flushing job".split()
+)
+# A vocabulary word followed by one of these is a verb, not a part: "lower the lift", "hold the
+# caliper", "plug the memory saver in", "oil the gasket".
+DETERMINERS = frozenset(
+    "the a an it its them this that these those my your our their".split()
 )
 
 # Numeric requests: single words and two-word phrases, each naming the quantity kinds it asks for.
@@ -253,10 +273,14 @@ class Vocab:
     plurals: dict
     text: str
     operations: tuple = ()  # frozensets of raw words, one per operation
+    safety: frozenset = (
+        frozenset()
+    )  # raw words that ask about a hazard ("safe", "gloves")
+    permissions: tuple = ()  # raw word sequences that ask permission ("can", "i")
 
 
 def parse_vocab(text: str) -> Vocab:
-    words, plurals, operations = set(), {}, []
+    words, plurals, operations, safety, permissions = set(), {}, [], set(), []
     for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
@@ -266,6 +290,15 @@ def parse_vocab(text: str) -> Vocab:
             if not group:
                 raise ValueError("gate vocabulary has an empty operation line")
             operations.append(group)
+            continue
+        if line.startswith("!"):
+            safety |= set(line[1:].split())
+            continue
+        if line.startswith("?"):
+            form = tuple(line[1:].split())
+            if not form:
+                raise ValueError("gate vocabulary has an empty permission line")
+            permissions.append(form)
             continue
         parts = line.split()
         if len(parts) == 1:
@@ -278,7 +311,14 @@ def parse_vocab(text: str) -> Vocab:
             )
     if not set(plurals.values()) <= words:
         raise ValueError("gate vocabulary folds a plural to a word it does not list")
-    return Vocab(frozenset(words), plurals, text, tuple(operations))
+    return Vocab(
+        frozenset(words),
+        plurals,
+        text,
+        tuple(operations),
+        frozenset(safety),
+        tuple(permissions),
+    )
 
 
 def load_vocab(path: Path | None = None) -> Vocab:
@@ -417,6 +457,13 @@ class Request:
     widened: bool = False
     # Names the job ("the oil change", "replace the battery"): its duration is in the overview.
     job: bool = False
+    # Asks about safety: a safety word or a permission form. A hazard is quoted for such a question.
+    safety: bool = False
+    # Says a waste word (old, used, waste): a disposal hazard is quoted only then.
+    waste: bool = False
+    # The words that say what a duration question times ("drain", "run"); a step's duration
+    # binds only in a clause that holds one of them.
+    anchors: frozenset = frozenset()
 
 
 def _vehicle_names(chunks):
@@ -437,7 +484,20 @@ def request(text: str, chunks, vocab: Vocab) -> Request:
     parts_vocab = part_vocabulary(vocab, chunks)
     tokens = _tokens(text, vocab)
     present = words(text, vocab)
-    parts = frozenset(present & parts_vocab)
+    raw = WORD.findall(text.lower())
+    # A vocabulary word used as a verb ("lower the lift", "oil the gasket") names no part, unless
+    # the question also uses it as a noun.
+    verbs = {
+        t
+        for i, t in enumerate(tokens)
+        if t is not None and i + 1 < len(raw) and raw[i + 1] in DETERMINERS
+    }
+    nouns = {
+        t
+        for i, t in enumerate(tokens)
+        if t is not None and (i + 1 == len(raw) or raw[i + 1] not in DETERMINERS)
+    }
+    parts = frozenset((present & parts_vocab) - (verbs - nouns))
     excluded = SIDES | GENERIC_VEHICLES | set(names) | TRIGGERS | WHOLE_JOB | PLAIN
     literal = set()
     for i, token in enumerate(tokens):
@@ -448,7 +508,6 @@ def request(text: str, chunks, vocab: Vocab) -> Request:
             if tokens[j] not in parts and tokens[j] not in excluded:
                 literal.add(tokens[j])
             j -= 1
-    raw = re.findall(r"[a-z0-9]+", text.lower())
     for i, word in enumerate(raw[:-1]):
         nxt = tokens[i + 1]
         if (
@@ -477,9 +536,16 @@ def request(text: str, chunks, vocab: Vocab) -> Request:
     disposal_group = next(
         (g for g in vocab.operations if DISPOSAL_MARK in g), frozenset()
     )
-    cued = bool(said & DISPOSAL_CUES) or bool(WHERE_GO.search(text.lower()))
+    cued = bool(said & DISPOSAL_CUES)
     disposal = disposal_group in groups and cued
     fill = disposal_group in groups and not cued
+    # A hazard is quoted for a question that asks about safety ("is it safe", "can i", "gloves"),
+    # and a disposal hazard for one that names waste.
+    safety = bool(said & vocab.safety) or any(
+        tuple(raw[i : i + len(form)]) == form
+        for form in vocab.permissions
+        for i in range(len(raw) - len(form) + 1)
+    )
     # The operations that keep a weak value word plain: "what do i take the filter off with" asks
     # how, not how much. Fill words are not among them.
     blocking = operations - disposal_group if fill else operations
@@ -499,16 +565,38 @@ def request(text: str, chunks, vocab: Vocab) -> Request:
             doubt |= bool(spec)
             for i in range(len(raw) - 1):
                 if raw[i] == "what" and raw[i + 1] in ("are", "is", "s"):
-                    # "what is the <part>", with any side or modifier before the part.
+                    # "what is the <part>", with any side, modifier or "new"/"old" before the
+                    # part: "what is the old filter" asks for a value like "what is the plug".
                     rest = [
                         t
                         for t in tokens[i + 2 :]
-                        if t is not None and t not in SIDES and t not in literal
+                        if t is not None
+                        and t not in SIDES
+                        and t not in literal
+                        and t not in PLAIN
                     ]
                     doubt |= bool(rest) and rest[0] in parts
         if doubt:
             kinds = set(SPECIFIED)
             widened = True
+    # Loosening has no torque: "how tight do i loosen the lug nuts" asks how, "what's the loosen
+    # spec" asks for a number the corpus does not hold.
+    loosen_group = next((g for g in vocab.operations if LOOSEN_MARK in g), frozenset())
+    if loosen_group & said:
+        kinds -= {"torque"}
+    job = bool(said & JOB_WORDS)
+    # What a duration question times, beyond the part: "drain" in "how long do i let the oil
+    # drain". A step's duration binds only in a clause that says one of these.
+    anchors = frozenset(
+        t
+        for t in tokens
+        if t is not None
+        and t not in parts
+        and t not in literal
+        and t not in excluded
+        and t not in JOB_WORDS
+        and t not in vocab.safety
+    )
     named = {
         v
         for v in VEHICLE_PATTERN.findall(text.lower())
@@ -527,7 +615,10 @@ def request(text: str, chunks, vocab: Vocab) -> Request:
         disposal,
         fill,
         widened,
-        bool(said & JOB_WORDS),
+        job,
+        safety,
+        bool(said & WASTE_WORDS),
+        anchors,
     )
 
 
@@ -591,28 +682,63 @@ def _sides(span: str, parts, vocab) -> set[str]:
     }
 
 
-def _hazard_blocked(chunk, req: Request) -> bool:
-    """A hazard never answers a numeric or a fill request.
+def _disposal_hazard(chunk, vocab: Vocab) -> bool:
+    """Does a sentence of this hazard say where waste goes ("Pour used oil into the tank")?"""
+    group = next((g for g in vocab.operations if DISPOSAL_MARK in g), frozenset())
+    for span in spans(chunk["body"]):
+        raw = set(WORD.findall(span.lower()))
+        if raw & group and raw & WASTE_WORDS:
+            return True
+    return False
+
+
+def _hazard_blocked(chunk, req: Request, vocab: Vocab) -> bool:
+    """When a hazard pick is refused before its span is read.
 
     A hazard's numbers ("let old filters drain for twelve hours") are never a spec, capacity, torque
     or duration, and without a disposal cue its "pour" or "go" is not the asked fill: such a request
-    binds step, task and background chunks only.
+    binds step, task and background chunks only. A question that names an operation reaches a
+    hazard only through a span that says the operation beside the part (step 3). Any other question
+    quotes a hazard only when it asks about safety (a safety word or a permission form from the
+    vocabulary), and a disposal hazard only when it also names waste: "what is the old filter" and
+    "where do i put the new oil" quote no hazard.
     """
-    return chunk["type"] == "hazard" and bool(req.kinds or req.fill)
+    if chunk["type"] != "hazard":
+        return False
+    if req.kinds or req.fill:
+        return True
+    if req.operations:
+        return False
+    if not req.safety:
+        return True
+    return _disposal_hazard(chunk, vocab) and not req.waste
+
+
+def _times_the_question(req: Request, clause: set) -> bool:
+    """Does this duration time what the question asked about?
+
+    A job question is answered by the job's own duration (`_kinds_for` has already limited that to
+    the overview). Any other duration question names what it times ("run", "drain"), and the
+    clause must say that word, or the value belongs to some other step.
+    """
+    return req.job or bool(req.anchors & clause)
 
 
 def _kinds_for(req: Request, chunk) -> frozenset:
     """The quantity kinds this chunk may answer.
 
     A duration is evidence when the question asks for one ("how long") or names the job ("what
-    does the oil change take"), never for a bare spec question; and a job's duration sits in its
-    overview, so a step's "two to three minutes" never answers "how long does the oil change take".
+    does the oil change take"), never for a bare spec question. A job's duration sits in its
+    overview and nowhere else, both ways: a step's "two to three minutes" never answers "how long
+    does the oil change take", and the overview's "thirty minutes" never answers "how long should
+    the oil drain".
     """
     kinds = set(req.kinds)
-    if "time" in kinds and (
-        (req.widened and not req.job) or (req.job and chunk["type"] != "task")
-    ):
-        kinds.discard("time")
+    if "time" in kinds:
+        if req.widened and not req.job:
+            kinds.discard("time")
+        elif req.job != (chunk["type"] == "task"):
+            kinds.discard("time")
     return frozenset(kinds)
 
 
@@ -642,8 +768,21 @@ def _qualifies(
             raw_span = set(WORD.findall(span.lower()))
             if not req.operations & raw_span:
                 continue
+            # A hazard is quoted word for word, so it must carry every operation the question
+            # says, not one of them: "the parking brake is off" does not answer "can i blow the
+            # brake dust off". A step may still answer an operation it writes over two sentences.
+            if chunk["type"] == "hazard" and not all(
+                group & raw_span for group in vocab.operations if group & req.operations
+            ):
+                continue
             # A disposal span marks its item as waste: "Pour used oil into the used-oil tank".
             if req.disposal and not raw_span & WASTE_WORDS:
+                continue
+            # In a quoted hazard the part must be the sentence's own, not the modifier of another:
+            # "Never put it in the used-oil tank" is about brake fluid, not where used oil goes.
+            if chunk["type"] == "hazard" and not (
+                parts & _counted(span.lower(), parts, parts_vocab, vocab)
+            ):
                 continue
             if not (parts & held or scoped):
                 continue
@@ -656,11 +795,15 @@ def _qualifies(
         ):
             continue
         if req.kinds:
-            # The value's own clause names every requested part and modifier.
+            # The value's own clause names every requested part and modifier. A step's duration
+            # also says what the question times ("drain", "run"), or it is some other step's.
             if any(
                 q.kind in kinds
                 and parts <= _counted(q.clause, parts, parts_vocab, vocab)
                 and literal <= words(q.clause, vocab)
+                and (
+                    q.kind != "time" or _times_the_question(req, words(q.clause, vocab))
+                )
                 for q in quantities(span)
             ):
                 return True
@@ -703,7 +846,7 @@ def _rule(text, chunk, chunks, vocab, vehicle) -> GateResult:
     # A number for "the bolts" or "the nuts" alone: the question does not say which.
     if req.kinds and req.parts <= FASTENERS and not req.literal:
         return refused
-    if _hazard_blocked(chunk, req):
+    if _hazard_blocked(chunk, req, vocab):
         return refused
     if not _qualifies(chunk, req, req.parts, req.literal, parts_vocab, vocab):
         return refused

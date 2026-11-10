@@ -2,8 +2,8 @@
 # Copied once on 2026-11-09 from evals/exempt.txt at 0da966d (which is never edited: it is the
 # paraphrase rule's instrument and part of the split-lock hash), then extended below.
 # One word per line is a vocabulary word. Two words on a line are a corpus plural and the word it
-# folds to. A line starting with = is an operation group (see the end). Lines starting with # are
-# comments.
+# folds to. A line starting with = is an operation group, ! the safety words and ? a permission
+# form (see the end). Lines starting with # are comments.
 # vehicles and sides
 tarn
 larch
@@ -110,4 +110,19 @@ wrenches wrench
 = snug snugs snugged tighten tightens tightened
 = keep keeps kept save saves saved
 = blow blows blowing blown
-= go goes went pour pours poured dispose disposed disposal
+= go goes went pour pours poured put puts putting dispose disposes disposed disposing disposal dump dumps dumped dumping
+# hazard cues. A hazard section answers a question that asks for no number and names no operation
+# only when the question says one of the safety words on the ! line, or uses one of the permission
+# forms on the ? lines (matched on the raw words, in order). A disposal hazard also needs a waste word.
+! safe safely safety unsafe hazard hazards hazardous danger dangers dangerous careful care caution protect protection protective gear gloves glove glasses goggles respirator mask masks burn burns burned fumes risk risks risky warning warnings spark sparks fire shock
+? can i
+? could i
+? may i
+? should i
+? is it ok
+? is it okay
+? is it safe
+? do i need to
+? do i have to
+? am i allowed
+? can you

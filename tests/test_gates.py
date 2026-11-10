@@ -4,6 +4,7 @@ Every value in `corpus/` is invented. The replay rows in `tests/fixtures/gate_ca
 written from the corpus text, not from the gate's output; see the fixture's `note` fields.
 """
 
+import contextlib
 import dataclasses
 import hashlib
 import json
@@ -655,13 +656,24 @@ class GateTests(unittest.TestCase):
             for pick in hazards:
                 with self.subTest(text=text, pick=pick):
                     self.assertTrue(self.both(text, pick)[0].ok)
-        # A disposal span marks its item as waste. The OSHA best-practices hazard says "disposal ...
-        # filters" without one, and the filter-drum sentences say "put", never go: refused everywhere.
-        for pick in ("osha-brake-clutch-asbestos#8", "shop-waste#5", "oil-change#7"):
+        # A disposal span marks its item as waste, and the part must be the sentence's own. The
+        # OSHA best-practices hazard says "disposal ... filters" with no waste word; shop-waste#5
+        # says "put them in the filter drum" without calling the filters old or used; and the
+        # Larch hazard puts the *cartridge* in the filter drum, where "filter" only names the drum.
+        for pick in (
+            "osha-brake-clutch-asbestos#8",
+            "shop-waste#5",
+            "oil-change-larch#7",
+        ):
             for vehicle in (None, TARN, LARCH):
                 with self.subTest(pick=pick, vehicle=vehicle):
                     for result in self.both("where do old filters go", pick, vehicle):
                         self.assertEqual(result.reason, "context_mismatch")
+        # The Tarn hazard does say it: "Let old filters drain for twelve hours, then put them in
+        # the filter drum."
+        self.assertTrue(
+            self.both("where do old filters go", "oil-change#7", TARN)[0].ok
+        )
 
     def test_whole_job_duration_comes_from_the_overview(self):
         # Backstop 3. The warm-up's "two to three minutes so the oil flows" never answers how long
@@ -734,6 +746,207 @@ class GateTests(unittest.TestCase):
             )
         }
         self.assertIn(("time", "thirty", "minutes", True), found)
+
+    def test_job_duration_and_step_duration_do_not_swap(self):
+        # D1, the mirror of backstop 3: the overview's "thirty minutes" is the whole job's, so it
+        # never answers a question about one step, and nothing in the corpus times the drain.
+        for text in (
+            "how long should the oil drain",
+            "how long do i let the oil drain",
+            "how long does the oil need to warm up",
+            "how long do i wait for the oil",
+            "how long does the oil take",
+            "how long does the filter take",
+            "how long do i let the old filter drain",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(gates.request(text, self.chunks, self.vocab).job)
+                for pick, vehicle in (
+                    ("oil-change#1", TARN),
+                    ("oil-change#2", TARN),
+                    ("oil-change-larch#1", LARCH),
+                    ("oil-change-larch#2", LARCH),
+                ):
+                    for result in self.both(text, pick, vehicle):
+                        self.assertEqual(
+                            result.reason, "context_mismatch", (text, pick)
+                        )
+        # A step's duration binds when the question names what that step times: "Run the engine for
+        # two to three minutes so the oil flows."
+        run = "how long do i run the oil"
+        self.assertIn("run", gates.request(run, self.chunks, self.vocab).anchors)
+        self.assertTrue(self.both(run, "oil-change#2", TARN)[1].ok)
+        for result in self.both(run, "oil-change#1", TARN):
+            self.assertEqual(result.reason, "context_mismatch")
+        # The job's own duration still binds a job question, and "flush" names a job too.
+        self.assertTrue(
+            self.both("how long does the oil change take", "oil-change#1", TARN)[1].ok
+        )
+        self.assertTrue(
+            self.both(
+                "how long does the brake fluid flush take", "brake-fluid-flush#1", TARN
+            )[1].ok
+        )
+        self.assertTrue(
+            self.both(
+                "how long does the battery replacement take",
+                "battery-replacement#1",
+                TARN,
+            )[1].ok
+        )
+        # "how long does the battery take" names no job, so the overview's twenty minutes is not it.
+        for result in self.both(
+            "how long does the battery take", "battery-replacement#1", TARN
+        ):
+            self.assertEqual(result.reason, "context_mismatch")
+
+    def test_where_go_alone_is_a_fill_question(self):
+        # W1: "where ... go" is no longer a disposal cue, so a question about new fluid never
+        # quotes a disposal hazard. Only a waste word in the question makes it disposal.
+        for text, hazards in (
+            (
+                "where does the new oil go",
+                ("oil-change#7", "shop-waste#1", "transmission-fluid-service#7"),
+            ),
+            ("where does the oil go", ("oil-change#7", "shop-waste#1")),
+            (
+                "where does the new coolant go",
+                ("coolant-drain-refill#7", "shop-waste#2"),
+            ),
+            (
+                "where should the new coolant go",
+                ("coolant-drain-refill#7", "shop-waste#2"),
+            ),
+            (
+                "where does the new brake fluid go",
+                ("brake-fluid-flush#7", "shop-waste#3"),
+            ),
+            (
+                "where does the new transmission fluid go",
+                ("shop-waste#1", "transmission-fluid-service#7"),
+            ),
+            (
+                "where do i put the new oil",
+                ("oil-change#7", "shop-waste#1", "shop-waste#5"),
+            ),
+            (
+                "where do i dump the old oil",
+                (),
+            ),  # a waste word: the disposal hazards are right
+        ):
+            req = gates.request(text, self.chunks, self.vocab)
+            self.assertEqual(req.disposal, bool(req.waste), text)
+            for pick in hazards:
+                for vehicle in (None, TARN, LARCH):
+                    with self.subTest(text=text, pick=pick, vehicle=vehicle):
+                        for result in self.both(text, pick, vehicle):
+                            self.assertEqual(result.reason, "context_mismatch")
+        # The coolant refill step says pour beside the coolant, so the fill question has an answer.
+        for text in (
+            "where does the new coolant go",
+            "where should the new coolant go",
+        ):
+            self.assertTrue(self.both(text, "coolant-drain-refill#3", TARN)[1].ok)
+        # A waste word still reaches the disposal hazards, and the part must be the sentence's own:
+        # "Never put it in the used-oil tank" is about brake fluid.
+        for text in ("where does the old oil go", "where do i dump the old oil"):
+            with self.subTest(text=text):
+                self.assertTrue(self.both(text, "oil-change#7", TARN)[0].ok)
+                for result in self.both(text, "brake-fluid-flush#7", TARN):
+                    self.assertEqual(result.reason, "context_mismatch")
+
+    def test_hazard_needs_a_safety_cue(self):
+        # Backstop 4: a question that asks for no number and names no operation quotes a hazard
+        # only when it asks about safety. "what is the old filter" quotes none of these.
+        filters = (
+            "oil-change#6",
+            "oil-change#7",
+            "shop-waste#5",
+            "engine-air-filter#5",
+        )
+        for text in (
+            "what is the old filter",
+            "what is the new filter",
+            "what is the oil filter",
+        ):
+            req = gates.request(text, self.chunks, self.vocab)
+            self.assertFalse(req.safety, text)
+            for pick in filters:
+                for vehicle in (None, TARN, LARCH):
+                    with self.subTest(text=text, pick=pick, vehicle=vehicle):
+                        for result in self.both(text, pick, vehicle):
+                            self.assertEqual(result.reason, "context_mismatch")
+        # The corpus's genuine hazard questions still work, through a safety word, a permission
+        # form, or both.
+        for text, pick, vehicle in (
+            ("can i blow the brake dust off with air", "front-brake-pads#8", TARN),
+            (
+                "can i blow brake dust off with compressed air",
+                "front-brake-pads#8",
+                TARN,
+            ),
+            ("can i work under the car on just the jack", "front-brake-pads#9", TARN),
+            ("is it safe to open the radiator cap hot", "coolant-drain-refill#6", TARN),
+            ("what's the hazard when i change the filter", "oil-change#6", TARN),
+            (
+                "is there any danger when i change the fluid",
+                "brake-fluid-flush#6",
+                TARN,
+            ),
+        ):
+            with self.subTest(text=text, pick=pick):
+                self.assertTrue(
+                    gates.request(text, self.chunks, self.vocab).safety, text
+                )
+                self.assertTrue(self.both(text, pick, vehicle)[0].ok, (text, pick))
+        # A quoted hazard carries every operation the question says: "the parking brake is off"
+        # does not answer "can i blow the brake dust off".
+        for pick in ("rear-brake-pads#8", "rear-brake-shoes#8"):
+            with self.subTest(pick=pick):
+                for result in self.both("can i blow the brake dust off with air", pick):
+                    self.assertEqual(result.reason, "context_mismatch")
+        # A disposal hazard also needs a waste word, even for a safety question.
+        for result in self.both("is it safe to change the oil", "oil-change#7", TARN):
+            self.assertEqual(result.reason, "context_mismatch")
+        self.assertTrue(
+            self.both("is it safe to change the oil", "oil-change#6", TARN)[0].ok
+        )
+        # The cues are versioned with the vocabulary.
+        self.assertLessEqual({"safe", "hazard", "gloves"}, set(self.vocab.safety))
+        self.assertIn(("can", "i"), self.vocab.permissions)
+        self.assertIn(self.vocab.safety, (frozenset(self.vocab.safety),))
+
+    def test_verb_words_and_loosening_are_not_values(self):
+        # "lower the lift": lower is a verb here, so the alternator's lower bolt is not the part.
+        lift = "what's the spec when i lower the lift"
+        self.assertNotIn("lower", gates.request(lift, self.chunks, self.vocab).parts)
+        for result in self.both(lift, "alternator-replacement#5", TARN):
+            self.assertEqual(result.reason, "context_mismatch")
+        # Used as a noun it still names the bolt.
+        self.assertIn(
+            "lower",
+            gates.request(
+                "what's the torque on the lower bolt", self.chunks, self.vocab
+            ).parts,
+        )
+        self.assertTrue(
+            self.both(
+                "what's the torque on the lower bolt", "alternator-replacement#5", TARN
+            )[1].ok
+        )
+        # Loosening has no torque: the corpus gives no loosening spec.
+        for text in (
+            "what's the loosen spec on the drain plug",
+            "what value do i loosen the lug nuts to",
+            "what's the number when i loosen the lug nuts",
+        ):
+            with self.subTest(text=text):
+                self.assertNotIn(
+                    "torque", gates.request(text, self.chunks, self.vocab).kinds
+                )
+                for pick in ("oil-change#3", "front-brake-pads#7"):
+                    for result in self.both(text, pick, TARN):
+                        self.assertEqual(result.reason, "context_mismatch")
 
     def test_job_question_binds_the_jobs_own_document(self):
         # The Friday waste check counts batteries and the pallet hazard names them, but neither is
@@ -943,6 +1156,15 @@ class ReplayTests(unittest.TestCase):
             ]
 
         jobs = iter(range(10**6))
+
+        @contextlib.contextmanager
+        def every(*patches):
+            """One mutation that breaks several rules at once."""
+            with contextlib.ExitStack() as stack:
+                for mutation in patches:
+                    stack.enter_context(mutation)
+                yield
+
         mutations = {
             "s1": patch.object(
                 gates, "_sides", lambda span, parts, vocab: set(gates.SIDES)
@@ -971,12 +1193,53 @@ class ReplayTests(unittest.TestCase):
             ),
             # Backstop 1 off: the Larch under-truck hazard's "six tons per pair" answers "what are
             # the jack stands rated".
-            "q111": patch.object(gates, "_hazard_blocked", lambda chunk, req: False),
+            "q111": patch.object(
+                gates, "_hazard_blocked", lambda chunk, req, vocab: False
+            ),
             # Backstop 2 off: every question carries a disposal cue, so "how do i pour the new oil
             # in" binds "Pour used oil into the labelled used-oil tank".
             "q57": patch.object(gates, "DISPOSAL_CUES", gates.DISPOSAL_CUES | {"the"}),
             # Backstop 3 off: the warm-up step's minutes answer the job's duration.
             "q61": patch.object(gates, "_kinds_for", lambda req, chunk: req.kinds),
+            # D1, the mirror: the job's overview answers a question about one step. Both halves
+            # of the rule are broken, since either one alone still refuses these rows.
+            "r01": every(
+                patch.object(
+                    gates,
+                    "_kinds_for",
+                    lambda req, chunk: (
+                        req.kinds
+                        if chunk["type"] == "task"
+                        else frozenset(set(req.kinds) - {"time"})
+                    ),
+                ),
+                patch.object(gates, "_times_the_question", lambda req, clause: True),
+            ),
+            # W1 off: "where ... go" counts as a disposal cue again, so a fill question quotes the
+            # used-oil hazard.
+            "r09": patch.object(
+                gates,
+                "request",
+                lambda text, chunks, vocab: dataclasses.replace(
+                    real_request(text, chunks, vocab),
+                    disposal=bool(
+                        real_request(text, chunks, vocab).operations
+                        and re.search(r"\bwhere\b.*\bgo(?:es)?\b", text.lower())
+                    )
+                    or real_request(text, chunks, vocab).disposal,
+                    fill=False,
+                    waste=True,
+                ),
+            ),
+            # Backstop 4 off: every question counts as a safety question, so "how do i swap the
+            # oil" quotes the hot-oil and disposal hazards instead of the job's steps.
+            "r38": patch.object(
+                gates,
+                "request",
+                lambda text, chunks, vocab: dataclasses.replace(
+                    real_request(text, chunks, vocab), safety=True, waste=True
+                ),
+            ),
         }
         rows = self.rows
         for case, mutation in mutations.items():
