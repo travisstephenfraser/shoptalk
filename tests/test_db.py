@@ -132,9 +132,6 @@ class RealCorpus(unittest.TestCase):
         self.assertEqual(missing, set())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 SYSTEMS_PATH = ROOT / "prompts" / "systems-v1.json"
 SYNTHETIC_MARKER = "SYNTHETIC TEST DOCUMENT"
@@ -273,3 +270,7 @@ class ListDocuments(unittest.TestCase):
         self.assertEqual(
             db.corpus_digest(ROOT / "corpus"), db.corpus_digest(ROOT / "corpus")
         )
+
+
+if __name__ == "__main__":
+    unittest.main()

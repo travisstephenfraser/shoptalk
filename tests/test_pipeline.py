@@ -685,12 +685,32 @@ class SystemsIndexTests(unittest.TestCase):
             self.open(None)
             self.assertEqual(ingest.call_count, 1)
 
+    def test_empty_map_file_fails_validation(self):
+        path = self.root / "empty.json"
+        path.write_bytes(b"")
+        with self.assertRaises(ValueError):
+            self.open(path)
+
+    def test_banner_flag_follows_the_outside_of_chunk_marker(self):
+        (self.corpus / "front.md").write_text(
+            DOC.replace("SYNTHETIC TEST DOCUMENT. All values are invented.\n", "")
+            .replace("Lift the rear safely.", "SYNTHETIC TEST DOCUMENT in a body.")
+        )
+        pipeline = self.open(self.map_path())
+        self.assertEqual(pipeline.synthetic, {"rear": True, "front": False})
+
     def test_shortlist_and_docs_agree_on_system_and_synthetic(self):
+        (self.corpus / "front.md").write_text(
+            DOC.replace("SYNTHETIC TEST DOCUMENT. All values are invented.\n", "")
+            .replace("Rear", "Front")
+        )
         pipeline = self.open(self.map_path(front="Electrical"))
         with closing(sqlite3.connect(pipeline.paths.index)) as conn:
             rows = retrieve.shortlist(conn, "bracket bolt torque")
             docs = {d["doc"]: d for d in db.list_documents(conn)}
         self.assertTrue(rows)
+        self.assertEqual({r["doc"]: r["synthetic"] for r in rows}, {"rear": True, "front": False})
+        self.assertEqual({r["doc"]: r["system"] for r in rows}, {"rear": "Brakes", "front": "Electrical"})
         for row in rows:
             self.assertEqual(row["system"], docs[row["doc"]]["system"])
             self.assertEqual(row["synthetic"], docs[row["doc"]]["synthetic"])

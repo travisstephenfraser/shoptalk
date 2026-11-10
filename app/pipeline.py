@@ -82,17 +82,15 @@ class Pipeline:
         self.corpus = corpus_dir or resource_path("corpus")
         self.clients = clients
         files = sorted(self.corpus.glob("*.md"))
-        self.synthetic = {
-            path.stem: "SYNTHETIC TEST DOCUMENT" in path.read_text(encoding="utf-8")
-            for path in files
-        }
         self.corpus_hash = db.corpus_digest(self.corpus)
         # The bundled corpus gets the bundled map; a custom corpus gets a map only if asked.
         if systems_path is None and corpus_dir is None:
             systems_path = resource_path("prompts/systems-v1.json")
-        raw_systems = systems_path.read_bytes() if systems_path else None
+        raw_systems = systems_path.read_bytes() if systems_path is not None else None
         self.systems = (
-            db.parse_systems(raw_systems, self.corpus) if raw_systems else None
+            db.parse_systems(raw_systems, self.corpus)
+            if raw_systems is not None
+            else None
         )
         self.systems_hash = db.systems_digest(raw_systems)
         identity = (self.corpus_hash, db.INDEX_VERSION, self.systems_hash)
@@ -125,6 +123,7 @@ class Pipeline:
         with closing(sqlite3.connect(self.paths.index)) as conn:
             conn.row_factory = sqlite3.Row
             self.chunks = [dict(r) for r in conn.execute("select * from chunks")]
+        self.synthetic = {c["doc"]: bool(c["synthetic"]) for c in self.chunks}
         self.pick_prompt = json.loads(resource_path("prompts/ask-v1.json").read_text())
         self.answer_prompt = resource_path("prompts/answer-v1.txt").read_text()
         self.verify_prompt = json.loads(
