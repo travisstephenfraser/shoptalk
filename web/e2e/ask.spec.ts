@@ -191,6 +191,14 @@ for (const mode of ["team", "session"] as Mode[]) {
       await expect(rows.first()).toContainText(BEARING);
       await expectClean(page);
       await shot(page, info, `${mode}-ask-history`);
+      // A row reopens its stored answer from the keyboard, with no new Ask.
+      let asked = 0;
+      page.on("request", (r) => void (r.url().includes("/api/ask") && asked++));
+      await rows.nth(1).locator("button.open").focus();
+      await page.keyboard.press("Enter");
+      await expect(rows).toHaveCount(0);
+      await expect(page.locator(".st-hero-line")).toHaveText("Tighten the rear caliper bracket bolts to 58 ft-lb.");
+      expect(asked).toBe(0);
     });
   });
 }

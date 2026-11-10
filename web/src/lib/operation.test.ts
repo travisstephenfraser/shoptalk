@@ -379,6 +379,40 @@ describe("cancellation and stale results", () => {
   });
 });
 
+describe("show (reopen from History)", () => {
+  const saved = { text: "front caliper bolts", context: Object.freeze({ vehicle: "Larch pickup", job: null, mode: "type" as const }) };
+
+  it("sets the stored answer as the outcome with no request and no onAnswer", () => {
+    const s = setup();
+    const r = reply({ request_id: "old" });
+    expect(s.op.show(saved, r)).toBe(true);
+    expect(s.state().outcome).toEqual({ kind: "answer", question: saved, response: r });
+    expect(s.state().phase).toBe("idle");
+    expect(s.state().retry).toBeNull();
+    expect(s.api.ask).not.toHaveBeenCalled();
+    expect(s.onAnswer).not.toHaveBeenCalled();
+  });
+
+  it("a stored answer that did not finish keeps its question for Ask again, in its saved scope", () => {
+    const s = setup();
+    s.op.show(saved, reply({ verdict: "ERROR", error: { code: "internal_error", message: "x" } }));
+    expect(s.state().retry).toEqual(saved);
+    s.op.retry();
+    expect(s.asks[0].req).toEqual({ request_id: "uuid-1", text: "front caliper bolts", vehicle: "Larch pickup", job: null });
+  });
+
+  it("does nothing while a question is in flight", async () => {
+    const s = setup();
+    s.op.ask("rear caliper bolts");
+    expect(s.op.show(saved, reply({ request_id: "old" }))).toBe(false);
+    expect(s.state().phase).toBe("asking");
+    s.asks[0].d.resolve(reply({ request_id: "live" }));
+    await flush();
+    const out = s.state().outcome;
+    expect(out?.kind === "answer" && out.response.request_id).toBe("live");
+  });
+});
+
 describe("retry", () => {
   it("re-sends the saved text and context with a fresh UUID", async () => {
     const s = setup();

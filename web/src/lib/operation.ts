@@ -351,6 +351,16 @@ export class Operation {
     this.deps.onAnswer?.(question, response);
   }
 
+  /** Reopen a stored answer (from History): shown as it was, with no request and no onAnswer.
+   * Only while idle, so it never hides or races a question in flight. "Ask again" re-sends the
+   * question when the stored answer did not finish, as after a live one. */
+  show(question: SavedQuestion, response: AskResponse): boolean {
+    if (this.disposed || this.state.phase !== "idle") return false;
+    const failed = response.verdict === "ERROR" || response.cancelled;
+    this.set({ asking: null, retry: failed ? question : null, outcome: { kind: "answer", question, response } });
+    return true;
+  }
+
   // --- cancel ----------------------------------------------------------------------------
 
   /** Abandon the current operation: invalidate locally, then discard and send the server cancel.

@@ -2,7 +2,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import type { Api } from "../lib/api";
   import { Operation, type InputMode, type OperationRecorder, type SavedQuestion } from "../lib/operation";
-  import type { Session } from "../lib/session";
+  import type { HistoryEntry, Session } from "../lib/session";
   import type { Highlight } from "../docs/docs";
   import type { AskResponse, Mode } from "../lib/types";
   import AnswerView from "./AnswerView.svelte";
@@ -138,6 +138,12 @@
     if (op.get().phase === "asking") draft = "";
   }
 
+  // A History row reopens its stored answer as it was asked: the saved question and scope, no new
+  // request, and the session's vehicle and job left where they are.
+  function reopen(e: HistoryEntry) {
+    if (op.show(e.question, e.response)) showHistory = false;
+  }
+
   function reask(q: SavedQuestion) {
     session.setVehicle(q.context.vehicle);
     op.askWith({ ...q, context: { ...q.context, job: session.get().job } });
@@ -180,7 +186,7 @@
 
   <main class="body" aria-live="polite">
     {#if showHistory}
-      <HistoryList entries={s.history} {onOpenBoard} />
+      <HistoryList entries={s.history} onOpen={reopen} canOpen={idle} {onOpenBoard} />
     {:else if loadFailed}
       <TooLoud tone="outage" title="Couldn't reach ShopTalk on this computer." body="Check that it's running, then try again." onRetry={load} />
     {:else if o.phase === "requesting"}

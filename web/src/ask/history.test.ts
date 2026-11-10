@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import { tick } from "svelte";
 import HistoryList from "./HistoryList.svelte";
+import AskScreen from "./AskScreen.svelte";
 import DebugDrawer from "./DebugDrawer.svelte";
 import Shell from "../Shell.svelte";
 import { createSession } from "../lib/session";
@@ -107,6 +108,79 @@ describe("history", () => {
       expect(row.classList.contains("is-error")).toBe(true);
     }
     expect(text(container)).not.toContain("Invented test value");
+  });
+
+  it("history_reopens_answer: a row's Open answer shows the stored answer and scope, with no new Ask", async () => {
+    // Codex frontend review P1 #8: saved answers could not be reopened from History.
+    const session = createSession(null);
+    session.setVehicle("Tarn sedan");
+    session.addHistory(q("front caliper bolts", "Tarn sedan", "front-brake-pads"), { ...PASS, request_id: "r-old" });
+    session.markPosted("r-old", { post_id: 7, severity: "high", status: "open", identical: true });
+    session.setVehicle("Larch pickup"); // the session moves on
+    session.addHistory(q("larch oil drain plug", "Larch pickup"), {
+      ...PASS, request_id: "r-new", vehicle: "Larch pickup", answer: "Tighten the plug to 20 ft-lb.", sources: [], citations: [],
+    });
+    let release!: (r: AskResponse) => void;
+    const api = {
+      mode: vi.fn(async () => ({ mode: "team" as const })),
+      vocabulary: vi.fn(async () => ({ parts: [] })),
+      script: vi.fn(async () => fx("script")),
+      ask: vi.fn(() => new Promise<AskResponse>((r) => (release = r))),
+      transcribe: vi.fn(),
+      cancel: vi.fn(async (id: string) => ({ request_id: id, cancelled: false })),
+    };
+    const recorder = { start: vi.fn(async () => {}), stop: vi.fn(async () => new Blob()), discard: vi.fn() };
+    const onOpenBoard = vi.fn();
+    const { container } = render(AskScreen, { props: { api: api as never, recorder, session, onOpenBoard } });
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "History · 2" }));
+    const rows = () => [...container.querySelectorAll(".st-history")];
+    expect(rows().length).toBe(2);
+    const openOf = (row: Element) => row.querySelector<HTMLButtonElement>("button.open")!;
+
+    // The Board button still does its own thing, and stays on History.
+    await fireEvent.click(screen.getByRole("button", { name: "Open on board" }));
+    expect(onOpenBoard).toHaveBeenCalledWith(7);
+    expect(rows().length).toBe(2);
+
+    // A real, named, focusable button per row, separate from the Board button.
+    const older = openOf(rows()[1]);
+    expect(older.tagName).toBe("BUTTON");
+    expect(older.type).toBe("button");
+    expect(older.disabled).toBe(false);
+    expect(older.getAttribute("aria-label")).toBe("Open answer: front caliper bolts");
+    expect(rows()[1].querySelectorAll("button").length).toBe(2);
+    older.focus();
+    expect(document.activeElement).toBe(older);
+    await fireEvent.click(older);
+    await flush();
+    expect(rows().length).toBe(0); // History closes
+    expect(text(container.querySelector(".st-hero-line"))).toBe(PASS.answer);
+    expect(container.querySelector(".st-source button.link")).toBeTruthy(); // its source
+    expect(text(container.querySelector(".scope"))).toContain("Tarn sedan"); // its request scope
+    expect(text(container)).toContain('"front caliper bolts"');
+    expect(api.ask).not.toHaveBeenCalled();
+    expect(session.get().history.length).toBe(2); // reopening adds nothing
+    expect(session.get().vehicle).toBe("Larch pickup"); // nor moves the session
+
+    // The newer row reopens its own answer.
+    await fireEvent.click(screen.getByRole("button", { name: "History · 2" }));
+    await fireEvent.click(openOf(rows()[0]));
+    await flush();
+    expect(text(container.querySelector(".st-hero-line"))).toBe("Tighten the plug to 20 ft-lb.");
+    expect(api.ask).not.toHaveBeenCalled();
+
+    // While a question is in flight, a stored answer cannot replace it.
+    session.setMode("type");
+    await flush();
+    await fireEvent.input(screen.getByLabelText("Question"), { target: { value: "rear caliper bolts" } });
+    await fireEvent.click(screen.getByLabelText("Send"));
+    await flush();
+    expect(api.ask).toHaveBeenCalledTimes(1);
+    await fireEvent.click(screen.getByRole("button", { name: "History · 2" }));
+    expect(openOf(rows()[0]).disabled).toBe(true);
+    release({ ...PASS, request_id: "r-3" });
+    await flush();
   });
 
   it("is empty-state safe", () => {
