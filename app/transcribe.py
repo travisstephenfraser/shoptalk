@@ -3,6 +3,7 @@
 import hashlib
 import importlib.util
 import io
+import re
 import struct
 import threading
 import time
@@ -24,6 +25,23 @@ class VoiceError(Exception):
         super().__init__(message)
         self.configuration = configuration
         self.code: ErrorCode = "configuration_required" if configuration else code
+
+
+class NoSpeech(VoiceError):
+    """Valid audio with nothing to ask: silence, a blank transcript, or only non-speech markers.
+
+    A VoiceError with the same code and message as before, so the sidecar's 422 is unchanged; the
+    web route alone reads the subclass as its own outcome.
+    """
+
+
+# Whisper writes non-speech as bracketed or parenthesised tags ("[BLANK_AUDIO]", "(wind blowing)",
+# "[ Silence ]"). A transcript that is nothing but such tags and punctuation carries no question.
+MARKER = re.compile(r"\[[^\]]*\]|\([^)]*\)|\*[^*]*\*")
+
+
+def is_no_speech(heard: str) -> bool:
+    return not re.search(r"[A-Za-z0-9]", MARKER.sub(" ", heard))
 
 
 def decode_wav(data: bytes) -> np.ndarray:
@@ -70,7 +88,7 @@ def decode_wav(data: bytes) -> np.ndarray:
         raise VoiceError("Invalid PCM WAV.") from None
     values = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768
     if np.max(np.abs(values)) < 0.0001:
-        raise VoiceError("Audio is silent; enter or upload a question.")
+        raise NoSpeech("Audio is silent; enter or upload a question.")
     return values
 
 
@@ -168,12 +186,10 @@ class LocalTranscriber:
             segments = budget.call(infer, budget.remaining(self.seconds))
             budget.check()
             heard = " ".join(s.text.strip() for s in segments).strip()
-            if (
-                not heard
-                or len(heard) > 4000
-                or heard.casefold()
-                in {"[blank_audio]", "[silence]", "(silence)", "[music]", "(music)"}
-            ):
+            if is_no_speech(heard):
+                raise NoSpeech("No usable local transcript; enter the question as text.")
+            if len(heard) > 4000:
+                # Overlong is not silence: a real input error, kept distinct from NoSpeech.
                 raise VoiceError(
                     "No usable local transcript; enter the question as text."
                 )
