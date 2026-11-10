@@ -113,24 +113,49 @@ class CatalogMatchTests(unittest.TestCase):
     def setUp(self):
         self.catalog = catalog.load()
 
-    def test_match_normalises_case_and_whitespace_only(self):
+    def test_match_folds_case_space_punctuation_and_whats(self):
         line = "what's the torque on the rear caliper bracket bolts"
         found = self.catalog.match(line)
         self.assertIsNotNone(found)
-        self.assertEqual(
-            self.catalog.match(
-                "  WHAT'S the torque  on the\trear caliper bracket bolts "
-            ),
-            found,
-        )
-        # Punctuation, numbers and units are kept.
+        for said in (
+            "  WHAT'S the torque  on the\trear caliper bracket bolts ",
+            "What is the torque on the rear caliper bracket bolts.",
+            "What's the torque on the rear caliper bracket bolts!",
+            "what\u2019s the torque, on the rear caliper bracket bolts?",
+        ):
+            with self.subTest(said=said):
+                self.assertEqual(self.catalog.match(said), found)
+        # Words, numbers and units still have to match.
         self.assertIsNone(
             self.catalog.match("whats the torque on the rear caliper bracket bolts")
         )
-        self.assertIsNone(self.catalog.match(line + "!"))
         self.assertIsNone(
             self.catalog.match("what's the torque on the rear caliper bracket bolt")
         )
+        self.assertIsNone(
+            self.catalog.match("what's the torque on the front caliper bracket bolts")
+        )
+
+    def test_normalise_matches_the_device_rule(self):
+        # The same cases web/src/lib/operation.test.ts runs against scriptKey.
+        cases = json.loads(
+            (ROOT / "tests" / "fixtures" / "script-key-cases.json").read_text()
+        )["cases"]
+        self.assertGreaterEqual(len(cases), 10)
+        for said, key in cases:
+            with self.subTest(said=said):
+                self.assertEqual(catalog.normalise(said), key)
+
+    def test_a_variant_may_fold_onto_its_own_line(self):
+        good = json.loads(CATALOG.read_text())
+        line = dict(good["board_replies"][0])
+        line["variants"] = [line["text"].upper() + "!"]
+        data = {**good, "board_replies": [line, *good["board_replies"][1:]]}
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "c.json"
+            path.write_text(json.dumps(data))
+            loaded = catalog.load(path)
+        self.assertEqual(loaded.match(line["text"] + ".", kind="board_replies"), line["id"])
 
     def test_variant_maps_to_its_line(self):
         self.assertEqual(
@@ -162,6 +187,18 @@ class CatalogMatchTests(unittest.TestCase):
                 **good,
                 "board_replies": good["board_replies"]
                 + [{**good["board_replies"][0], "id": "r-copy"}],
+            },
+            "two lines that fold together": {
+                **good,
+                "board_replies": good["board_replies"]
+                + [
+                    {
+                        **good["board_replies"][0],
+                        "id": "r-folded",
+                        "text": good["board_replies"][0]["text"].upper() + "?",
+                        "variants": [],
+                    }
+                ],
             },
         }
         for name, data in cases.items():

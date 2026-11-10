@@ -609,6 +609,24 @@ class SessionTests(WebHarness):
         self.assert_refused(self.transcribe(), self.voice.heard)
         self.assertEqual(self.store.list_posts(), [])
 
+    def test_session_folds_whisper_punctuation_and_whats(self):
+        # The rule app/catalog.py shares with the device: a period, comma or "what is" for
+        # "what's" still names the scripted line; another line's words still do not.
+        off = "what is the torque on the front caliper bracket bolts."
+        self.assert_refused(self.ask(off), off)
+        for text in (
+            "What is the torque on the rear caliper bracket bolts.",
+            "what's the torque, on the rear caliper bracket bolts!",
+        ):
+            with self.subTest(text=text):
+                response = self.ask(text, vehicle="Tarn sedan")
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["heard"], text)
+        self.voice.heard = "What is the torque on the rear caliper bracket bolts."
+        heard = self.transcribe()
+        self.assertEqual(heard.status_code, 200)
+        self.assertEqual(heard.json()["heard"], self.voice.heard)
+
     def test_session_rejects_edited_board_question(self):
         text = "What's the torque on the rear wheel bearing nut on my own car?"
         self.assert_refused(self.new_post(text), text)

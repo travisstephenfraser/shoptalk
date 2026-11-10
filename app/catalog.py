@@ -2,14 +2,18 @@
 
 Session mode (`python -m app.web --mode session`) is for outside participants. Ask accepts only
 `questions` (each line or one of its re-say variants), a board post only `board_questions`
-(including edited drafts), and a board answer only `board_replies`. Matching ignores case and runs
-of whitespace and nothing else: punctuation, numbers and units must match as written.
+(including edited drafts), and a board answer only `board_replies`. Matching folds what a
+transcriber varies and nothing else (`normalise`): case, spacing, punctuation and "what's" versus
+"what is". The words, numbers and units must still be the scripted ones, so a match is always a
+catalog line. The device applies the identical rule (`scriptKey` in web/src/lib/operation.ts); both
+are tested against tests/fixtures/script-key-cases.json.
 
 The catalog is drafted from `corpus/` and `evals/first_signal.jsonl` only; loading it reads the
 catalog file and nothing else.
 """
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,9 +24,18 @@ TOP = {"version", "status", "note", "roster", *KINDS}
 ENTRY = {"id", "source", "text", "variants"}
 
 
+_WHATS = re.compile(r"\bwhat's\b", re.ASCII)
+_OTHER = re.compile(r"[^a-z0-9' ]+")
+
+
 def normalise(text: str) -> str:
-    """Lower-case and collapse whitespace; nothing else changes."""
-    return " ".join(text.lower().split())
+    """Lower-case; curly apostrophes become straight; the word what's becomes what is; apostrophes
+    are dropped; every other character outside a-z, 0-9 and space becomes a space; spaces collapse.
+
+    Must stay identical to `scriptKey` in web/src/lib/operation.ts."""
+    folded = text.lower().replace("\u2018", "'").replace("\u2019", "'")
+    folded = _OTHER.sub(" ", _WHATS.sub("what is", folded)).replace("'", "")
+    return " ".join(folded.split())
 
 
 @dataclass(frozen=True)
@@ -74,7 +87,7 @@ class Catalog:
 def _lines(rows, kind, seen_ids) -> tuple[Line, ...]:
     if not isinstance(rows, list) or not rows:
         raise ValueError(f"{kind} must be a non-empty list")
-    lines, said = [], set()
+    lines, said = [], {}  # normalised text -> the line that says it
     for row in rows:
         # Ask lines also name the answer state they are written to reach.
         required = ENTRY | ({"state"} if kind == "questions" else set())
@@ -93,9 +106,9 @@ def _lines(rows, kind, seen_ids) -> tuple[Line, ...]:
             raise ValueError(f"{kind}: ids must be unique non-empty strings")
         seen_ids.add(row["id"])
         for text in texts:
-            if normalise(text) in said:
+            # A variant may fold onto its own line; two lines may never fold together.
+            if said.setdefault(normalise(text), row["id"]) != row["id"]:
                 raise ValueError(f"{kind}: one line is scripted twice")
-            said.add(normalise(text))
         lines.append(
             Line(row["id"], row["text"], tuple(row["variants"]), row.get("state"))
         )

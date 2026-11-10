@@ -1,0 +1,18 @@
+{
+  "note": "One rule, two implementations: app/catalog.py normalise and web/src/lib/operation.ts scriptKey must both map each input to its key. Lower-case; curly apostrophes become straight; the word what's becomes what is; apostrophes are dropped; every other character outside a-z, 0-9 and space becomes a space; runs of space collapse.",
+  "cases": [
+    ["What's the torque on the rear caliper bracket bolts?", "what is the torque on the rear caliper bracket bolts"],
+    ["  WHAT'S the torque  on the\trear caliper bracket bolts. ", "what is the torque on the rear caliper bracket bolts"],
+    ["What is the torque on the rear caliper bracket bolts.", "what is the torque on the rear caliper bracket bolts"],
+    ["what’s the lug nut torque", "what is the lug nut torque"],
+    ["Never guess a torque value, ask the shop foreman before you start.", "never guess a torque value ask the shop foreman before you start"],
+    ["It isn't in our documents.", "it isnt in our documents"],
+    ["Tighten to 79 ft-lb!", "tighten to 79 ft lb"],
+    ["\"Quoted\"; semi: colon", "quoted semi colon"],
+    ["whats the torque", "whats the torque"],
+    ["what's the torque on the rear caliper bracket bolt", "what is the torque on the rear caliper bracket bolt"],
+    ["éwhat's up", "what is up"],
+    ["somewhat's odd", "somewhats odd"],
+    ["", ""]
+  ]
+}
