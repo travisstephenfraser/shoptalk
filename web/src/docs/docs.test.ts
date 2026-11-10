@@ -340,7 +340,7 @@ describe("citations", () => {
 
 describe("search", () => {
   it("search_related_fallback: says so, then lists the related sections", async () => {
-    const api = fakeApi({ search: { results: [], related: SEARCH.related, nothing_matched: false } });
+    const api = fakeApi({ search: { results: [], related: SEARCH.related, nothing_matched: false, searched_for: [] } });
     mountDocs({ view: { kind: "search", q: "rear wheel bearing nut torque", vehicle: "Tarn sedan" }, api });
     await flush();
     expect(api.search).toHaveBeenCalledWith("rear wheel bearing nut torque", "Tarn sedan");
@@ -360,7 +360,7 @@ describe("search", () => {
   });
 
   it("nothing at all says so plainly", async () => {
-    const api = fakeApi({ search: { results: [], related: [], nothing_matched: true } });
+    const api = fakeApi({ search: { results: [], related: [], nothing_matched: true, searched_for: [] } });
     mountDocs({ view: { kind: "search", q: "zzz", vehicle: null }, api });
     await flush();
     expect(screen.getByText("No section matches all search terms")).toBeTruthy();

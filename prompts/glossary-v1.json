@@ -1,0 +1,12 @@
+{
+  "version": "glossary-v1",
+  "note": "Crew words for Docs search. Invented for the demo shop.",
+  "terms": [
+    {"term": "juice", "means": ["fluid"]},
+    {"term": "antifreeze", "means": ["coolant"]},
+    {"term": "tranny", "means": ["transmission fluid"]},
+    {"term": "atf", "means": ["transmission fluid"]},
+    {"term": "mask", "means": ["respirator", "n95"]},
+    {"term": "tires", "means": ["wheel"]}
+  ]
+}

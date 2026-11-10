@@ -13,7 +13,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from app import catalog, contacts, db, roster, web
+from app import catalog, contacts, db, glossary, roster, web
 from app.board import SqliteBoardStore
 from app.config import load_settings
 from app.pipeline import Pipeline
@@ -1216,7 +1216,10 @@ class RouteTests(WebHarness):
         alias = self.get("/api/search", params={"q": "break fluid"}).json()
         self.assertTrue(alias["results"])
         empty = self.get("/api/search", params={"q": "the what"}).json()
-        self.assertEqual(empty, {"results": [], "related": [], "nothing_matched": True})
+        self.assertEqual(
+            empty,
+            {"results": [], "related": [], "nothing_matched": True, "searched_for": []},
+        )
         self.assertEqual(
             self.get(
                 "/api/search", params={"q": "x", "vehicle": "Zephyr van"}
@@ -1224,6 +1227,36 @@ class RouteTests(WebHarness):
             422,
         )
         self.assertEqual(self.get("/api/search").status_code, 422)
+
+    def test_search_expands_crew_words(self):
+        body = self.get("/api/search", params={"q": "Juice?"}).json()
+        self.assertFalse(body["nothing_matched"])
+        self.assertIn("brake-fluid-flush", {h["doc"] for h in body["results"]})
+        self.assertEqual(body["searched_for"], [{"term": "juice", "means": ["fluid"]}])
+        plain = self.get("/api/search", params={"q": "brake fluid"}).json()
+        self.assertEqual(plain["searched_for"], [])
+        bare = RealServices(
+            self.settings,
+            self.root / "data",
+            None,
+            pipeline=self.pipeline,
+            transcriber=self.voice,
+            glossary=glossary.Glossary(version="t", note="", terms={}),
+        )
+        self.services = bare
+        with TestClient(self.make_app(self.mode), base_url=BASE) as client:
+            off = client.get("/api/search", params={"q": "Juice?"}, headers=API).json()
+        self.assertTrue(off["nothing_matched"])
+        self.assertEqual(off["searched_for"], [])
+
+    def test_crew_word_ranks_the_intended_job(self):
+        body = self.get(
+            "/api/search", params={"q": "atf", "vehicle": "Larch pickup"}
+        ).json()
+        self.assertEqual(body["results"][0]["doc"], "transmission-fluid-service")
+        self.assertFalse(
+            [h for h in body["results"] if h["doc"] == "brake-fluid-flush"]
+        )
 
     def test_note_requires_confirmed_scope(self):
         post = self.new_post(job="front-brake-pads").json()

@@ -264,10 +264,15 @@ export interface SearchHit {
   snippet: string;
   synthetic: boolean;
 }
+export interface CrewWord {
+  term: string;
+  means: string[];
+}
 export interface SearchResponse {
   results: SearchHit[];
   related: SearchHit[];
   nothing_matched: boolean;
+  searched_for: CrewWord[];
 }
 export interface Employee {
   id: string;

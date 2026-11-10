@@ -47,7 +47,7 @@ const KEYS: Record<string, string[]> = {
   cancel: ["request_id", "cancelled"],
   docs: ["documents"],
   doc: ["doc", "title", "vehicle", "system", "synthetic", "sections", "notes"],
-  search: ["results", "related", "nothing_matched"],
+  search: ["results", "related", "nothing_matched", "searched_for"],
   signin: ["id", "name", "role", "bay"],
   post: ["id", "author", "question", "severity", "severity_classified", "vehicle", "job", "system",
     "created_at", "answer_count", "latest_answer_at", "approved", "status"],

@@ -188,10 +188,16 @@ class SearchHit(WireModel):
     synthetic: bool
 
 
+class CrewWord(WireModel):
+    term: str
+    means: list[str]
+
+
 class SearchResponse(WireModel):
     results: list[SearchHit]
     related: list[SearchHit] = Field(max_length=5)
     nothing_matched: bool
+    searched_for: list[CrewWord] = []
 
 
 class Employee(WireModel):

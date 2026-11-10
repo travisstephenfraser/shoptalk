@@ -9,6 +9,8 @@ from pathlib import Path
 
 from app import db, gates, jev, retrieve
 from app.config import ConfigurationRequired, Settings, make_jev_client
+from app.glossary import Glossary
+from app.glossary import load as load_glossary
 from app.operations import Budget, Stopped
 from app.pipeline import Pipeline
 from app.request_log import record
@@ -48,8 +50,10 @@ class RealServices:
         *,
         pipeline=None,
         transcriber=None,
+        glossary: Glossary | None = None,
     ):
         self.settings = settings
+        self.glossary = glossary if glossary is not None else load_glossary()
         self.pipeline = pipeline or Pipeline(settings, data_dir)
         self.voice = transcriber or LocalTranscriber(
             model_path, seconds=settings.defaults["budgets_seconds"]["transcription"]
@@ -398,11 +402,20 @@ class RealServices:
         """Sections that match every content word (a word or its alias), then up to five related
         sections ranked by the any-word search, without the ones already listed."""
         groups: dict[str, list[str]] = {}
+        searched_for: list[dict] = []
         for word in re.findall(r"[a-z0-9]+", q.lower()):
-            if word not in retrieve.STOPWORDS:
-                groups.setdefault(word, [word, *retrieve.ALIASES.get(word, ())])
+            if word not in retrieve.STOPWORDS and word not in groups:
+                crew = self.glossary.terms.get(word, ())
+                groups[word] = [word, *retrieve.ALIASES.get(word, ()), *crew]
+                if crew:
+                    searched_for.append({"term": word, "means": list(crew)})
         if not groups:
-            return {"results": [], "related": [], "nothing_matched": True}
+            return {
+                "results": [],
+                "related": [],
+                "nothing_matched": True,
+                "searched_for": [],
+            }
         every = " AND ".join(
             "(" + " OR ".join(f'"{t}"' for t in group) + ")" for group in groups.values()
         )
@@ -436,7 +449,12 @@ class RealServices:
         with closing(sqlite3.connect(self.pipeline.paths.index)) as conn:
             results = hits(conn, every, limit)
             related = hits(conn, anyword, 5, {h["chunk_id"] for h in results})
-        return {"results": results, "related": related, "nothing_matched": not results}
+        return {
+            "results": results,
+            "related": related,
+            "nothing_matched": not results,
+            "searched_for": searched_for,
+        }
 
     def cancel(self, request_id: str) -> bool:
         with self._lock:

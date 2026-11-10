@@ -80,5 +80,13 @@
       "synthetic": true
     }
   ],
-  "nothing_matched": false
+  "nothing_matched": false,
+  "searched_for": [
+    {
+      "term": "juice",
+      "means": [
+        "fluid"
+      ]
+    }
+  ]
 }
