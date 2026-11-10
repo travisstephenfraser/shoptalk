@@ -185,9 +185,15 @@ class GateTests(unittest.TestCase):
         self.assertTrue(result.ok, result)
         # Patrick's gates refuse it ("coolant" is not one of his parts), so until the flip is
         # reviewed the shipped gate refuses it too, and offers no chooser.
-        self.assertEqual(gates.patrick(text, self.by_id["coolant-drain-refill#1"], self.chunks), "ambiguous_job")
         self.assertEqual(
-            (self.check(text, "coolant-drain-refill#1").reason, self.check(text, "coolant-drain-refill#1").candidates),
+            gates.patrick(text, self.by_id["coolant-drain-refill#1"], self.chunks),
+            "ambiguous_job",
+        )
+        self.assertEqual(
+            (
+                self.check(text, "coolant-drain-refill#1").reason,
+                self.check(text, "coolant-drain-refill#1").candidates,
+            ),
             ("ambiguous_job", []),
         )
         # Shop waste mentions coolant without a capacity, so it cannot be the pick either.
@@ -317,23 +323,54 @@ class GateTests(unittest.TestCase):
                         "context_mismatch",
                     )
         self.assertFalse(
-            gates.request("what are the steps for rear brake pads", self.chunks, self.vocab).kinds
+            gates.request(
+                "what are the steps for rear brake pads", self.chunks, self.vocab
+            ).kinds
         )
 
     def test_value_clause_names_every_part(self):
         battery = self.by_id["battery-replacement#5"]["body"]
-        self.assertIn("terminal nuts to 4 ft-lb and the hold-down nuts to 6 ft-lb", battery)
+        self.assertIn(
+            "terminal nuts to 4 ft-lb and the hold-down nuts to 6 ft-lb", battery
+        )
         with patch.object(gates, "PATRICK_VETO", False):
             # "terminal nuts" are not the hold-down nuts, so only the 6 ft-lb clause binds.
-            self.assertTrue(self.check("how tight do the hold-down nuts go", "battery-replacement#5", vehicle=TARN).ok)
-            self.assertTrue(self.check("what's the torque on the terminal nuts", "battery-replacement#5", vehicle=TARN).ok)
-            self.assertTrue(self.check("what's the torque on the upper bolt", "alternator-replacement#5", vehicle=TARN).ok)
-        req = gates.request("how tight do the hold-down nuts go", self.chunks, self.vocab)
-        self.assertEqual((set(req.parts), set(req.literal)), ({"hold", "nut"}, {"down"}))
+            self.assertTrue(
+                self.check(
+                    "how tight do the hold-down nuts go",
+                    "battery-replacement#5",
+                    vehicle=TARN,
+                ).ok
+            )
+            self.assertTrue(
+                self.check(
+                    "what's the torque on the terminal nuts",
+                    "battery-replacement#5",
+                    vehicle=TARN,
+                ).ok
+            )
+            self.assertTrue(
+                self.check(
+                    "what's the torque on the upper bolt",
+                    "alternator-replacement#5",
+                    vehicle=TARN,
+                ).ok
+            )
+        req = gates.request(
+            "how tight do the hold-down nuts go", self.chunks, self.vocab
+        )
+        self.assertEqual(
+            (set(req.parts), set(req.literal)), ({"hold", "nut"}, {"down"})
+        )
         rows = [("bolt", "Tighten the front slide pin bolts to 25 ft-lb.")]
         for part, clause in rows:
             self.assertEqual(
-                gates._counted(clause.lower(), {"caliper", "bracket", part}, gates.part_vocabulary(self.vocab, self.chunks), self.vocab),
+                gates._counted(
+                    clause.lower(),
+                    {"caliper", "bracket", part},
+                    gates.part_vocabulary(self.vocab, self.chunks),
+                    self.vocab,
+                ),
                 set(),
             )
 
@@ -353,17 +390,28 @@ class GateTests(unittest.TestCase):
             ("how many bolts hold the skid plate", {"count"}),
         ):
             with self.subTest(text=text):
-                self.assertEqual(set(gates.request(text, self.chunks, self.vocab).kinds), kinds)
+                self.assertEqual(
+                    set(gates.request(text, self.chunks, self.vocab).kinds), kinds
+                )
         # "one oil filter" in the parts list is a count, not a torque.
-        for result in self.both("how many foot pounds on the oil filter", "oil-change#1", TARN):
+        for result in self.both(
+            "how many foot pounds on the oil filter", "oil-change#1", TARN
+        ):
             self.assertEqual(result.reason, "context_mismatch")
-        self.assertTrue(self.both("how many newton meters on the drain plug", "oil-change#3", TARN)[1].ok)
+        self.assertTrue(
+            self.both("how many newton meters on the drain plug", "oil-change#3", TARN)[
+                1
+            ].ok
+        )
 
     def test_take_off_is_an_operation_not_a_spec(self):
         text = "what do i take the old filter off with"
         self.assertFalse(gates.request(text, self.chunks, self.vocab).kinds)
         self.assertTrue(self.both(text, "oil-change#4", TARN)[1].ok)
-        for pick in ("oil-change#7", "shop-waste#5"):  # disposal hazards, quoted word for word
+        for pick in (
+            "oil-change#7",
+            "shop-waste#5",
+        ):  # disposal hazards, quoted word for word
             with self.subTest(pick=pick):
                 for result in self.both(text, pick, TARN):
                     self.assertEqual(result.reason, "context_mismatch")
@@ -399,26 +447,47 @@ class GateTests(unittest.TestCase):
         self.assertLessEqual({"lower", "hold"}, set(self.vocab.words))
 
     def test_two_values_for_one_fastener_inside_the_pick(self):
-        doc = {"doc": "demo", "title": "Bracket service", "vehicle": TARN, "section": "1. Torque",
-               "type": "step", "synthetic": 1, "system": ""}
-        chunks = [{**doc, "id": "demo#1", "body": "Tighten the bracket bolts to 40 ft-lb. "
-                   "On the second pass tighten the bracket bolts to 45 ft-lb."}]
+        doc = {
+            "doc": "demo",
+            "title": "Bracket service",
+            "vehicle": TARN,
+            "section": "1. Torque",
+            "type": "step",
+            "synthetic": 1,
+            "system": "",
+        }
+        chunks = [
+            {
+                **doc,
+                "id": "demo#1",
+                "body": "Tighten the bracket bolts to 40 ft-lb. "
+                "On the second pass tighten the bracket bolts to 45 ft-lb.",
+            }
+        ]
         for veto in (True, False):
             with self.subTest(veto=veto), patch.object(gates, "PATRICK_VETO", veto):
-                result = self.check("what's the torque on the bracket bolts", "demo#1", chunks=chunks)
+                result = self.check(
+                    "what's the torque on the bracket bolts", "demo#1", chunks=chunks
+                )
                 self.assertEqual((result.ok, result.reason), (False, "ambiguous_job"))
 
     def test_whole_job_request_never_binds_a_hazard(self):
         # A hazard pick is quoted alone, so it cannot answer a request for the job's steps.
         with patch.object(gates, "PATRICK_VETO", False):
             self.assertEqual(
-                self.check("walk me through changing the rear pads", "rear-brake-pads#8").reason,
+                self.check(
+                    "walk me through changing the rear pads", "rear-brake-pads#8"
+                ).reason,
                 "context_mismatch",
             )
             for pick in ("rear-brake-pads#1", "rear-brake-pads#5"):
                 with self.subTest(pick=pick):
-                    self.assertTrue(self.check("walk me through changing the rear pads", pick).ok)
-                    self.assertTrue(self.check("how do i change the rear pads", pick).ok)
+                    self.assertTrue(
+                        self.check("walk me through changing the rear pads", pick).ok
+                    )
+                    self.assertTrue(
+                        self.check("how do i change the rear pads", pick).ok
+                    )
 
     def test_operation_binds_in_the_span(self):
         text = "what do i hang the front caliper from once it's off"
@@ -433,22 +502,263 @@ class GateTests(unittest.TestCase):
         # The part must be in the span with the operation, not only in the title: "Keep sparks
         # and flames away from it" is not about keeping the radio presets.
         radio = "how do i keep the radio stations from getting wiped when i swap the battery"
-        self.assertEqual(self.check(radio, "battery-replacement#6", vehicle=TARN).reason, "context_mismatch")
+        self.assertEqual(
+            self.check(radio, "battery-replacement#6", vehicle=TARN).reason,
+            "context_mismatch",
+        )
         with patch.object(gates, "PATRICK_VETO", False):
             self.assertTrue(self.check(radio, "battery-replacement#2", vehicle=TARN).ok)
         # "where does the old oil go": the hot-oil hazard says nothing about where it goes.
-        self.assertEqual(self.check("where does the old oil go when i'm done", "oil-change#6").reason, "context_mismatch")
-        self.assertTrue(self.check("where does the old oil go when i'm done", "oil-change#7").ok)
+        self.assertEqual(
+            self.check(
+                "where does the old oil go when i'm done", "oil-change#6"
+            ).reason,
+            "context_mismatch",
+        )
+        self.assertTrue(
+            self.check("where does the old oil go when i'm done", "oil-change#7").ok
+        )
 
     def test_why_needs_background_or_hazard(self):
         with patch.object(gates, "PATRICK_VETO", False):
-            self.assertTrue(self.check("why is the crush washer replaced", "oil-change#8", vehicle=TARN).ok)
+            self.assertTrue(
+                self.check(
+                    "why is the crush washer replaced", "oil-change#8", vehicle=TARN
+                ).ok
+            )
         for pick in ("oil-change#1", "oil-change#3"):
             with self.subTest(pick=pick):
                 self.assertEqual(
-                    self.check("why is the crush washer replaced", pick, vehicle=TARN).reason,
+                    self.check(
+                        "why is the crush washer replaced", pick, vehicle=TARN
+                    ).reason,
                     "context_mismatch",
                 )
+
+    def test_hazard_never_answers_a_numeric_request(self):
+        # Backstop 1. shop-waste#5 says "Let oil filters drain for twelve hours" in a clause that
+        # names the oil filter; a hazard's number is never a spec, shipped or rule alone.
+        for text in (
+            "what's the oil filter",
+            "what's the tightening spec for the oil filter",
+            "how many hours do the oil filters take",
+        ):
+            for vehicle in (None, TARN, LARCH):
+                with self.subTest(text=text, vehicle=vehicle):
+                    self.assertTrue(gates.request(text, self.chunks, self.vocab).kinds)
+                    for result in self.both(text, "shop-waste#5", vehicle):
+                        self.assertEqual(result.reason, "context_mismatch")
+        # "what is the <modifier> <part>" is numeric like "what is the <part>": the hot-oil hazard's
+        # fifteen minutes is not the drain plug, and the drain step's 30 ft-lb is.
+        self.assertTrue(
+            gates.request("what is the drain plug", self.chunks, self.vocab).kinds
+        )
+        for result in self.both("what is the drain plug", "oil-change#6", TARN):
+            self.assertEqual(result.reason, "context_mismatch")
+        self.assertTrue(self.both("what is the drain plug", "oil-change#3", TARN)[1].ok)
+        # A spec word beside an operation still asks for a number: the sparks hazard ("gives off
+        # hydrogen") is not the battery's rating, and the Larch overview is not a piston spec.
+        for text, pick, vehicle in (
+            (
+                "what's the rating when i disconnect the battery",
+                "battery-replacement#6",
+                TARN,
+            ),
+            (
+                "what's the spec when i push the caliper piston",
+                "front-brake-pads-larch#1",
+                LARCH,
+            ),
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(gates.request(text, self.chunks, self.vocab).kinds)
+                for result in self.both(text, pick, vehicle):
+                    self.assertEqual(result.reason, "context_mismatch")
+        # The 12-volt battery in the overview is a rating.
+        self.assertEqual(
+            self.both(
+                "what's the rating when i disconnect the battery",
+                "battery-replacement#1",
+                TARN,
+            )[1].reason,
+            "ambiguous_job",  # the alternator job reads the battery's volts too
+        )
+
+    def test_disposal_words_need_a_disposal_cue(self):
+        # Backstop 2. Without a cue "pour", "go to" and "goes to" are fill or level words: the
+        # disposal hazards never answer, and a value question binds the overview's capacity.
+        hazards = (
+            "oil-change#7",
+            "oil-change-larch#7",
+            "shop-waste#1",
+            "transmission-fluid-service#7",
+        )
+        for text in (
+            "what's the spec when i pour the oil in",
+            "what does the oil level go to",
+            "what does the oil go to",
+            "how do i pour the new oil in",
+            "where do i pour the new oil",
+        ):
+            req = gates.request(text, self.chunks, self.vocab)
+            self.assertTrue(req.fill and not req.disposal, text)
+            for pick in hazards:
+                for vehicle in (None, TARN, LARCH):
+                    with self.subTest(text=text, pick=pick, vehicle=vehicle):
+                        for result in self.both(text, pick, vehicle):
+                            self.assertEqual(result.reason, "context_mismatch")
+        for text in (
+            "what's the spec when i pour the oil in",
+            "what does the oil level go to",
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(self.both(text, "oil-change#1", TARN)[1].ok)
+                # The warm-up's "two to three minutes so the oil flows" is no spec.
+                for result in self.both(text, "oil-change#2", TARN):
+                    self.assertEqual(result.reason, "context_mismatch")
+        # ("go", "to") is live again: the drain plug's torque binds with the chip.
+        self.assertTrue(
+            self.both("what does the drain plug go to", "oil-change#3", TARN)[1].ok
+        )
+        # The coolant level: the refill step and the overview (6.9 quarts), never the coolant hazards.
+        for text in (
+            "what does the coolant level go to",
+            "what's the setting when i pour the coolant",
+        ):
+            with self.subTest(text=text):
+                for vehicle in (None, TARN):
+                    self.assertTrue(
+                        self.both(text, "coolant-drain-refill#3", vehicle)[1].ok
+                    )
+                for pick in ("coolant-drain-refill#7", "shop-waste#2"):
+                    for vehicle in (None, TARN, LARCH):
+                        for result in self.both(text, pick, vehicle):
+                            self.assertEqual(result.reason, "context_mismatch")
+        # A plain fill question binds the step that says pour beside the part, and no hazard.
+        self.assertTrue(
+            self.both(
+                "where do i pour the new coolant", "coolant-drain-refill#3", TARN
+            )[1].ok
+        )
+        for result in self.both(
+            "where do i pour the new coolant", "coolant-drain-refill#7", TARN
+        ):
+            self.assertEqual(result.reason, "context_mismatch")
+        # With a cue the disposal hazards answer; "go to" is then no spec phrase.
+        for text in (
+            "where does the used oil go",
+            "where does the old oil go when i'm done",
+            "what does the old oil go to",
+        ):
+            req = gates.request(text, self.chunks, self.vocab)
+            self.assertTrue(req.disposal and not req.fill and not req.kinds, text)
+            for pick in hazards:
+                with self.subTest(text=text, pick=pick):
+                    self.assertTrue(self.both(text, pick)[0].ok)
+        # A disposal span marks its item as waste. The OSHA best-practices hazard says "disposal ...
+        # filters" without one, and the filter-drum sentences say "put", never go: refused everywhere.
+        for pick in ("osha-brake-clutch-asbestos#8", "shop-waste#5", "oil-change#7"):
+            for vehicle in (None, TARN, LARCH):
+                with self.subTest(pick=pick, vehicle=vehicle):
+                    for result in self.both("where do old filters go", pick, vehicle):
+                        self.assertEqual(result.reason, "context_mismatch")
+
+    def test_whole_job_duration_comes_from_the_overview(self):
+        # Backstop 3. The warm-up's "two to three minutes so the oil flows" never answers how long
+        # the oil change takes; the overview's "thirty minutes" does, now that the clause splitter
+        # keeps "oil" in the clause with the duration.
+        for text in (
+            "how long does the oil change take",
+            "how long does an oil change take",
+            "how long does it take to change the oil",
+            "what does the oil change take",
+        ):
+            with self.subTest(text=text):
+                req = gates.request(text, self.chunks, self.vocab)
+                self.assertTrue(req.job and "time" in req.kinds)
+                for result in self.both(text, "oil-change#2", TARN):
+                    self.assertEqual(result.reason, "context_mismatch")
+                for result in self.both(text, "oil-change-larch#2", LARCH):
+                    self.assertEqual(result.reason, "context_mismatch")
+                self.assertTrue(self.both(text, "oil-change#1", TARN)[1].ok)
+                self.assertTrue(self.both(text, "oil-change-larch#1", LARCH)[1].ok)
+                # With no chip the two vehicles' overviews compete.
+                self.assertEqual(
+                    self.both(text, "oil-change#1")[1].reason, "ambiguous_job"
+                )
+        # A bare spec question that names no job binds no duration: "what's the oil filter" is not
+        # the thirty minutes of the oil and filter change.
+        for result in self.both("what's the oil filter", "oil-change#1", TARN):
+            self.assertEqual(result.reason, "context_mismatch")
+        # A step duration still answers an explicit "how long" that names no job.
+        self.assertTrue(
+            self.both(
+                "how long do i run the engine so the oil flows", "oil-change#2", TARN
+            )[1].ok
+        )
+
+    def test_clause_splitter_keeps_a_noun_phrase_together(self):
+        self.assertEqual(
+            gates.clauses(
+                "An engine oil and filter change on the Tarn sedan takes about thirty minutes."
+            ),
+            [
+                "An engine oil and filter change on the Tarn sedan takes about thirty minutes."
+            ],
+        )
+        self.assertEqual(
+            gates.clauses(
+                "Tighten the terminal nuts to 4 ft-lb and the hold-down nuts to 6 ft-lb."
+            ),
+            ["Tighten the terminal nuts to 4 ft-lb", "the hold-down nuts to 6 ft-lb."],
+        )
+        self.assertEqual(
+            gates.clauses(
+                "Fit a new crush washer and tighten the drain plug to 30 ft-lb."
+            ),
+            ["Fit a new crush washer", "tighten the drain plug to 30 ft-lb."],
+        )
+        self.assertEqual(
+            len(
+                gates.clauses(
+                    "Pull out both pads, then refit the caliper; pump the pedal."
+                )
+            ),
+            3,
+        )
+        # The overview's duration now sits in a clause that names the oil.
+        found = {
+            (q.kind, q.value, q.unit, "oil" in gates.words(q.clause))
+            for q in gates.quantities(
+                gates.spans(self.by_id["oil-change#1"]["body"])[0]
+            )
+        }
+        self.assertIn(("time", "thirty", "minutes", True), found)
+
+    def test_job_question_binds_the_jobs_own_document(self):
+        # The Friday waste check counts batteries and the pallet hazard names them, but neither is
+        # the battery job; nor is the alternator job's "steps 1 and 2 of the battery replacement".
+        for text in (
+            "how do i replace the battery safely",
+            "what's the hazard when i change the battery",
+            "is there any danger when i replace the battery",
+        ):
+            for pick in ("shop-waste#6", "shop-waste#4", "alternator-replacement#2"):
+                for vehicle in (None, TARN, LARCH):
+                    with self.subTest(text=text, pick=pick, vehicle=vehicle):
+                        for result in self.both(text, pick, vehicle):
+                            self.assertEqual(result.reason, "context_mismatch")
+            self.assertTrue(self.both(text, "battery-replacement#2", TARN)[1].ok)
+        # The job's hazards answer a hazard question but never a request for the steps.
+        self.assertTrue(
+            self.check(
+                "what's the hazard when i change the battery", "battery-replacement#6"
+            ).ok
+        )
+        for result in self.both(
+            "how do i replace the battery safely", "battery-replacement#6"
+        ):
+            self.assertEqual(result.reason, "context_mismatch")
 
     def test_mixed_scope_lug_nuts(self):
         result = self.check("what's the torque on the lug nuts", "front-brake-pads#7")
@@ -554,10 +864,18 @@ class ReplayTests(unittest.TestCase):
             if row["pick"] is None:
                 continue
             chunk = self.by_id[row["pick"]]
-            new = gates.check(row["question"], chunk, self.chunks, self.vocab, vehicle=row["vehicle"])
-            got = {"reason": new.reason, "candidates": sorted({c["doc"] for c in new.candidates})}
+            new = gates.check(
+                row["question"], chunk, self.chunks, self.vocab, vehicle=row["vehicle"]
+            )
+            got = {
+                "reason": new.reason,
+                "candidates": sorted({c["doc"] for c in new.candidates}),
+            }
             expect = row.get(field, row["expect"])
-            want = {"reason": expect["reason"], "candidates": sorted(expect["candidates"])}
+            want = {
+                "reason": expect["reason"],
+                "candidates": sorted(expect["candidates"]),
+            }
             key = (row["case"], row["context"], row["pick"])
             if got != want:
                 mismatches.append((*key, want, got))
@@ -565,12 +883,17 @@ class ReplayTests(unittest.TestCase):
                 # A candidate is represented by a chunk of its own document that can carry an
                 # answer, never a hazard (the evidence spans are checked in GateTests).
                 rep = self.by_id[candidate["chunk_id"]]
-                self.assertEqual((rep["doc"], rep["vehicle"]), (candidate["doc"], candidate["vehicle"]))
+                self.assertEqual(
+                    (rep["doc"], rep["vehicle"]),
+                    (candidate["doc"], candidate["vehicle"]),
+                )
                 self.assertNotEqual(rep["type"], "hazard")
             # No accepted wrong pick, even where the baseline accepted it too.
             if new.ok:
                 self.assertEqual(row["mechanic"], "answer", row)
-            old = gates_baseline.gate(baseline_text(row["question"], row["vehicle"]), chunk, self.chunks)
+            old = gates_baseline.gate(
+                baseline_text(row["question"], row["vehicle"]), chunk, self.chunks
+            )
             if old != "ok" and new.ok:
                 loosened[key] = old
             if old == "ok" and not new.ok and row["mechanic"] == "answer":
@@ -591,7 +914,9 @@ class ReplayTests(unittest.TestCase):
         # A pick the baseline refused may be answered only with an approved row.
         self.assertLessEqual(set(loosened), flip_rows("Approved"))
         # A right answer the baseline gave and the new gates withhold is listed for review.
-        self.assertLessEqual(withdrawn, flip_rows("Withdrawn answers") | flip_rows("Approved"))
+        self.assertLessEqual(
+            withdrawn, flip_rows("Withdrawn answers") | flip_rows("Approved")
+        )
 
     def test_rule_without_veto_and_proposed_flips(self):
         # The rebuilt rule alone must match the hand-written expectations too, and every pick it
@@ -611,22 +936,32 @@ class ReplayTests(unittest.TestCase):
 
         def sizes_as_lengths(span):
             return [
-                gates.Quantity("length" if q.kind == "size" else q.kind, q.value, q.unit, q.clause)
+                gates.Quantity(
+                    "length" if q.kind == "size" else q.kind, q.value, q.unit, q.clause
+                )
                 for q in real_quantities(span)
             ]
 
         jobs = iter(range(10**6))
         mutations = {
-            "s1": patch.object(gates, "_sides", lambda span, parts, vocab: set(gates.SIDES)),
+            "s1": patch.object(
+                gates, "_sides", lambda span, parts, vocab: set(gates.SIDES)
+            ),
             "s2": patch.object(gates, "quantities", sizes_as_lengths),
             "s3": patch.object(
                 gates,
                 "_counted",
                 lambda clause, parts, parts_vocab, vocab: {
-                    t for t in (gates.fold(w, vocab) for w in re.findall(r"[a-z0-9]+", clause)) if t in parts
+                    t
+                    for t in (
+                        gates.fold(w, vocab) for w in re.findall(r"[a-z0-9]+", clause)
+                    )
+                    if t in parts
                 },
             ),
-            "p05": patch.object(gates, "_job", lambda title, vocab: frozenset([next(jobs)])),
+            "p05": patch.object(
+                gates, "_job", lambda title, vocab: frozenset([next(jobs)])
+            ),
             "p02": patch.object(
                 gates,
                 "request",
@@ -634,6 +969,14 @@ class ReplayTests(unittest.TestCase):
                     real_request(text, chunks, vocab), operations=frozenset()
                 ),
             ),
+            # Backstop 1 off: the Larch under-truck hazard's "six tons per pair" answers "what are
+            # the jack stands rated".
+            "q111": patch.object(gates, "_hazard_blocked", lambda chunk, req: False),
+            # Backstop 2 off: every question carries a disposal cue, so "how do i pour the new oil
+            # in" binds "Pour used oil into the labelled used-oil tank".
+            "q57": patch.object(gates, "DISPOSAL_CUES", gates.DISPOSAL_CUES | {"the"}),
+            # Backstop 3 off: the warm-up step's minutes answer the job's duration.
+            "q61": patch.object(gates, "_kinds_for", lambda req, chunk: req.kinds),
         }
         rows = self.rows
         for case, mutation in mutations.items():
@@ -646,7 +989,9 @@ class ReplayTests(unittest.TestCase):
                     mismatches = ["accepted a wrong pick"]
                 finally:
                     self.rows = rows
-                self.assertTrue(mismatches, f"breaking the rule behind {case} went unseen")
+                self.assertTrue(
+                    mismatches, f"breaking the rule behind {case} went unseen"
+                )
 
     def test_veto_is_patricks_rule(self):
         for row in self.rows:
@@ -655,7 +1000,9 @@ class ReplayTests(unittest.TestCase):
             chunk = self.by_id[row["pick"]]
             self.assertEqual(
                 gates.patrick(row["question"], chunk, self.chunks, row["vehicle"]),
-                gates_baseline.gate(baseline_text(row["question"], row["vehicle"]), chunk, self.chunks),
+                gates_baseline.gate(
+                    baseline_text(row["question"], row["vehicle"]), chunk, self.chunks
+                ),
                 (row["case"], row["context"], row["pick"]),
             )
 

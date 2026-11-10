@@ -351,7 +351,6 @@ class AnswerChecksTests(unittest.TestCase):
         self.assertIn("number_or_unit_mismatch", check_answer(content, sources))
 
 
-
 REAR = (
     "Tarn sedan | Rear brake pad replacement | 5. Fit new pads and torque\n"
     "Fit the new pads, then refit the caliper. Tighten the rear caliper bracket bolts to 58 ft-lb. "
@@ -361,7 +360,11 @@ REAR = (
 
 def broad(text, source=REAR):
     """One generated block cited by a single span that covers both torque sentences."""
-    start = source.index("Tighten the rear caliper") if "Tighten the rear caliper" in source else 0
+    start = (
+        source.index("Tighten the rear caliper")
+        if "Tighten the rear caliper" in source
+        else 0
+    )
     return [
         {
             "type": "text",
@@ -414,16 +417,40 @@ class NumberBoundTests(unittest.TestCase):
             (battery, "Tighten the hold-down nuts to 6 ft-lb.", hold, {"down"}, True),
             # Asked only "the nuts", neither clause binds: "terminal" and "hold" name them.
             (battery, "Tighten the hold-down nuts to 6 ft-lb.", {"nut"}, set(), False),
-            (battery, "Tighten the terminal nuts to 4 ft-lb.", {"terminal", "nut"}, set(), True),
+            (
+                battery,
+                "Tighten the terminal nuts to 4 ft-lb.",
+                {"terminal", "nut"},
+                set(),
+                True,
+            ),
             (alternator, "Tighten the upper bolt to 32 ft-lb.", {"bolt"}, set(), False),
             # Asked only "the bolt", the upper bolt's value does not bind: "upper" names it.
             (alternator, "Tighten the upper bolt to 18 ft-lb.", {"bolt"}, set(), False),
-            (alternator, "Tighten the upper bolt to 18 ft-lb.", {"upper", "bolt"}, set(), True),
+            (
+                alternator,
+                "Tighten the upper bolt to 18 ft-lb.",
+                {"upper", "bolt"},
+                set(),
+                True,
+            ),
             (alternator, "Tighten the lower bolt to 32 ft-lb.", {"bolt"}, set(), False),
-            (alternator, "Tighten the lower bolt to 32 ft-lb.", {"lower", "bolt"}, set(), True),
+            (
+                alternator,
+                "Tighten the lower bolt to 32 ft-lb.",
+                {"lower", "bolt"},
+                set(),
+                True,
+            ),
             # An answer that drops the modifier or says "them" still binds to the asked part's
             # own clause: "what's the torque on the terminal nuts" is 4, never the hold-down 6.
-            (battery, "Tighten the nuts to 6 ft-lb.", {"terminal", "nut"}, set(), False),
+            (
+                battery,
+                "Tighten the nuts to 6 ft-lb.",
+                {"terminal", "nut"},
+                set(),
+                False,
+            ),
             (battery, "Tighten them to 6 ft-lb.", {"terminal", "nut"}, set(), False),
             (battery, "Tighten them to 4 ft-lb.", {"terminal", "nut"}, set(), True),
             # "how tight do the hold-down nuts go": the question's modifiers reach the check.
@@ -431,7 +458,13 @@ class NumberBoundTests(unittest.TestCase):
             (battery, "Tighten them to 4 ft-lb.", hold, {"down"}, False),
             (battery, "Tighten them to 6 ft-lb.", hold, {"down"}, True),
             # "what's the torque on the upper bolt": 32 is the lower bolt.
-            (alternator, "Tighten the bolt to 32 ft-lb.", {"upper", "bolt"}, set(), False),
+            (
+                alternator,
+                "Tighten the bolt to 32 ft-lb.",
+                {"upper", "bolt"},
+                set(),
+                False,
+            ),
             (alternator, "Torque it to 32 ft-lb.", {"upper", "bolt"}, set(), False),
             (alternator, "Torque it to 18 ft-lb.", {"upper", "bolt"}, set(), True),
         ):
@@ -443,7 +476,8 @@ class NumberBoundTests(unittest.TestCase):
                 )
                 self.assertEqual(check_answer(content, sources), [])
                 self.assertEqual(
-                    checks.number_bound(content, sources, parts, modifiers=modifiers), ok
+                    checks.number_bound(content, sources, parts, modifiers=modifiers),
+                    ok,
                 )
 
     def test_socket_size_is_not_a_bolt_spec(self):
@@ -464,6 +498,34 @@ class NumberBoundTests(unittest.TestCase):
                 )
                 self.assertEqual(check_answer(content, sources), [])
                 self.assertFalse(checks.number_bound(content, sources, self.PARTS))
+
+    def test_clauses_follow_the_gates_splitter(self):
+        # "and" between two verb phrases still cuts: the crush washer cannot take the drain plug's
+        # torque from the same sentence. An "and" inside a noun phrase ("oil and filter change")
+        # does not cut, so the whole phrase stays with its value.
+        source = (
+            "Tarn sedan | Engine oil and filter change | 2. Drain\n"
+            "Fit a new crush washer and tighten the drain plug to 30 ft-lb."
+        )
+        start = source.index("Fit")
+        for text, parts, modifiers, ok in (
+            ("Tighten the crush washer to 30 ft-lb.", {"washer"}, {"crush"}, False),
+            ("Tighten the drain plug to 30 ft-lb.", {"plug"}, {"drain"}, True),
+        ):
+            with self.subTest(text=text):
+                content, sources = broad(text, source=source)
+                content[0]["citations"][0].update(
+                    start_char_index=start, cited_text=source[start:]
+                )
+                self.assertEqual(check_answer(content, sources), [])
+                self.assertEqual(
+                    checks.number_bound(content, sources, parts, modifiers=modifiers),
+                    ok,
+                )
+        sentence = (
+            "An engine oil and filter change on the Tarn sedan takes about 30 minutes."
+        )
+        self.assertEqual(checks._clauses(sentence, 7), [(7, 7 + len(sentence))])
 
     def test_right_value_beside_its_part_passes(self):
         content, sources = broad("Tighten the rear caliper bracket bolts to 58 ft-lb.")

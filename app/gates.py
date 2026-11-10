@@ -35,6 +35,22 @@ The rule, in order:
    and a picked chunk that gives the asked fastener two values the question does not choose
    between is `ambiguous_job`, never ok.
    A pick without such a span is `context_mismatch`.
+   Three structural backstops sit under the lexical rules:
+   - **A hazard never answers a numeric request.** A hazard's numbers ("let old filters drain
+     for twelve hours") are never a spec, capacity, torque or duration; a numeric request binds
+     step, task and background chunks only.
+   - **"go", "goes" and "pour" are disposal words only with a disposal cue** (old, used, waste,
+     dispose, recycle, drum, jug, pallet, "where … go"), and a disposal span marks its item as
+     waste too ("Pour used oil into the labelled used-oil tank"). Without a cue the question asks
+     about a fill or a level: "go to" and "goes to" ask for a value ("what does the drain plug go
+     to", "what does the coolant level go to"), and a hazard is never the pick.
+   - **A whole-job duration comes from the job's overview.** A request that names the job
+     ("how long does the oil change take", "what does the oil change take") binds a duration in a
+     task chunk only; a step's "two to three minutes" never answers it. A bare spec question that
+     names no job binds no duration at all. For this the clause splitter keeps an "and" that joins
+     two vocabulary nouns ("an engine oil and filter change") inside one clause.
+   A question that names a job ("change the battery", "walk me through…") and asks for no number
+   binds only the job's own document, whose title names every requested part.
 4. Hazard picks are quoted word for word and skip step 5, as in Patrick's pipeline; a request
    for the job's steps (the pipeline's whole-job trigger) never binds a hazard, which is quoted
    alone.
@@ -73,10 +89,29 @@ WHOLE_JOB = frozenset(
 PLAIN = frozenset({"new", "old"})
 # The pipeline's own whole-job trigger: such a request is answered with the job's steps.
 WHOLE_JOB_REQUEST = re.compile(
-    r"walk\s+me\s+through|from\s+start|steps|procedure|how\b.*\b(?:replace|change|install)\b", re.I
+    r"walk\s+me\s+through|from\s+start|steps|procedure|how\b.*\b(?:replace|change|install)\b",
+    re.I,
 )
 FASTENERS = frozenset({"bolt", "nut"})
 ATTRIBUTE_SKIP = frozenset({"kind", "type", "sort"})
+# Words that mark a thing as waste. A disposal request says one of these, or "where ... go", and so
+# does the span that answers it ("Pour used oil into the labelled used-oil tank").
+WASTE_WORDS = frozenset(
+    "old used waste wastes recycle recycles recycled recycling trash dump dumps dumped dumping "
+    "throw throws threw thrown".split()
+)
+DISPOSAL_CUES = WASTE_WORDS | frozenset(
+    "dispose disposes disposed disposing disposal drum drums jug jugs pallet pallets".split()
+)
+WHERE_GO = re.compile(r"\bwhere\b.*\b(?:go|goes|went)\b")
+# The operation group in the vocabulary that lists this word is the disposal group.
+DISPOSAL_MARK = "disposal"
+# Words that name a job rather than one of its steps ("change the battery", "the oil change").
+# Past participles are left out: "why is the crush washer replaced" names a part, not the job.
+JOB_WORDS = frozenset(
+    "change changes changing replace replaces replacing replacement install installs installing "
+    "installation swap swaps swapping service job".split()
+)
 
 # Numeric requests: single words and two-word phrases, each naming the quantity kinds it asks for.
 KIND_WORDS = {
@@ -133,10 +168,17 @@ KIND_PHRASES = {
 }
 # Units said after "how many", one or two words, and the kind each names.
 UNIT_KINDS = {
-    ("foot", "pounds"): "torque", ("foot", "pound"): "torque", ("ft", "lb"): "torque",
-    ("ft", "lbs"): "torque", ("newton", "meters"): "torque", ("newton", "metres"): "torque",
+    ("foot", "pounds"): "torque",
+    ("foot", "pound"): "torque",
+    ("ft", "lb"): "torque",
+    ("ft", "lbs"): "torque",
+    ("newton", "meters"): "torque",
+    ("newton", "metres"): "torque",
     ("nm",): "torque",
-    **{(u,): "volume" for u in "quart quarts litre litres liter liters gallon gallons".split()},
+    **{
+        (u,): "volume"
+        for u in "quart quarts litre litres liter liters gallon gallons".split()
+    },
     **{(u,): "length" for u in "mm millimeters millimetres".split()},
     **{(u,): "time" for u in "minute minutes hour hours second seconds".split()},
     **{(u,): "voltage" for u in "volt volts".split()},
@@ -147,14 +189,27 @@ UNIT_KINDS = {
 }
 # Words and phrases that ask for a specification without naming its kind: any measured value
 # binds (a socket size does not; a size is asked for by name).
-SPECIFIED = frozenset({"torque", "volume", "length", "time", "distance", "voltage", "weight", "temperature", "interval"})
+SPECIFIED = frozenset(
+    {
+        "torque",
+        "volume",
+        "length",
+        "time",
+        "distance",
+        "voltage",
+        "weight",
+        "temperature",
+        "interval",
+    }
+)
 SPEC_WORDS = frozenset(
     "spec specs specification specifications setting settings value values rating rated "
     "take takes number numbers".split()
 )
-SPEC_PHRASES = frozenset(
-    {("set", "to"), ("torqued", "to"), ("go", "to"), ("goes", "to"), ("be", "at")}
-)
+SPEC_PHRASES = frozenset({("set", "to"), ("torqued", "to"), ("be", "at")})
+# "go to" and "goes to" ask for a value only in the fill or level sense: "what does the drain plug
+# go to", not "where does the old oil go to".
+FILL_PHRASES = frozenset({("go", "to"), ("goes", "to")})
 TRIGGERS = (
     frozenset(KIND_WORDS)
     | SPEC_WORDS
@@ -189,6 +244,7 @@ LENGTH_CUES = frozenset(
     "thickness thick thin diameter minimum maximum less left measure wear worn deep depth wide".split()
 )
 CLAUSE = re.compile(r",\s*|;\s*|\s+(?:and|then|or)\s+(?=[a-z])")
+WORD = re.compile(r"[a-z0-9]+")
 
 
 @dataclass(frozen=True)
@@ -281,10 +337,42 @@ class Quantity:
     clause: str
 
 
+def clause_spans(text: str, vocab: Vocab | None = None) -> list[tuple[int, int]]:
+    """(start, end) of each clause of a sentence.
+
+    Cut at commas and semicolons, and at "and", "then" or "or" between two words, except an "and"
+    or "or" that joins two vocabulary nouns into one phrase ("an engine oil and filter change",
+    "coolant or brake fluid"): that conjunction is inside a noun phrase, so both nouns stay in the
+    clause with the value. "ft-lb and the hold-down nuts" still cuts, since "lb" is no noun.
+    """
+    vocab = VOCAB if vocab is None else vocab
+    lower = text.lower()
+    bounds, start = [], 0
+    for m in CLAUSE.finditer(lower):
+        if m.group().strip() in ("and", "or"):
+            before = WORD.findall(lower[start : m.start()])
+            after = WORD.match(lower, m.end())
+            if (
+                before
+                and after
+                and fold(before[-1], vocab) in vocab.words
+                and fold(after.group(), vocab) in vocab.words
+            ):
+                continue
+        bounds.append((start, m.start()))
+        start = m.end()
+    bounds.append((start, len(text)))
+    return bounds
+
+
+def clauses(text: str, vocab: Vocab | None = None) -> list[str]:
+    return [text[a:b] for a, b in clause_spans(text, vocab)]
+
+
 def quantities(span: str) -> list[Quantity]:
     """Every value with a unit, or authored count, in a span, with the clause that holds it."""
     found = []
-    for clause in CLAUSE.split(span.lower()):
+    for clause in clauses(span.lower()):
         cue = bool(set(re.findall(r"[a-z]+", clause)) & LENGTH_CUES)
         taken = []
         for m in MEASURED.finditer(clause):
@@ -315,9 +403,20 @@ class Request:
     literal: frozenset  # modifiers and the "what X" word: must be in the span itself
     kinds: frozenset
     named: frozenset  # vehicles said in the question, lower case
-    operations: frozenset = frozenset()  # raw words of every operation the question says
-    why: bool = False  # a "why" question: answered by background or a hazard, never a step
-    whole_job: bool = False  # the pipeline's whole-job trigger: a hazard alone does not answer it
+    # Raw words of every operation the question says.
+    operations: frozenset = frozenset()
+    # A "why" question: answered by background or a hazard, never a step.
+    why: bool = False
+    # The pipeline's whole-job trigger: a hazard alone does not answer it.
+    whole_job: bool = False
+    # A disposal word with a disposal cue: the answering span marks its item as waste.
+    disposal: bool = False
+    # A disposal word without a cue: a fill or level, never answered by a hazard.
+    fill: bool = False
+    # Named no quantity kind; made numeric by a spec word or "go to".
+    widened: bool = False
+    # Names the job ("the oil change", "replace the battery"): its duration is in the overview.
+    job: bool = False
 
 
 def _vehicle_names(chunks):
@@ -364,26 +463,52 @@ def request(text: str, chunks, vocab: Vocab) -> Request:
     # "how many foot pounds", "how many quarts": the unit names the kind; it is not a count.
     for i in range(len(raw) - 2):
         if (raw[i], raw[i + 1]) == ("how", "many"):
-            unit = UNIT_KINDS.get(tuple(raw[i + 2 : i + 4])) or UNIT_KINDS.get((raw[i + 2],))
+            unit = UNIT_KINDS.get(tuple(raw[i + 2 : i + 4])) or UNIT_KINDS.get(
+                (raw[i + 2],)
+            )
             if unit:
                 kinds = (kinds - {"count"}) | {unit}
-    # When in doubt a request is numeric: a question that names no quantity kind but asks for a
-    # spec, what a part takes or is set to, or "what are the <part>", binds any measured value.
-    # These never widen a request that already names its kind.
-    operations = frozenset().union(*(g for g in vocab.operations if g & set(raw)))
-    # A question that names an operation ("take it off", "hang", "loosen") asks how, not how
-    # much: it is never widened, and keeps its operation binding.
+    said = set(raw)
+    groups = [g for g in vocab.operations if g & said]
+    operations = frozenset().union(*groups) if groups else frozenset()
+    # "go", "goes" and "pour" are disposal words only with a disposal cue ("where does the old oil
+    # go"). Said without one they are fill or level words: the question is numeric when it asks
+    # for a value, and a hazard never answers it.
+    disposal_group = next(
+        (g for g in vocab.operations if DISPOSAL_MARK in g), frozenset()
+    )
+    cued = bool(said & DISPOSAL_CUES) or bool(WHERE_GO.search(text.lower()))
+    disposal = disposal_group in groups and cued
+    fill = disposal_group in groups and not cued
+    # The operations that keep a weak value word plain: "what do i take the filter off with" asks
+    # how, not how much. Fill words are not among them.
+    blocking = operations - disposal_group if fill else operations
     spec = present & SPEC_WORDS
-    if {"off", "out"} & set(raw):
+    if {"off", "out"} & said:
         spec -= {"take", "takes"}
-    if not kinds and not operations:
-        doubt = bool(spec) or any((a, b) in SPEC_PHRASES for a, b in zip(raw, raw[1:]))
-        for i in range(len(raw) - 1):
-            if raw[i] == "what" and raw[i + 1] in ("are", "is", "s"):
-                rest = [t for t in tokens[i + 2 :] if t is not None and t not in SIDES]
-                doubt |= bool(rest) and rest[0] in parts
+    # When in doubt a request is numeric. A spec word (spec, setting, value, rating, number) or
+    # "set to" asks for a number whatever else the question says, and so does "go to" in the fill
+    # sense. "take" and "what are the <part>" are weaker: they count only when the question
+    # names no operation. None of these widens a request that already names its kind.
+    widened = False
+    if not kinds:
+        pairs = set(zip(raw, raw[1:]))
+        doubt = bool(spec - {"take", "takes"}) or bool(pairs & SPEC_PHRASES)
+        doubt |= fill and bool(pairs & FILL_PHRASES)
+        if not blocking:
+            doubt |= bool(spec)
+            for i in range(len(raw) - 1):
+                if raw[i] == "what" and raw[i + 1] in ("are", "is", "s"):
+                    # "what is the <part>", with any side or modifier before the part.
+                    rest = [
+                        t
+                        for t in tokens[i + 2 :]
+                        if t is not None and t not in SIDES and t not in literal
+                    ]
+                    doubt |= bool(rest) and rest[0] in parts
         if doubt:
             kinds = set(SPECIFIED)
+            widened = True
     named = {
         v
         for v in VEHICLE_PATTERN.findall(text.lower())
@@ -399,6 +524,10 @@ def request(text: str, chunks, vocab: Vocab) -> Request:
         operations,
         bool(raw) and raw[0] == "why",
         bool(WHOLE_JOB_REQUEST.search(text)),
+        disposal,
+        fill,
+        widened,
+        bool(said & JOB_WORDS),
     )
 
 
@@ -462,7 +591,34 @@ def _sides(span: str, parts, vocab) -> set[str]:
     }
 
 
-def _qualifies(chunk, req: Request, parts, literal, parts_vocab, vocab, scoped=False) -> bool:
+def _hazard_blocked(chunk, req: Request) -> bool:
+    """A hazard never answers a numeric or a fill request.
+
+    A hazard's numbers ("let old filters drain for twelve hours") are never a spec, capacity, torque
+    or duration, and without a disposal cue its "pour" or "go" is not the asked fill: such a request
+    binds step, task and background chunks only.
+    """
+    return chunk["type"] == "hazard" and bool(req.kinds or req.fill)
+
+
+def _kinds_for(req: Request, chunk) -> frozenset:
+    """The quantity kinds this chunk may answer.
+
+    A duration is evidence when the question asks for one ("how long") or names the job ("what
+    does the oil change take"), never for a bare spec question; and a job's duration sits in its
+    overview, so a step's "two to three minutes" never answers "how long does the oil change take".
+    """
+    kinds = set(req.kinds)
+    if "time" in kinds and (
+        (req.widened and not req.job) or (req.job and chunk["type"] != "task")
+    ):
+        kinds.discard("time")
+    return frozenset(kinds)
+
+
+def _qualifies(
+    chunk, req: Request, parts, literal, parts_vocab, vocab, scoped=False
+) -> bool:
     """Does one body sentence of the chunk bind the request?
 
     `scoped` lets a same-job document on another vehicle or side compete on its title alone for
@@ -471,13 +627,23 @@ def _qualifies(chunk, req: Request, parts, literal, parts_vocab, vocab, scoped=F
     title = words(chunk["title"], vocab)
     if req.why and chunk["type"] not in ("train", "hazard"):
         return False
+    kinds = _kinds_for(req, chunk)
+    if req.kinds and not kinds:
+        return False
     if not (parts | req.sides) <= words(jev.passage_text(chunk), vocab):
+        return False
+    # A question that names a job and asks for no number is answered by the job's own document.
+    if (req.job or req.whole_job) and not req.kinds and not parts <= title:
         return False
     for span in spans(chunk["body"]):
         held = words(span, vocab)
         if req.operations and not req.kinds:
             # The operation binds beside a part the span itself says.
-            if not req.operations & set(re.findall(r"[a-z0-9]+", span.lower())):
+            raw_span = set(WORD.findall(span.lower()))
+            if not req.operations & raw_span:
+                continue
+            # A disposal span marks its item as waste: "Pour used oil into the used-oil tank".
+            if req.disposal and not raw_span & WASTE_WORDS:
                 continue
             if not (parts & held or scoped):
                 continue
@@ -485,12 +651,14 @@ def _qualifies(chunk, req: Request, parts, literal, parts_vocab, vocab, scoped=F
         scope = held if req.kinds else held | title
         if not literal <= held or not parts <= scope:
             continue
-        if req.sides and not req.sides <= (_sides(span, parts, vocab) or (title & SIDES)):
+        if req.sides and not req.sides <= (
+            _sides(span, parts, vocab) or (title & SIDES)
+        ):
             continue
         if req.kinds:
             # The value's own clause names every requested part and modifier.
             if any(
-                q.kind in req.kinds
+                q.kind in kinds
                 and parts <= _counted(q.clause, parts, parts_vocab, vocab)
                 and literal <= words(q.clause, vocab)
                 for q in quantities(span)
@@ -535,6 +703,8 @@ def _rule(text, chunk, chunks, vocab, vehicle) -> GateResult:
     # A number for "the bolts" or "the nuts" alone: the question does not say which.
     if req.kinds and req.parts <= FASTENERS and not req.literal:
         return refused
+    if _hazard_blocked(chunk, req):
+        return refused
     if not _qualifies(chunk, req, req.parts, req.literal, parts_vocab, vocab):
         return refused
     if chunk["type"] == "hazard":
@@ -561,7 +731,9 @@ def _rule(text, chunk, chunks, vocab, vehicle) -> GateResult:
             said = set(
                 re.findall(
                     r"[a-z0-9]+",
-                    " ".join(c["body"].lower() for c in doc_chunks if c["type"] != "hazard"),
+                    " ".join(
+                        c["body"].lower() for c in doc_chunks if c["type"] != "hazard"
+                    ),
                 )
             )
             if not req.operations & said:
@@ -600,9 +772,9 @@ def _values_inside(chunk, req: Request, parts_vocab, vocab) -> int:
             if q.kind not in req.kinds or not fasteners & words(q.clause, vocab):
                 continue
             loose.add((q.value, q.unit))
-            if req.parts <= _counted(q.clause, req.parts, parts_vocab, vocab) and req.literal <= words(
-                q.clause, vocab
-            ):
+            if req.parts <= _counted(
+                q.clause, req.parts, parts_vocab, vocab
+            ) and req.literal <= words(q.clause, vocab):
                 strict.add((q.value, q.unit))
     selector = (req.parts - FASTENERS) or req.literal
     if len(loose) > 1 and (not selector or len(strict) != 1):
@@ -621,11 +793,17 @@ _PATRICK_PARTS = frozenset(
 
 def _patrick_context(text, chunk, chunks) -> bool:
     asked = set(retrieve.terms(text))
-    if not asked & (_PATRICK_PARTS | SIDES) <= set(retrieve.terms(jev.passage_text(chunk))):
+    if not asked & (_PATRICK_PARTS | SIDES) <= set(
+        retrieve.terms(jev.passage_text(chunk))
+    ):
         return False
     vehicle = chunk["vehicle"].lower()
     generic = vehicle == "all vehicles"
-    named = [v for v in VEHICLE_PATTERN.findall(text.lower()) if v.split()[0] not in retrieve.STOPWORDS]
+    named = [
+        v
+        for v in VEHICLE_PATTERN.findall(text.lower())
+        if v.split()[0] not in retrieve.STOPWORDS
+    ]
     if not generic and named and any(v != vehicle for v in named):
         return False
     return generic or not any(
@@ -637,7 +815,9 @@ def _patrick_context(text, chunk, chunks) -> bool:
     )
 
 
-def patrick(text: str, chunk: dict, chunks: list[dict], vehicle: str | None = None) -> str:
+def patrick(
+    text: str, chunk: dict, chunks: list[dict], vehicle: str | None = None
+) -> str:
     """Patrick's reason for a pick ("ok" when his gates pass it); a chip is said aloud for him."""
     if vehicle is not None:
         text = f"{text} on the {vehicle.lower()}"
@@ -653,7 +833,11 @@ def patrick(text: str, chunk: dict, chunks: list[dict], vehicle: str | None = No
         and _patrick_context(text, c, chunks)
         and targets <= set(retrieve.terms(jev.passage_text(c)))
     }
-    return "ok" if len(docs) <= 1 and (not docs or chunk["doc"] in docs) else "ambiguous_job"
+    return (
+        "ok"
+        if len(docs) <= 1 and (not docs or chunk["doc"] in docs)
+        else "ambiguous_job"
+    )
 
 
 def check(

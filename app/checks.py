@@ -169,12 +169,7 @@ def _clauses(text: str, offset: int = 0) -> list[tuple[int, int]]:
     """Clause spans of a sentence, cut where the context gates cut them."""
     from app import gates
 
-    bounds, start = [], 0
-    for m in gates.CLAUSE.finditer(text.lower()):
-        bounds.append((offset + start, offset + m.start()))
-        start = m.end()
-    bounds.append((offset + start, offset + len(text)))
-    return bounds
+    return [(offset + a, offset + b) for a, b in gates.clause_spans(text)]
 
 
 def number_bound(
@@ -222,7 +217,9 @@ def number_bound(
                     continue
                 for ca, cb in _clauses(sentence, a):
                     clause = source[ca:cb]
-                    if not parts <= gates._counted(clause.lower(), parts, parts_vocab, vocab):
+                    if not parts <= gates._counted(
+                        clause.lower(), parts, parts_vocab, vocab
+                    ):
                         continue
                     if not (said | modifiers) <= gates.words(clause):
                         continue
@@ -233,7 +230,10 @@ def number_bound(
                             and c["start_char_index"] <= m.start("atom")
                             and m.end("atom") <= c["end_char_index"]
                             and m.group("atom") == quantity.group("atom")
-                            and (not unit or (m.group("unit") or "").strip().lower() == unit)
+                            and (
+                                not unit
+                                or (m.group("unit") or "").strip().lower() == unit
+                            )
                         ):
                             return True
         return False
