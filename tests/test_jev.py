@@ -249,10 +249,15 @@ class Validate(unittest.TestCase):
                 self.check()
 
     def test_malformed_probabilities_raise_invalid(self):
-        for bad in (None, [], "x", {"high": "a"}):
+        for bad in (None, [], "x"):
             self.answers["type"]["probabilities"] = bad
             with self.assertRaises(jev.Invalid, msg=repr(bad)):
                 self.check()
+        # Right keys, non-numeric value: must fail on the numeric check.
+        options = list(self.request["questions"]["type"]["criteria"])
+        self.answers["type"]["probabilities"] = dict.fromkeys(options, "a")
+        with self.assertRaisesRegex(jev.Invalid, "not a number"):
+            self.check()
 
     def test_probabilities_must_cover_exactly_the_options(self):
         self.answers["passage"]["probabilities"].pop("none")

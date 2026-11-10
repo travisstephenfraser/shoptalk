@@ -528,9 +528,10 @@ class Pipeline:
             # Shared with service cancellation: once this lock is held, final
             # result and the one metadata row commit before cancel can acknowledge.
             with self.finalization_lock:
-                if response.verdict == "ERROR" or cancel.is_set() or time.monotonic() >= budget.deadline:
+                stopped = cancel.is_set() or time.monotonic() >= budget.deadline
+                if response.verdict == "ERROR" or stopped:
                     response.severity = "high"  # fail closed on any error path
-                if cancel.is_set() or time.monotonic() >= budget.deadline:
+                if stopped:
                     response.verdict = "ERROR"
                     response.answer = ""
                     response.sources = []

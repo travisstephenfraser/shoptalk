@@ -388,28 +388,27 @@ class PipelineTests(unittest.TestCase):
                 (Path(__file__).resolve().parent.parent / "prompts/ask-v2.json").read_bytes()
             ).hexdigest(),
         )
-        data = self.root / "sidecar"
-        jev_fake, claude_fake = FakeJev(), FakeClaude()
-        jev_fake.kind, jev_fake.pick = "hazard", "Warning"
-        # The sidecar composition: RealServices builds its own Pipeline from Settings.
-        services = RealServices(
-            settings,
-            data,
-            None,
-            pipeline=Pipeline(
-                settings, data, corpus_dir=self.corpus,
-                clients=lambda: (jev_fake, claude_fake),
-            ),
-            transcriber=object(),
-        )
-        self.assert_sends_severity(services.pipeline, jev_fake, services.ask)
+        # The sidecar composition, as __main__ builds it: RealServices(settings, data_dir,
+        # model_path) constructs its own Pipeline over the bundled corpus; only the Jev client
+        # factory is replaced by a fake.
+        jev_fake = FakeJev()
+        with patch("app.pipeline.make_jev_client", return_value=jev_fake):
+            services = RealServices(
+                settings, self.root / "sidecar", None, transcriber=object()
+            )
+            self.assertIsNone(services.pipeline.clients)
+            self.assert_sends_severity(
+                services.pipeline, jev_fake, services.ask,
+                "rear brake pad bracket torque",
+            )
 
-    def assert_sends_severity(self, pipeline, fake, ask):
+    def assert_sends_severity(self, pipeline, fake, ask, text):
         result = ask(
-            "rear brake warning on the Tarn sedan",
+            text,
             request_id=str(uuid4()),
             cancel=threading.Event(),
         )
+        self.assertTrue(fake.calls, "no Jev request was sent")
         self.assertEqual(result.severity, "medium")
         request = fake.calls[0]
         self.assertEqual(
