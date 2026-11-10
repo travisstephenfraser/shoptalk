@@ -278,7 +278,7 @@ describe("AudioRecorder", () => {
 /** Per-call fakes, so a stale start's resources are distinguishable from a newer start's. */
 function multiHarness() {
   type Fake = ReturnType<typeof makeOne>;
-  function makeOne(deferWorklet: boolean) {
+  function makeOne(deferWorklet: boolean, deferResume: boolean) {
     const track = { stop: vi.fn() };
     const stream = { getTracks: () => [track] } as unknown as MediaStream;
     const port: { onmessage: ((e: { data: Float32Array }) => void) | null } = { onmessage: null };
@@ -286,14 +286,16 @@ function multiHarness() {
     const source = { connect: vi.fn(), disconnect: vi.fn() };
     let finishWorklet!: () => void;
     const worklet = deferWorklet ? new Promise<void>((r) => (finishWorklet = r)) : Promise.resolve();
+    let finishResume!: () => void;
+    const resumed = deferResume ? new Promise<void>((r) => (finishResume = r)) : Promise.resolve();
     const ctx = {
       sampleRate: 16000,
       close: vi.fn(async () => {}),
-      resume: vi.fn(async () => {}),
+      resume: vi.fn(() => resumed),
       createMediaStreamSource: vi.fn(() => source),
       audioWorklet: { addModule: vi.fn(() => worklet) },
     };
-    return { track, stream, node, ctx, finishWorklet: () => finishWorklet() };
+    return { track, stream, node, ctx, finishWorklet: () => finishWorklet(), finishResume: () => finishResume() };
   }
   const made: Fake[] = [];
   const deps: RecorderDeps = {
@@ -302,8 +304,8 @@ function multiHarness() {
     createNode: vi.fn(() => made[made.length - 1].node as unknown as AudioWorkletNode),
     workletUrl: "pcm-worklet.js",
   };
-  const next = (deferWorklet = false) => {
-    const f = makeOne(deferWorklet);
+  const next = (deferWorklet = false, deferResume = false) => {
+    const f = makeOne(deferWorklet, deferResume);
     made.push(f);
     return f;
   };
@@ -318,6 +320,8 @@ describe("AudioRecorder restarts", () => {
     const startedA = rec.start(() => {});
     await vi.waitFor(() => expect(a.ctx.audioWorklet.addModule).toHaveBeenCalled());
     rec.discard();
+    expect(a.track.stop).toHaveBeenCalledTimes(1); // released at discard, not when the worklet settles
+    expect(a.ctx.close).toHaveBeenCalledTimes(1);
     const b = h.next();
     await rec.start(() => {});
     a.finishWorklet();
@@ -348,11 +352,51 @@ describe("AudioRecorder restarts", () => {
     const started = rec.start(() => {});
     await vi.waitFor(() => expect(a.ctx.audioWorklet.addModule).toHaveBeenCalled());
     await expect(rec.stop()).rejects.toBeInstanceOf(AudioError);
+    // the mic is released by stop() itself, before the stalled worklet settles
+    expect(a.track.stop).toHaveBeenCalledTimes(1);
+    expect(a.ctx.close).toHaveBeenCalledTimes(1);
     a.finishWorklet();
     await expect(started).rejects.toBeInstanceOf(AudioError);
-    expect(a.track.stop).toHaveBeenCalled();
-    expect(a.ctx.close).toHaveBeenCalled();
+    expect(a.track.stop).toHaveBeenCalledTimes(1);
+    expect(a.ctx.close).toHaveBeenCalledTimes(1);
     expect(h.deps.createNode).not.toHaveBeenCalled();
+  });
+
+  it("discard() while the worklet loads releases the mic at once", async () => {
+    const h = multiHarness();
+    const rec = new AudioRecorder(h.deps);
+    const a = h.next(true);
+    const started = rec.start(() => {});
+    await vi.waitFor(() => expect(a.ctx.audioWorklet.addModule).toHaveBeenCalled());
+    rec.discard();
+    expect(a.track.stop).toHaveBeenCalledTimes(1);
+    expect(a.ctx.close).toHaveBeenCalledTimes(1);
+    a.finishWorklet();
+    await expect(started).rejects.toMatchObject({ reason: "cancelled" });
+    expect(a.track.stop).toHaveBeenCalledTimes(1);
+    expect(h.deps.createNode).not.toHaveBeenCalled();
+  });
+
+  it("discard() while the context resumes releases the mic and node at once; the late start touches nothing newer", async () => {
+    const h = multiHarness();
+    const rec = new AudioRecorder(h.deps);
+    const a = h.next(false, true);
+    const startedA = rec.start(() => {});
+    await vi.waitFor(() => expect(a.ctx.resume).toHaveBeenCalled());
+    rec.discard();
+    expect(a.track.stop).toHaveBeenCalledTimes(1);
+    expect(a.ctx.close).toHaveBeenCalledTimes(1);
+    expect(a.node.port.onmessage).toBeNull();
+    expect(a.node.disconnect).toHaveBeenCalled();
+    const b = h.next();
+    await rec.start(() => {});
+    a.finishResume();
+    await expect(startedA).rejects.toMatchObject({ reason: "cancelled" });
+    expect(a.track.stop).toHaveBeenCalledTimes(1);
+    expect(b.track.stop).not.toHaveBeenCalled();
+    expect(b.ctx.close).not.toHaveBeenCalled();
+    b.node.port.onmessage!({ data: tone(1600) });
+    expect(validateWav(new Uint8Array(await (await rec.stop()).arrayBuffer())).frames).toBe(1600);
   });
 
   it("errors carry a reason the UI can branch on", async () => {

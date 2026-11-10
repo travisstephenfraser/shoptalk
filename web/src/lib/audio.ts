@@ -120,12 +120,20 @@ function browserDeps(): RecorderDeps {
   };
 }
 
+/** One start's resources, recorded as each is acquired so a discard can release them mid-startup. */
+interface Parts {
+  stream: MediaStream | null;
+  ctx: AudioContext | null;
+  node: AudioWorkletNode | null;
+  source: MediaStreamAudioSourceNode | null;
+}
+
 export class AudioRecorder {
   private deps: RecorderDeps;
-  private stream: MediaStream | null = null;
-  private ctx: AudioContext | null = null;
-  private node: AudioWorkletNode | null = null;
-  private source: MediaStreamAudioSourceNode | null = null;
+  /** The current start's resources, published the moment each is acquired. */
+  private parts: Parts | null = null;
+  /** True once the current start has finished: only then is there a recording to stop. */
+  private ready = false;
   private chunks: Float32Array[] = [];
   private frames = 0; // at the context's rate
   private limitHit = false;
@@ -137,12 +145,15 @@ export class AudioRecorder {
 
   /** Opens the mic and begins capture. `onLimit` fires once at 30 s; `onLevel` gets each chunk's RMS.
    *
-   * Every resource a start opens stays local until that start is still current at the end, so a
-   * stale start (discarded, stopped or restarted while it awaited) cleans up only its own stream and
-   * context and never touches a newer start's. */
+   * Each resource is recorded in this start's own `parts` as soon as it is acquired, so discard(),
+   * stop() or a newer start releases it synchronously, even while this start still awaits the
+   * worklet or the context. A stale start never touches `this.parts`, so it cannot affect a newer
+   * recording; it only throws "cancelled" when its await returns. */
   async start(onLimit: () => void, onLevel?: (rms: number) => void): Promise<void> {
     this.release();
     const mine = ++this.generation;
+    const parts: Parts = { stream: null, ctx: null, node: null, source: null };
+    this.parts = parts;
     const stale = () => mine !== this.generation;
     const cancelled = () => new AudioError("Recording was cancelled.", "cancelled");
     this.chunks = [];
@@ -158,20 +169,18 @@ export class AudioRecorder {
         : new AudioError("Could not open the microphone.", "unavailable");
     }
     if (stale()) {
-      // discarded, stopped or restarted while the permission prompt was open
+      // discarded, stopped or restarted while the permission prompt was open: never published
       stopTracks(stream);
       throw cancelled();
     }
-    let ctx: AudioContext | null = null;
-    let node: AudioWorkletNode | null = null;
-    let source: MediaStreamAudioSourceNode | null = null;
+    parts.stream = stream;
     try {
-      ctx = this.deps.createContext();
+      const ctx = (parts.ctx = this.deps.createContext());
       await ctx.audioWorklet.addModule(String(this.deps.workletUrl));
       if (stale()) throw cancelled();
       const rate = ctx.sampleRate;
-      node = this.deps.createNode(ctx);
-      source = ctx.createMediaStreamSource(stream);
+      const node = (parts.node = this.deps.createNode(ctx));
+      const source = (parts.source = ctx.createMediaStreamSource(stream));
       node.port.onmessage = (e: MessageEvent<Float32Array>) => {
         if (!stale()) this.onChunk(e.data, rate, onLimit, onLevel);
       };
@@ -179,13 +188,12 @@ export class AudioRecorder {
       await ctx.resume();
       if (stale()) throw cancelled();
     } catch (e) {
-      teardown(stream, ctx, node, source); // this start's own resources only
+      // A stale start's parts were already released by whoever made it stale. Otherwise this start
+      // failed while current: release its own parts now.
+      if (!stale()) this.discard();
       throw e instanceof AudioError ? e : new AudioError("Could not start audio capture.", "unavailable");
     }
-    this.stream = stream;
-    this.ctx = ctx;
-    this.node = node;
-    this.source = source;
+    this.ready = true;
   }
 
   private onChunk(data: Float32Array, rate: number, onLimit: () => void, onLevel?: (rms: number) => void) {
@@ -205,7 +213,7 @@ export class AudioRecorder {
 
   /** Ends capture, releases the mic and returns the WAV. */
   async stop(): Promise<Blob> {
-    const ctx = this.ctx;
+    const ctx = this.ready ? this.parts?.ctx : null;
     if (!ctx) {
       // Nothing is recording yet (a start may still await permission or the worklet): discard it,
       // so the mic does not open later with nobody holding it.
@@ -236,8 +244,9 @@ export class AudioRecorder {
   }
 
   private release() {
-    teardown(this.stream, this.ctx, this.node, this.source);
-    this.stream = this.ctx = this.node = this.source = null;
+    if (this.parts) teardown(this.parts);
+    this.parts = null;
+    this.ready = false;
   }
 }
 
@@ -245,13 +254,10 @@ function stopTracks(stream: MediaStream | null) {
   stream?.getTracks().forEach((t) => t.stop());
 }
 
-/** Disconnects and closes exactly the resources it is given. */
-function teardown(
-  stream: MediaStream | null,
-  ctx: AudioContext | null,
-  node: AudioWorkletNode | null,
-  source: MediaStreamAudioSourceNode | null,
-) {
+/** Disconnects and closes exactly the resources it is given, once: each is cleared as it goes. */
+function teardown(parts: Parts) {
+  const { stream, ctx, node, source } = parts;
+  parts.stream = parts.ctx = parts.node = parts.source = null;
   if (node) node.port.onmessage = null;
   try {
     source?.disconnect();
