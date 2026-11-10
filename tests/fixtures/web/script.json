@@ -2,63 +2,118 @@
   "questions": [
     {
       "id": "q-pass-rear-bracket",
-      "text": "what's the torque on the rear caliper bracket bolts"
+      "text": "what's the torque on the rear caliper bracket bolts",
+      "variants": [
+        "What's the torque on the rear caliper bracket bolts?",
+        "What's the torque on the rear caliper bracket bolts.",
+        "What is the torque on the rear caliper bracket bolts?"
+      ]
     },
     {
       "id": "q-pass-front-bracket",
-      "text": "how tight do the front caliper bracket bolts go"
+      "text": "how tight do the front caliper bracket bolts go",
+      "variants": [
+        "How tight do the front caliper bracket bolts go?",
+        "How tight do the front caliper bracket bolts go."
+      ]
     },
     {
       "id": "q-hazard-jack",
-      "text": "can i work under the car on just the jack"
+      "text": "can i work under the car on just the jack",
+      "variants": [
+        "Can I work under the car on just the jack?",
+        "Can I work under the car on just the jack."
+      ]
     },
     {
       "id": "q-steps-rear-pads",
-      "text": "walk me through changing the rear pads"
+      "text": "walk me through changing the rear pads",
+      "variants": [
+        "Walk me through changing the rear pads.",
+        "Walk me through changing the rear pads?"
+      ]
     },
     {
       "id": "q-fail-crush-washer",
-      "text": "why is the crush washer replaced"
+      "text": "why is the crush washer replaced",
+      "variants": [
+        "Why is the crush washer replaced?",
+        "Why is the crush washer replaced."
+      ]
     },
     {
       "id": "q-none-wheel-bearing",
-      "text": "What's the torque on the rear wheel bearing nut?"
+      "text": "What's the torque on the rear wheel bearing nut?",
+      "variants": [
+        "what's the torque on the rear wheel bearing nut",
+        "What's the torque on the rear wheel bearing nut.",
+        "What is the torque on the rear wheel bearing nut?"
+      ]
     },
     {
       "id": "q-none-spark-plugs",
-      "text": "what's the torque for the spark plugs"
+      "text": "what's the torque for the spark plugs",
+      "variants": [
+        "What's the torque for the spark plugs?",
+        "What's the torque for the spark plugs."
+      ]
     },
     {
       "id": "q-chooser-lug-nuts",
-      "text": "what is the lug nut torque"
+      "text": "what is the lug nut torque",
+      "variants": [
+        "What is the lug nut torque?",
+        "What's the lug nut torque?"
+      ]
     }
   ],
   "board_questions": [
     {
       "id": "b-wheel-bearing",
-      "text": "What's the torque on the rear wheel bearing nut?"
+      "text": "What's the torque on the rear wheel bearing nut?",
+      "variants": [
+        "what's the torque on the rear wheel bearing nut",
+        "What's the torque on the rear wheel bearing nut.",
+        "What is the torque on the rear wheel bearing nut?"
+      ]
     },
     {
       "id": "b-wheel-bearing-edited",
-      "text": "What's the torque on the rear wheel bearing nut on the Tarn sedan?"
+      "text": "What's the torque on the rear wheel bearing nut on the Tarn sedan?",
+      "variants": [
+        "What's the torque on the rear wheel bearing nut on the Tarn sedan."
+      ]
     },
     {
       "id": "b-spark-plugs",
-      "text": "what's the torque for the spark plugs"
+      "text": "what's the torque for the spark plugs",
+      "variants": [
+        "What's the torque for the spark plugs?",
+        "What's the torque for the spark plugs."
+      ]
     }
   ],
   "board_replies": [
     {
       "id": "r-never-guess",
-      "text": "Never guess a torque value. Ask the shop foreman before you start."
+      "text": "Never guess a torque value. Ask the shop foreman before you start.",
+      "variants": [
+        "Never guess a torque value, ask the shop foreman before you start."
+      ]
     },
     {
       "id": "r-not-in-docs",
-      "text": "It isn't in our documents. Ask the shop foreman before you start."
+      "text": "It isn't in our documents. Ask the shop foreman before you start.",
+      "variants": [
+        "It's not in our documents. Ask the shop foreman before you start."
+      ]
     },
     {
       "id": "r-lead-confirms",
-      "text": "Agreed. Don't start until the foreman confirms the procedure."
+      "text": "Agreed. Don't start until the foreman confirms the procedure.",
+      "variants": [
+        "Agreed, don't start until the foreman confirms the procedure."
+      ]
     }
   ]
 }

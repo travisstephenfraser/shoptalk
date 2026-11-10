@@ -754,6 +754,11 @@ class SessionTests(WebHarness):
         self.assertEqual(script.status_code, 200)
         self.fixture("script", script.json())
         self.assertIn(IN_SCRIPT, [q["text"] for q in script.json()["questions"]])
+        replies = {r["id"]: r for r in script.json()["board_replies"]}
+        self.assertEqual(
+            replies["r-not-in-docs"]["variants"],
+            ["It's not in our documents. Ask the shop foreman before you start."],
+        )
 
     def test_team_mode_accepts_free_text(self):
         team = TestClient(self.make_app("team"), base_url=BASE)

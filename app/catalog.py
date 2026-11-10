@@ -98,9 +98,14 @@ class Catalog:
         return line.id if line else None
 
     def script(self) -> dict:
-        """The canonical lines a client offers as choices: ids and text, no variants."""
+        """The lines a client offers: each line's id, its canonical text (the choice shown and the
+        text sent) and its approved variants, so the device maps any approved form it hears or
+        is typed to that line. The server still resolves whatever is sent itself."""
         return {
-            kind: [{"id": line.id, "text": line.text} for line in getattr(self, kind)]
+            kind: [
+                {"id": line.id, "text": line.text, "variants": list(line.variants)}
+                for line in getattr(self, kind)
+            ]
             for kind in KINDS
         }
 

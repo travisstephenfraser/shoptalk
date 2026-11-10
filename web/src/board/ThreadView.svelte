@@ -3,13 +3,13 @@
   // lead-approved one first), and a composer whose mic transcribes only.
   import { onDestroy, onMount } from "svelte";
   import { ApiError, type Api } from "../lib/api";
-  import { scriptLine, type OperationRecorder } from "../lib/operation";
-  import type { Answer, DocSummary, Employee, Mode, Note, Thread } from "../lib/types";
+  import type { OperationRecorder } from "../lib/operation";
+  import type { Answer, DocSummary, Employee, Mode, Note, ScriptLine, Thread } from "../lib/types";
   import TooLoud from "../ask/TooLoud.svelte";
   import AnswerCard from "./AnswerCard.svelte";
   import MicButton from "./MicButton.svelte";
   import NoteDialog from "./NoteDialog.svelte";
-  import { BUSY, OFF_SCRIPT, SEVERITY, ago, boardVoice, docTitle, hiddenStopsRecording, markSeen, roleName, severityClass, sortAnswers, voiceNotice } from "./board";
+  import { BUSY, OFF_SCRIPT, SEVERITY, ago, boardVoice, docTitle, hiddenStopsRecording, markSeen, roleName, scriptedLine, severityClass, sortAnswers, voiceNotice } from "./board";
 
   type ThreadApi = Pick<Api, "post" | "answer" | "vote" | "approve" | "addNote" | "removeNote" | "transcribe" | "cancel">;
 
@@ -35,8 +35,8 @@
     postId: number;
     docs: DocSummary[];
     pilot: Mode | null;
-    /** Session mode: the catalog's board replies. */
-    lines: string[];
+    /** Session mode: the catalog's board replies, with their approved variants. */
+    lines: readonly ScriptLine[];
     storage: Storage | null;
     /** The gesture clock (performance.now) for the mic. */
     now?: () => number;
@@ -148,7 +148,7 @@
     if (!text || working || pilot === null || o.phase !== "idle") return;
     let sent = text;
     if (pilot === "session") {
-      const line = scriptLine(text, lines);
+      const line = scriptedLine(text, lines);
       if (line === null) {
         offScript = true;
         return;
@@ -244,8 +244,8 @@
     <div class="off" role="status">
       <p>{OFF_SCRIPT}</p>
       <div class="lines" role="group" aria-label="Scripted lines">
-        {#each lines as line (line)}
-          <button type="button" class="st-chip" class:is-on={draft === line} onclick={() => ((draft = line), (offScript = false), op.dismiss())}>{line}</button>
+        {#each lines as line (line.id)}
+          <button type="button" class="st-chip" class:is-on={draft === line.text} onclick={() => ((draft = line.text), (offScript = false), op.dismiss())}>{line.text}</button>
         {/each}
       </div>
     </div>

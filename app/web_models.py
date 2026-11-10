@@ -94,6 +94,8 @@ class VocabularyResponse(WireModel):
 class ScriptLine(WireModel):
     id: str
     text: str
+    # Approved re-say forms of `text`; the device maps any of them to this line and sends `text`.
+    variants: list[str]
 
 
 class ScriptResponse(WireModel):

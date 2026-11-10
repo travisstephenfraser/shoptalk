@@ -195,7 +195,10 @@ export interface VocabularyResponse {
 }
 export interface ScriptLine {
   id: string;
+  /** The canonical line: the choice shown and the text sent. */
   text: string;
+  /** Approved re-say forms; the device maps any of them to this line. */
+  variants: string[];
 }
 export interface ScriptResponse {
   questions: ScriptLine[];

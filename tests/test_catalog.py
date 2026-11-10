@@ -163,6 +163,26 @@ class CatalogMatchTests(unittest.TestCase):
             self.catalog.match("what's the torque on the rear caliper bracket bolts"),
         )
 
+    def test_script_offers_each_line_with_its_variants(self):
+        # The device maps any approved form to its line, so it needs the variants, not just the
+        # canonical text (the r-not-in-docs variant has a different key from its line).
+        script = self.catalog.script()
+        self.assertEqual(set(script), set(KINDS))
+        for kind in KINDS:
+            lines = getattr(self.catalog, kind)
+            self.assertEqual(
+                script[kind],
+                [{"id": l.id, "text": l.text, "variants": list(l.variants)} for l in lines],
+            )
+        reply = next(r for r in script["board_replies"] if r["id"] == "r-not-in-docs")
+        self.assertIn(
+            "It's not in our documents. Ask the shop foreman before you start.",
+            reply["variants"],
+        )
+        self.assertNotEqual(
+            catalog.normalise(reply["variants"][0]), catalog.normalise(reply["text"])
+        )
+
     def test_kinds_are_separate(self):
         reply = self.catalog.board_replies[0].text
         self.assertIsNone(self.catalog.match(reply))

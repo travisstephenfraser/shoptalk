@@ -5,11 +5,11 @@
   // so a retry of the same draft can't post twice and an edited draft is a new post.
   import { onDestroy, onMount, untrack } from "svelte";
   import { ApiError, type Api } from "../lib/api";
-  import { scriptLine, type OperationRecorder } from "../lib/operation";
-  import type { DocSummary, Employee, Mode, Post } from "../lib/types";
+  import type { OperationRecorder } from "../lib/operation";
+  import type { DocSummary, Employee, Mode, Post, ScriptLine } from "../lib/types";
   import TooLoud from "../ask/TooLoud.svelte";
   import MicButton from "./MicButton.svelte";
-  import { BUSY, OFF_SCRIPT, boardVoice, docTitle, hiddenStopsRecording, roleName, voiceNotice, type Draft } from "./board";
+  import { BUSY, OFF_SCRIPT, boardVoice, docTitle, hiddenStopsRecording, roleName, scriptedLine, voiceNotice, type Draft } from "./board";
 
   let {
     api,
@@ -33,8 +33,8 @@
     docs: DocSummary[];
     /** Null until the mode is known; nothing can be posted before then. */
     pilot: Mode | null;
-    /** Session mode: the catalog's board questions. */
-    lines: string[];
+    /** Session mode: the catalog's board questions, with their approved variants. */
+    lines: readonly ScriptLine[];
     uuid?: () => string;
     now?: () => number;
     onCancel: () => void;
@@ -95,7 +95,7 @@
     if (!question) return;
     let sent = question;
     if (pilot === "session") {
-      const line = scriptLine(question, lines);
+      const line = scriptedLine(question, lines);
       if (line === null) {
         offScript = true;
         return;
@@ -185,8 +185,8 @@
     <div class="off" role="status">
       <p>{OFF_SCRIPT}</p>
       <div class="lines" role="group" aria-label="Scripted lines">
-        {#each lines as line (line)}
-          <button type="button" class="st-chip" class:is-on={text === line} onclick={() => ((text = line), (offScript = false), op.dismiss())}>{line}</button>
+        {#each lines as line (line.id)}
+          <button type="button" class="st-chip" class:is-on={text === line.text} onclick={() => ((text = line.text), (offScript = false), op.dismiss())}>{line.text}</button>
         {/each}
       </div>
     </div>

@@ -1,8 +1,8 @@
 // Pure rules behind the board screens: the badge's last-view record, answer order, note targets,
 // relative times, and the board's transcribe-only voice operation.
 
-import { Operation, scriptLine, type AskContext, type Outcome, type OperationRecorder } from "../lib/operation";
-import type { Answer, CancelResponse, DocSummary, Employee, Post, Severity, WebTranscriptionResponse } from "../lib/types";
+import { Operation, scriptKey, type AskContext, type Outcome, type OperationRecorder } from "../lib/operation";
+import type { Answer, CancelResponse, DocSummary, Employee, Post, ScriptLine, Severity, WebTranscriptionResponse } from "../lib/types";
 
 /** The real OSHA bulletin: never a note target. */
 export const OSHA_DOC = "osha-brake-clutch-asbestos";
@@ -125,13 +125,27 @@ export function ago(iso: string, now: number): string {
 /** The document title for a job id, or the id itself. */
 export const docTitle = (docs: DocSummary[], doc: string) => docs.find((d) => d.doc === doc)?.title ?? doc;
 
+// --- session script -----------------------------------------------------------------------
+
+/** Every approved way to say these lines: each canonical text and its variants. */
+export const sayable = (lines: readonly ScriptLine[]): string[] => lines.flatMap((l) => [l.text, ...l.variants]);
+
+/** The canonical text of the line `text` says, matched against the line or any approved variant
+ * by the device's script rule (`scriptKey`), or null. A variant's key can differ from its line's
+ * ("It's not" for "It isn't"), so matching the canonical text alone would refuse it. */
+export function scriptedLine(text: string, lines: readonly ScriptLine[]): string | null {
+  const key = scriptKey(text);
+  if (key === "") return null;
+  return lines.find((l) => [l.text, ...l.variants].some((said) => scriptKey(said) === key))?.text ?? null;
+}
+
 // --- voice --------------------------------------------------------------------------------
 
 export interface BoardVoiceDeps {
   api: { transcribe(id: string, wav: Blob): Promise<WebTranscriptionResponse>; cancel(id: string): Promise<CancelResponse> };
   recorder: OperationRecorder;
   /** Session mode: the catalog lines this field accepts. Null (team mode) accepts free text. */
-  script: () => readonly string[] | null;
+  script: () => readonly ScriptLine[] | null;
   /** The text to put in the field: the catalog line in session mode, else what was heard. */
   deliver: (text: string) => void;
   uuid?: () => string;
@@ -149,10 +163,14 @@ export function boardVoice(d: BoardVoiceDeps): Operation {
     },
     recorder: d.recorder,
     context: () => ({ vehicle: null, job: null }),
-    script: d.script,
+    // The operation accepts any approved form; the field gets that form's canonical line.
+    script: () => {
+      const lines = d.script();
+      return lines === null ? null : sayable(lines);
+    },
     deliver: (text: string, _c: AskContext) => {
       const lines = d.script();
-      d.deliver(lines === null ? text : (scriptLine(text, lines) ?? text));
+      d.deliver(lines === null ? text : (scriptedLine(text, lines) ?? text));
     },
     uuid: d.uuid,
     now: d.now,

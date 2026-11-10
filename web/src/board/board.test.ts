@@ -151,7 +151,7 @@ function confirm(f: Fake, o: { pilot?: "team" | "session"; question?: string; cl
     props: {
       api: f.api, recorder, employee: JORDAN, docs: DOCS,
       draft: { question: o.question ?? "rear wheel bearing nut torque", vehicle: "Tarn sedan", job: "front-brake-pads" },
-      pilot: o.pilot ?? "team", lines: SCRIPT.board_questions.map((l) => l.text),
+      pilot: o.pilot ?? "team", lines: SCRIPT.board_questions,
       uuid: () => `key-${++n}`, now: () => clock.t, ...handlers,
     },
   });
@@ -252,6 +252,28 @@ describe("confirm", () => {
     const lines = screen.getByRole("group", { name: "Scripted lines" });
     await fireEvent.click(within(lines).getByRole("button", { name: "what's the torque for the spark plugs" }));
     expect(question().value).toBe("what's the torque for the spark plugs");
+  });
+
+  it("session mode: an approved variant whose key differs from its line posts the canonical line, typed or said", async () => {
+    const lines = [{ id: "b-x", text: "It isn't on the lift sheet.", variants: ["It's not on the lift sheet."] }];
+    const f = fakeApi({ mode: "session" });
+    const clock = { t: 0 };
+    render(ConfirmPost, {
+      props: {
+        api: f.api, recorder: fakeRecorder(), employee: JORDAN, docs: DOCS, pilot: "session", lines, now: () => clock.t,
+        draft: { question: "it's not on the lift sheet", vehicle: null, job: null }, onCancel: vi.fn(), onPosted: vi.fn(),
+      },
+    });
+    await flush();
+    await fireEvent.click(postButton());
+    await flush();
+    expect(f.creates[0].req.question).toBe("It isn't on the lift sheet.");
+    f.creates[0].d.reject(new ApiError("internal_error", "x", 500));
+    await flush();
+    await hold("Hold to re-say", clock);
+    f.transcribes[0].resolve(heard("It's not on the lift sheet."));
+    await flush();
+    expect(question().value).toBe("It isn't on the lift sheet.");
   });
 
   it("a server not_in_script refusal shows the same message", async () => {
@@ -456,7 +478,7 @@ function threadView(f: Fake, o: { employee?: Employee; pilot?: "team" | "session
   const r = render(ThreadView, {
     props: {
       api: f.api, recorder, employee: o.employee ?? JORDAN, postId: 1, docs: DOCS,
-      pilot: o.pilot ?? "team", lines: SCRIPT.board_replies.map((l) => l.text),
+      pilot: o.pilot ?? "team", lines: SCRIPT.board_replies,
       storage: o.storage ?? memStorage(), now: () => clock.t, clockNow: () => NOW, uuid: () => crypto.randomUUID(), ...handlers,
     },
   });
@@ -1173,6 +1195,43 @@ describe("app shell", () => {
     late.reject(new ApiError("unauthorized", "Sign in as a person on the roster.", 401));
     await flush();
     expect(s.session.get().employee).toEqual(DANA);
+  });
+
+  const CANONICAL = "It isn't in our documents. Ask the shop foreman before you start.";
+  const VARIANT = "It's not in our documents. Ask the shop foreman before you start.";
+
+  it("session mode: a typed approved variant of a reply is sent as its canonical line", async () => {
+    expect(SCRIPT.board_replies.find((l) => l.text === CANONICAL)?.variants).toContain(VARIANT);
+    const f = fakeApi({ mode: "session" });
+    const s = shell(f, { signedIn: JORDAN });
+    await flush();
+    await fireEvent.click(tab(/Board/));
+    await flush();
+    await fireEvent.click(screen.getByText(POST.question));
+    await flush();
+    await fireEvent.input(screen.getByRole("textbox", { name: "Your answer" }), { target: { value: VARIANT } });
+    await fireEvent.click(screen.getByRole("button", { name: "Send answer" }));
+    await flush();
+    expect(text(s.el)).not.toContain("That wasn't one of the scripted lines.");
+    expect(f.api.answer).toHaveBeenCalledWith(POST.id, CANONICAL);
+  });
+
+  it("session mode: a reply heard as an approved variant fills in and sends the canonical line", async () => {
+    const f = fakeApi({ mode: "session" });
+    const s = shell(f, { signedIn: JORDAN });
+    await flush();
+    await fireEvent.click(tab(/Board/));
+    await flush();
+    await fireEvent.click(screen.getByText(POST.question));
+    await flush();
+    await hold("Hold to say your answer", s.clock);
+    f.transcribes[0].resolve(heard(VARIANT));
+    await flush();
+    expect(text(s.el)).not.toContain("That wasn't one of the scripted lines.");
+    expect((screen.getByRole("textbox", { name: "Your answer" }) as HTMLInputElement).value).toBe(CANONICAL);
+    await fireEvent.click(screen.getByRole("button", { name: "Send answer" }));
+    await flush();
+    expect(f.api.answer).toHaveBeenCalledWith(POST.id, CANONICAL);
   });
 
   it("Switch person drops the previous person's view", async () => {

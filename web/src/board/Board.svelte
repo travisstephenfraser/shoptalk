@@ -5,7 +5,7 @@
   import { untrack } from "svelte";
   import type { OperationRecorder } from "../lib/operation";
   import type { Session } from "../lib/session";
-  import type { DocSummary, Employee, Mode, Post } from "../lib/types";
+  import type { DocSummary, Employee, Mode, Post, ScriptLine } from "../lib/types";
   import type { BoardApi } from "../shell";
   import TooLoud from "../ask/TooLoud.svelte";
   import BoardFeed from "./BoardFeed.svelte";
@@ -52,8 +52,8 @@
   let s = $state(untrack(() => session.get()));
   $effect.pre(() => session.subscribe((v) => (s = v)));
   let pilot = $state<Mode | null>(null);
-  let questions = $state<string[]>([]);
-  let replies = $state<string[]>([]);
+  let questions = $state<ScriptLine[]>([]);
+  let replies = $state<ScriptLine[]>([]);
   let docs = $state<DocSummary[]>([]);
   let loadFailed = $state(false);
 
@@ -65,8 +65,8 @@
       const m = (await api.mode()).mode;
       if (m === "session") {
         const sc = await api.script();
-        questions = sc.board_questions.map((l) => l.text);
-        replies = sc.board_replies.map((l) => l.text);
+        questions = sc.board_questions;
+        replies = sc.board_replies;
       }
       pilot = m;
     } catch {
