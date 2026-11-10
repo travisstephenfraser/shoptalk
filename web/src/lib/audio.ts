@@ -7,10 +7,15 @@ export const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_FRAMES = TARGET_RATE * MAX_SECONDS;
 const HEADER = 44;
 
+/** Why capture failed: the Ask screen shows a different message for each. */
+export type AudioErrorReason = "denied" | "unavailable" | "cancelled" | "empty" | "invalid" | "failed";
+
 export class AudioError extends Error {
-  constructor(message: string) {
+  readonly reason: AudioErrorReason;
+  constructor(message: string, reason: AudioErrorReason = "invalid") {
     super(message);
     this.name = "AudioError";
+    this.reason = reason;
   }
 }
 
@@ -130,10 +135,16 @@ export class AudioRecorder {
     this.deps = deps;
   }
 
-  /** Opens the mic and begins capture. `onLimit` fires once at 30 s; `onLevel` gets each chunk's RMS. */
+  /** Opens the mic and begins capture. `onLimit` fires once at 30 s; `onLevel` gets each chunk's RMS.
+   *
+   * Every resource a start opens stays local until that start is still current at the end, so a
+   * stale start (discarded, stopped or restarted while it awaited) cleans up only its own stream and
+   * context and never touches a newer start's. */
   async start(onLimit: () => void, onLevel?: (rms: number) => void): Promise<void> {
     this.release();
     const mine = ++this.generation;
+    const stale = () => mine !== this.generation;
+    const cancelled = () => new AudioError("Recording was cancelled.", "cancelled");
     this.chunks = [];
     this.frames = 0;
     this.limitHit = false;
@@ -141,31 +152,40 @@ export class AudioRecorder {
     try {
       stream = await this.deps.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
     } catch (e) {
-      throw new AudioError(e instanceof DOMException && e.name === "NotAllowedError" ? "Microphone permission was denied." : "Could not open the microphone.");
+      if (stale()) throw cancelled();
+      throw e instanceof DOMException && e.name === "NotAllowedError"
+        ? new AudioError("Microphone permission was denied.", "denied")
+        : new AudioError("Could not open the microphone.", "unavailable");
     }
-    if (mine !== this.generation) {
-      // discarded (or restarted) while the permission prompt was open
-      stream.getTracks().forEach((t) => t.stop());
-      throw new AudioError("Recording was cancelled.");
+    if (stale()) {
+      // discarded, stopped or restarted while the permission prompt was open
+      stopTracks(stream);
+      throw cancelled();
     }
-    this.stream = stream;
+    let ctx: AudioContext | null = null;
+    let node: AudioWorkletNode | null = null;
+    let source: MediaStreamAudioSourceNode | null = null;
     try {
-      const ctx = this.deps.createContext();
-      this.ctx = ctx;
+      ctx = this.deps.createContext();
       await ctx.audioWorklet.addModule(String(this.deps.workletUrl));
-      if (mine !== this.generation) throw new AudioError("Recording was cancelled.");
-      const node = this.deps.createNode(ctx);
-      const source = ctx.createMediaStreamSource(stream);
-      this.node = node;
-      this.source = source;
-      node.port.onmessage = (e: MessageEvent<Float32Array>) => this.onChunk(e.data, ctx.sampleRate, onLimit, onLevel);
+      if (stale()) throw cancelled();
+      const rate = ctx.sampleRate;
+      node = this.deps.createNode(ctx);
+      source = ctx.createMediaStreamSource(stream);
+      node.port.onmessage = (e: MessageEvent<Float32Array>) => {
+        if (!stale()) this.onChunk(e.data, rate, onLimit, onLevel);
+      };
       source.connect(node);
       await ctx.resume();
+      if (stale()) throw cancelled();
     } catch (e) {
-      if (mine === this.generation) this.release();
-      else this.release(stream);
-      throw e instanceof AudioError ? e : new AudioError("Could not start audio capture.");
+      teardown(stream, ctx, node, source); // this start's own resources only
+      throw e instanceof AudioError ? e : new AudioError("Could not start audio capture.", "unavailable");
     }
+    this.stream = stream;
+    this.ctx = ctx;
+    this.node = node;
+    this.source = source;
   }
 
   private onChunk(data: Float32Array, rate: number, onLimit: () => void, onLevel?: (rms: number) => void) {
@@ -186,10 +206,15 @@ export class AudioRecorder {
   /** Ends capture, releases the mic and returns the WAV. */
   async stop(): Promise<Blob> {
     const ctx = this.ctx;
+    if (!ctx) {
+      // Nothing is recording yet (a start may still await permission or the worklet): discard it,
+      // so the mic does not open later with nobody holding it.
+      this.discard();
+      throw new AudioError("No recording in progress.", "cancelled");
+    }
     const chunks = this.chunks;
     this.chunks = [];
     this.release();
-    if (!ctx) throw new AudioError("No recording in progress.");
     const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
     let at = 0;
     for (const c of chunks) {
@@ -197,7 +222,7 @@ export class AudioRecorder {
       at += c.length;
     }
     const samples = normalizeSamples(all, ctx.sampleRate).subarray(0, MAX_FRAMES);
-    if (samples.length === 0) throw new AudioError("No audio was captured.");
+    if (samples.length === 0) throw new AudioError("No audio was captured.", "empty");
     const wav = encodeWav(samples);
     validateWav(wav);
     return new Blob([wav as BlobPart], { type: "audio/wav" });
@@ -210,17 +235,30 @@ export class AudioRecorder {
     this.release();
   }
 
-  private release(extra?: MediaStream) {
-    if (this.node) this.node.port.onmessage = null;
-    try {
-      this.source?.disconnect();
-      this.node?.disconnect();
-    } catch {
-      /* already disconnected */
-    }
-    this.stream?.getTracks().forEach((t) => t.stop());
-    extra?.getTracks().forEach((t) => t.stop());
-    void this.ctx?.close().catch(() => {});
+  private release() {
+    teardown(this.stream, this.ctx, this.node, this.source);
     this.stream = this.ctx = this.node = this.source = null;
   }
+}
+
+function stopTracks(stream: MediaStream | null) {
+  stream?.getTracks().forEach((t) => t.stop());
+}
+
+/** Disconnects and closes exactly the resources it is given. */
+function teardown(
+  stream: MediaStream | null,
+  ctx: AudioContext | null,
+  node: AudioWorkletNode | null,
+  source: MediaStreamAudioSourceNode | null,
+) {
+  if (node) node.port.onmessage = null;
+  try {
+    source?.disconnect();
+    node?.disconnect();
+  } catch {
+    /* already disconnected */
+  }
+  stopTracks(stream);
+  void ctx?.close().catch(() => {});
 }

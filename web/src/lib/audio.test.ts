@@ -272,3 +272,101 @@ describe("AudioRecorder", () => {
     expect(validateWav(new Uint8Array(await (await rec.stop()).arrayBuffer())).frames).toBe(3200);
   });
 });
+
+// --- carried from Task 10 review: restart race and stop() during the permission prompt ------
+
+/** Per-call fakes, so a stale start's resources are distinguishable from a newer start's. */
+function multiHarness() {
+  type Fake = ReturnType<typeof makeOne>;
+  function makeOne(deferWorklet: boolean) {
+    const track = { stop: vi.fn() };
+    const stream = { getTracks: () => [track] } as unknown as MediaStream;
+    const port: { onmessage: ((e: { data: Float32Array }) => void) | null } = { onmessage: null };
+    const node = { port, connect: vi.fn(), disconnect: vi.fn() };
+    const source = { connect: vi.fn(), disconnect: vi.fn() };
+    let finishWorklet!: () => void;
+    const worklet = deferWorklet ? new Promise<void>((r) => (finishWorklet = r)) : Promise.resolve();
+    const ctx = {
+      sampleRate: 16000,
+      close: vi.fn(async () => {}),
+      resume: vi.fn(async () => {}),
+      createMediaStreamSource: vi.fn(() => source),
+      audioWorklet: { addModule: vi.fn(() => worklet) },
+    };
+    return { track, stream, node, ctx, finishWorklet: () => finishWorklet() };
+  }
+  const made: Fake[] = [];
+  const deps: RecorderDeps = {
+    getUserMedia: vi.fn(async () => made[made.length - 1].stream),
+    createContext: vi.fn(() => made[made.length - 1].ctx as unknown as AudioContext),
+    createNode: vi.fn(() => made[made.length - 1].node as unknown as AudioWorkletNode),
+    workletUrl: "pcm-worklet.js",
+  };
+  const next = (deferWorklet = false) => {
+    const f = makeOne(deferWorklet);
+    made.push(f);
+    return f;
+  };
+  return { deps, next };
+}
+
+describe("AudioRecorder restarts", () => {
+  it("a stale start's cleanup never tears down the newer start", async () => {
+    const h = multiHarness();
+    const rec = new AudioRecorder(h.deps);
+    const a = h.next(true); // A gets the mic, then waits on the worklet
+    const startedA = rec.start(() => {});
+    await vi.waitFor(() => expect(a.ctx.audioWorklet.addModule).toHaveBeenCalled());
+    rec.discard();
+    const b = h.next();
+    await rec.start(() => {});
+    a.finishWorklet();
+    await expect(startedA).rejects.toBeInstanceOf(AudioError);
+    expect(a.track.stop).toHaveBeenCalled();
+    expect(a.ctx.close).toHaveBeenCalled();
+    expect(b.track.stop).not.toHaveBeenCalled();
+    expect(b.ctx.close).not.toHaveBeenCalled();
+    b.node.port.onmessage!({ data: tone(1600) });
+    expect(validateWav(new Uint8Array(await (await rec.stop()).arrayBuffer())).frames).toBe(1600);
+  });
+
+  it("stop() while the permission prompt is open discards, so the mic never opens later", async () => {
+    const h = harness();
+    const rec = new AudioRecorder(h.deps("late"));
+    const started = rec.start(() => {});
+    await expect(rec.stop()).rejects.toBeInstanceOf(AudioError);
+    h.release();
+    await expect(started).rejects.toBeInstanceOf(AudioError);
+    expect(h.track.stop).toHaveBeenCalledTimes(1);
+    expect(h.ctx.audioWorklet.addModule).not.toHaveBeenCalled();
+  });
+
+  it("stop() while the worklet loads discards that start too", async () => {
+    const h = multiHarness();
+    const rec = new AudioRecorder(h.deps);
+    const a = h.next(true);
+    const started = rec.start(() => {});
+    await vi.waitFor(() => expect(a.ctx.audioWorklet.addModule).toHaveBeenCalled());
+    await expect(rec.stop()).rejects.toBeInstanceOf(AudioError);
+    a.finishWorklet();
+    await expect(started).rejects.toBeInstanceOf(AudioError);
+    expect(a.track.stop).toHaveBeenCalled();
+    expect(a.ctx.close).toHaveBeenCalled();
+    expect(h.deps.createNode).not.toHaveBeenCalled();
+  });
+
+  it("errors carry a reason the UI can branch on", async () => {
+    const denied = new AudioRecorder(harness().deps("denied"));
+    await expect(denied.start(() => {})).rejects.toMatchObject({ reason: "denied" });
+    const h = harness();
+    const empty = new AudioRecorder(h.deps());
+    await empty.start(() => {});
+    await expect(empty.stop()).rejects.toMatchObject({ reason: "empty" });
+    const late = harness();
+    const cancelled = new AudioRecorder(late.deps("late"));
+    const p = cancelled.start(() => {});
+    cancelled.discard();
+    late.release();
+    await expect(p).rejects.toMatchObject({ reason: "cancelled" });
+  });
+});
