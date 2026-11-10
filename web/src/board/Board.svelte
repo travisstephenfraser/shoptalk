@@ -5,7 +5,7 @@
   import { untrack } from "svelte";
   import type { OperationRecorder } from "../lib/operation";
   import type { Session } from "../lib/session";
-  import type { DocSummary, Mode, Post } from "../lib/types";
+  import type { DocSummary, Employee, Mode, Post } from "../lib/types";
   import type { BoardApi } from "../shell";
   import TooLoud from "../ask/TooLoud.svelte";
   import BoardFeed from "./BoardFeed.svelte";
@@ -41,7 +41,7 @@
     clockNow?: () => number;
     uuid?: () => string;
     onView: (v: BoardView) => void;
-    /** A draft was posted (before the Posted screen shows). */
+    /** A post was made from `draft` (the draft as Confirm got it), even if Confirm has since gone. */
     onPosted?: (draft: Draft, post: Post) => void;
     /** Cancel on Confirm: back to wherever the draft came from. */
     onLeave: () => void;
@@ -77,8 +77,10 @@
   }
   onMount(() => void load());
 
-  // A write refused as "unknown employee": this device's person is no longer valid.
-  function signedOut() {
+  // A write refused as "unknown employee": the person it was sent as is no longer valid. Only that
+  // person is signed out; someone who signed in since (Switch person) stays.
+  function signedOut(who: Employee) {
+    if (session.get().employee?.id !== who.id) return;
     api.signout();
     session.setEmployee(null);
   }
@@ -91,23 +93,23 @@
   {:else if !s.employee}
     <SignIn {api} onSignedIn={(e) => session.setEmployee(e)} />
   {:else if view.kind === "confirm"}
-    <ConfirmPost
-      {api}
-      {recorder}
-      employee={s.employee}
-      draft={view.draft}
-      {docs}
-      {pilot}
-      lines={questions}
-      {uuid}
-      {now}
-      onCancel={onLeave}
-      onPosted={(post) => {
-        onPosted?.(view.kind === "confirm" ? view.draft : { question: post.question, vehicle: post.vehicle, job: post.job }, post);
-        onView({ kind: "posted", post });
-      }}
-      onSignedOut={signedOut}
-    />
+    {#key view.draft}
+      <ConfirmPost
+        {api}
+        {recorder}
+        employee={s.employee}
+        draft={view.draft}
+        {docs}
+        {pilot}
+        lines={questions}
+        {uuid}
+        {now}
+        onCancel={onLeave}
+        onCommitted={(post, draft) => onPosted?.(draft, post)}
+        onPosted={(post) => onView({ kind: "posted", post })}
+        onSignedOut={signedOut}
+      />
+    {/key}
   {:else if view.kind === "posted"}
     <Posted post={view.post} onViewBoard={() => onView({ kind: "feed" })} {onBackToJob} />
   {:else if view.kind === "thread"}

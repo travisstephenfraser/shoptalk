@@ -23,6 +23,7 @@
     now,
     onCancel,
     onPosted,
+    onCommitted,
     onSignedOut,
   }: {
     api: Pick<Api, "createPost" | "transcribe" | "cancel">;
@@ -37,11 +38,17 @@
     uuid?: () => string;
     now?: () => number;
     onCancel: () => void;
+    /** UI: show the Posted screen. Skipped once this screen has gone (Cancel, Switch person). */
     onPosted: (post: Post) => void;
-    onSignedOut?: () => void;
+    /** The post was made, from `draft` (the draft as this screen got it). Called even after this
+     * screen has gone: the write happened, so the answer it came from can point at it. */
+    onCommitted?: (post: Post, draft: Draft) => void;
+    /** A write was refused as signed out, for `who` (the person it was sent as). */
+    onSignedOut?: (who: Employee) => void;
   } = $props();
 
   const start = untrack(() => draft);
+  let destroyed = false;
   let text = $state(start.question);
   let vehicle = $state(start.vehicle);
   let job = $state(start.job);
@@ -75,6 +82,7 @@
   const onVisibility = () => hiddenStopsRecording(op);
   onMount(() => document.addEventListener("visibilitychange", onVisibility));
   onDestroy(() => {
+    destroyed = true;
     document.removeEventListener("visibilitychange", onVisibility);
     unsubscribe();
     op.dispose();
@@ -102,13 +110,16 @@
       keyFor = revision;
     }
     posting = true;
+    const who = employee; // sent as this person, whoever is signed in when it settles
     try {
       const created = await api.createPost({ question: sent, vehicle, job, idempotency_key: key });
-      onPosted(created);
+      onCommitted?.(created, start);
+      if (!destroyed) onPosted(created);
     } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return onSignedOut?.(who);
+      if (destroyed) return;
       if (e instanceof ApiError && e.detail === "not_in_script") offScript = true;
       else if (e instanceof ApiError && e.code === "busy") problem = { tone: "plain", title: BUSY, body: "" };
-      else if (e instanceof ApiError && e.status === 401) onSignedOut?.();
       else if (e instanceof ApiError && e.status === 409) {
         key = null; // this key belongs to another question; the next Post gets a fresh one
         problem = { tone: "plain", title: "That draft changed.", body: "Post again to send this version." };

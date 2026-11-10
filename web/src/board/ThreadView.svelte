@@ -45,7 +45,8 @@
     uuid?: () => string;
     onBack: () => void;
     onSeen?: () => void;
-    onSignedOut?: () => void;
+    /** A write was refused as signed out, for `who` (the person it was sent as). */
+    onSignedOut?: (who: Employee) => void;
   } = $props();
 
   let thread = $state<Thread | null>(null);
@@ -58,6 +59,8 @@
   /** A write went through but re-reading the thread failed: what's shown may be behind. */
   let stale = $state(false);
   let at = $state(Date.now());
+  /** Set on unmount: a write that settles later updates nothing here and calls no UI callback. */
+  let destroyed = false;
 
   const lead = $derived(employee.role === "lead");
   const answers = $derived(thread ? sortAnswers(thread.answers) : []);
@@ -86,9 +89,11 @@
   /** Read the thread. Never throws: a first read that fails shows the outage; a later one only
    * marks what's shown as possibly behind, so a write that succeeded is never reported as failed. */
   async function load() {
+    if (destroyed) return;
     failed = false;
     try {
       const t = await api.post(postId);
+      if (destroyed) return;
       thread = t;
       stale = false;
       at = clockNow ? clockNow() : Date.now();
@@ -97,6 +102,7 @@
         onSeen?.();
       }
     } catch {
+      if (destroyed) return;
       if (thread) stale = true;
       else failed = true;
     }
@@ -107,15 +113,17 @@
     document.addEventListener("visibilitychange", onVisibility);
   });
   onDestroy(() => {
+    destroyed = true;
     document.removeEventListener("visibilitychange", onVisibility);
     unsubscribe();
     op.dispose();
   });
 
-  function fail(e: unknown) {
+  function fail(e: unknown, who: Employee) {
+    if (e instanceof ApiError && e.status === 401) return onSignedOut?.(who);
+    if (destroyed) return;
     if (e instanceof ApiError && e.detail === "not_in_script") offScript = true;
     else if (e instanceof ApiError && e.code === "busy") problem = { tone: "plain", title: BUSY, body: "" };
-    else if (e instanceof ApiError && e.status === 401) onSignedOut?.();
     else if (e instanceof ApiError && e.status === 403) problem = { tone: "plain", title: "Only a lead can do this.", body: "" };
     else if (e instanceof ApiError && e.status === 0) problem = { tone: "outage", title: "Couldn't reach ShopTalk on this computer.", body: "Check that it's running, then try again." };
     else problem = { tone: "outage", title: "That didn't go through.", body: "Try again." };
@@ -125,10 +133,11 @@
     if (working) return;
     working = true;
     problem = null;
+    const who = employee; // sent as this person, whoever is signed in when it settles
     try {
       await run();
     } catch (e) {
-      fail(e);
+      fail(e, who);
     } finally {
       working = false;
     }
@@ -149,6 +158,7 @@
     offScript = false;
     void act(async () => {
       const added = await api.answer(postId, sent);
+      if (destroyed) return;
       // Posted: show it now, so a failed refresh can't make it look unsent and invite a duplicate.
       draft = "";
       if (thread && !thread.answers.some((a) => a.id === added.id)) {
@@ -275,7 +285,7 @@
         if (thread) thread = { ...thread, notes: [...thread.notes.filter((x) => x.note_id !== n.note_id), n] };
         noting = null;
       }}
-      {onSignedOut}
+      onSignedOut={() => onSignedOut?.(employee)}
     />
   {/if}
 </section>

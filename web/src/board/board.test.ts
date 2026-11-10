@@ -854,6 +854,29 @@ function shell(f: Fake, o: { storage?: Storage; signedIn?: Employee; pollMs?: nu
 }
 const tab = (name: RegExp) => screen.getByRole("tab", { name });
 
+/** Ask a typed question that the docs miss (request `i` of the fake), so the answer offers Post to board. */
+async function askMiss(f: Fake, i: number, q: string) {
+  if (screen.queryByRole("button", { name: "Type" })) await fireEvent.click(screen.getByRole("button", { name: "Type" }));
+  await flush();
+  await fireEvent.input(screen.getByRole("textbox", { name: "Question" }), { target: { value: q } });
+  await fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await flush();
+  f.asks[i].d.resolve({ ...fx<AskResponse>("ask-none-board"), request_id: f.asks[i].req.request_id, heard: q, board: null });
+  await flush();
+}
+/** Sign in through the Board's sign-in screen, after Switch person when `switching`. */
+async function signInAs(who: Employee, switching = false) {
+  if (switching) {
+    await fireEvent.click(screen.getByRole("button", { name: "Switch person" }));
+    await flush();
+  }
+  await fireEvent.input(screen.getByRole("textbox", { name: "Employee ID" }), { target: { value: who.id } });
+  await fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+  await flush();
+  await fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await flush();
+}
+
 describe("app shell", () => {
   it("has the header and Ask, Board and Docs tabs; Docs is a placeholder", async () => {
     const s = shell(fakeApi());
@@ -1025,6 +1048,70 @@ describe("app shell", () => {
     await flush();
     expect(f.api.post).toHaveBeenLastCalledWith(POST.id);
     expect(f.creates.length).toBe(1);
+  });
+
+  it("a post that completes after Cancel leaves the next draft's view alone", async () => {
+    const f = fakeApi();
+    const s = shell(f, { signedIn: JORDAN });
+    await flush();
+    await askMiss(f, 0, "rear wheel bearing nut torque");
+    await fireEvent.click(screen.getByRole("button", { name: "Post to board" }));
+    await flush();
+    await fireEvent.click(postButton());
+    await flush();
+    expect(f.creates.length).toBe(1);
+    await fireEvent.click(screen.getByRole("button", { name: "Cancel" })); // leaves while the post is pending
+    await flush();
+    expect(tab(/Ask/).getAttribute("aria-selected")).toBe("true");
+    await askMiss(f, 1, "spark plug torque");
+    await fireEvent.click(screen.getByRole("button", { name: "Post to board" }));
+    await flush();
+    expect(question().value).toBe("spark plug torque");
+    f.creates[0].d.resolve(POST);
+    await flush();
+    // the new draft is still on screen, not the old post's Posted screen
+    expect(question().value).toBe("spark plug torque");
+    expect(text(s.el)).not.toContain("Posted to the board");
+    // the committed post is still acknowledged on the answer it came from, and only there
+    const byId = (id: string) => s.session.get().history.find((h) => h.response.request_id === id);
+    expect(byId(f.asks[0].req.request_id)?.posted).toMatchObject({ post_id: POST.id });
+    expect(byId(f.asks[1].req.request_id)?.posted ?? null).toBeNull();
+  });
+
+  it("a post refused as signed out after Switch person leaves the new person signed in", async () => {
+    const f = fakeApi();
+    const s = shell(f, { signedIn: JORDAN });
+    await flush();
+    await askMiss(f, 0, "rear wheel bearing nut torque");
+    await fireEvent.click(screen.getByRole("button", { name: "Post to board" }));
+    await flush();
+    await fireEvent.click(postButton());
+    await flush();
+    await signInAs(DANA, true);
+    f.creates[0].d.reject(new ApiError("unauthorized", "Sign in as a person on the roster.", 401));
+    await flush();
+    expect(s.session.get().employee).toEqual(DANA);
+    expect(screen.getByRole("button", { name: "Switch person" }).getAttribute("title")).toBe("Signed in as Dana M.");
+  });
+
+  it("a thread answer refused as signed out after Switch person leaves the new person signed in", async () => {
+    const f = fakeApi();
+    const late = deferred<Answer>();
+    f.api.answer.mockImplementationOnce(() => late.promise);
+    const s = shell(f, { signedIn: JORDAN });
+    await flush();
+    await fireEvent.click(tab(/Board/));
+    await flush();
+    await fireEvent.click(screen.getByText(POST.question));
+    await flush();
+    await fireEvent.input(screen.getByRole("textbox", { name: "Your answer" }), { target: { value: "binder page 41" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Send answer" }));
+    await flush();
+    expect(f.api.answer).toHaveBeenCalledTimes(1);
+    await signInAs(DANA, true);
+    late.reject(new ApiError("unauthorized", "Sign in as a person on the roster.", 401));
+    await flush();
+    expect(s.session.get().employee).toEqual(DANA);
   });
 
   it("Switch person drops the previous person's view", async () => {
