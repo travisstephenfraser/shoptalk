@@ -30,7 +30,8 @@ class PackageBackendTests(unittest.TestCase):
         (root / "delightfully-backend").write_bytes(b"synthetic executable")
         (root / "delightfully-backend").chmod(0o755)
         (root / "_internal/corpus/example.md").write_bytes(b"fictional corpus")
-        (root / "_internal/prompts/config-v1.json").write_text("{}")
+        (root / "_internal/prompts/config-v2.json").write_text("{}")
+        (root / "_internal/prompts/ask-v2.json").write_text("{}")
 
     def test_native_target_matrix_rejects_cross_builds(self):
         self.assertEqual(self.target("Linux", "x86_64"), "linux-x86_64")
@@ -93,7 +94,11 @@ class PackageBackendTests(unittest.TestCase):
                     self.inventory(root)
 
     def test_inventory_requires_executable_and_real_corpus_prompts(self):
-        for missing in ("delightfully-backend", "_internal/prompts/config-v1.json"):
+        for missing in (
+            "delightfully-backend",
+            "_internal/prompts/config-v2.json",
+            "_internal/prompts/ask-v2.json",
+        ):
             with self.subTest(missing=missing), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 self.fixture(root)

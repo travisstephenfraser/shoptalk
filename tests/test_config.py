@@ -17,6 +17,27 @@ class LoadSettingsTests(unittest.TestCase):
         self.assertEqual(settings.defaults["retrieval"]["top_k"], 12)
         self.assertEqual(len(settings.config_hash), 64)
 
+    def test_default_config_is_v2_and_v1_stays_loadable_by_explicit_name(self):
+        current, historical = (
+            load_settings(environ={}),
+            load_settings(environ={}, config_name="config-v1.json"),
+        )
+        self.assertEqual(
+            (current.defaults["version"], current.defaults["prompts"]["pick"]),
+            (2, "ask-v2.json"),
+        )
+        self.assertEqual(
+            (historical.defaults["version"], historical.defaults["prompts"]["pick"]),
+            (1, "ask-v1.json"),
+        )
+        self.assertNotEqual(current.config_hash, historical.config_hash)
+        rest = lambda s: {
+            k: v
+            for k, v in s.defaults.items()
+            if k not in ("version", "prompts")
+        }
+        self.assertEqual(rest(current), rest(historical))
+
     def test_precedence_and_secret_representations(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / ".env"

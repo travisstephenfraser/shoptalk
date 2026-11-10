@@ -41,6 +41,7 @@ class FakeJev:
         self.invalid = False
         self.pick = "2. Torque"
         self.kind = "step"
+        self.severity = "medium"
 
     def call(self, request, *, budget=None):
         self.calls.append(request)
@@ -55,6 +56,8 @@ class FakeJev:
                 choice = (
                     self.kind
                     if name == "type"
+                    else self.severity
+                    if name == "severity"
                     else next(
                         (
                             k
@@ -312,6 +315,155 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(self.ask(text).verdict, "NONE")
         self.assertEqual(self.logged_reasons(), ["context_mismatch"])
         self.assertEqual(self.c.calls, [])
+
+    def severity_of_request(self, request):
+        return set(request["questions"]["severity"]["criteria"])
+
+    def test_severity_reported(self):
+        for chosen in ("high", "medium", "low"):
+            self.j.severity = chosen
+            result = self.ask()
+            self.assertEqual((result.verdict, result.severity), ("PASS", chosen))
+        self.assertEqual(
+            self.severity_of_request(self.j.calls[0]), {"high", "medium", "low"}
+        )
+        self.j.severity = "low"
+        self.j.kind, self.j.pick = "hazard", "Warning"
+        self.assertEqual(self.ask("rear brake warning on the Tarn sedan").severity, "low")
+
+    def test_severity_high_on_error(self):
+        self.j.severity = "low"
+        self.j.invalid = True
+        result = self.ask()
+        self.assertEqual((result.verdict, result.severity), ("ERROR", "high"))
+        self.j.invalid = False
+        self.j.support = float("nan")
+        result = self.ask()
+        self.assertEqual((result.verdict, result.severity), ("ERROR", "high"))
+
+    def test_severity_high_on_malformed_severity_reply(self):
+        self.j.severity = "low"
+        call = self.j.call
+
+        def malformed(request, *, budget=None):
+            reply = call(request, budget=budget)
+            reply.answers["severity"]["choice"] = ["low"]
+            return reply
+
+        with patch.object(self.j, "call", side_effect=malformed):
+            result = self.ask()
+        self.assertEqual((result.verdict, result.severity), ("ERROR", "high"))
+
+    def test_severity_high_on_free_none(self):
+        result = self.ask("weather zeppelin")
+        self.assertEqual((result.verdict, result.severity), ("NONE", "high"))
+        self.assertEqual(self.j.calls, [])
+
+    def test_severity_high_on_cancel_after_low_pick(self):
+        self.j.severity = "low"
+        self.c.on_call = self.event.set
+        result = self.ask()
+        self.assertEqual(len(self.j.calls), 1)
+        self.assertTrue(result.cancelled)
+        self.assertEqual((result.verdict, result.severity), ("ERROR", "high"))
+
+    def test_late_claude_error_keeps_high(self):
+        self.j.severity = "low"
+        with patch.object(self.c, "complete", side_effect=claude.Failed("late")):
+            result = self.ask()
+        self.assertEqual(len(self.j.calls), 1)
+        self.assertEqual((result.verdict, result.severity), ("ERROR", "high"))
+
+    def test_production_entry_points_send_severity(self):
+        from app.prompts import load_pick
+        from app.services import RealServices
+
+        settings = load_settings(environ={})
+        self.assertEqual(settings.defaults["prompts"]["pick"], "ask-v2.json")
+        prompt, pick_hash = load_pick(settings)
+        self.assertEqual(prompt["version"], "ask-v2")
+        self.assertEqual(
+            pick_hash,
+            hashlib.sha256(
+                (Path(__file__).resolve().parent.parent / "prompts/ask-v2.json").read_bytes()
+            ).hexdigest(),
+        )
+        data = self.root / "sidecar"
+        jev_fake, claude_fake = FakeJev(), FakeClaude()
+        jev_fake.kind, jev_fake.pick = "hazard", "Warning"
+        # The sidecar composition: RealServices builds its own Pipeline from Settings.
+        services = RealServices(
+            settings,
+            data,
+            None,
+            pipeline=Pipeline(
+                settings, data, corpus_dir=self.corpus,
+                clients=lambda: (jev_fake, claude_fake),
+            ),
+            transcriber=object(),
+        )
+        self.assert_sends_severity(services.pipeline, jev_fake, services.ask)
+
+    def assert_sends_severity(self, pipeline, fake, ask):
+        result = ask(
+            "rear brake warning on the Tarn sedan",
+            request_id=str(uuid4()),
+            cancel=threading.Event(),
+        )
+        self.assertEqual(result.severity, "medium")
+        request = fake.calls[0]
+        self.assertEqual(
+            list(request["questions"]),
+            ["type", "passage", "answerable", "severity"],
+        )
+        self.assertEqual(request["model"], fake.model)
+        self.assertEqual(pipeline.pick_prompt["version"], "ask-v2")
+        # The recorded identity derives from the actual prompt, gates, config and profile.
+        with closing(sqlite3.connect(pipeline.paths.logs)) as conn:
+            logged = json.loads(
+                conn.execute("select metadata from requests").fetchone()[0]
+            )
+        expected = hashlib.sha256(
+            (
+                json.dumps(pipeline.pick_prompt, sort_keys=True)
+                + pipeline.answer_prompt
+                + json.dumps(pipeline.verify_prompt, sort_keys=True)
+                + pipeline.gate_vocab.text
+            ).encode()
+        ).hexdigest()
+        self.assertEqual(logged["prompt_hash"], expected)
+        self.assertEqual(logged["config_hash"], pipeline.settings.config_hash)
+        settings = pipeline.settings
+        self.assertEqual(
+            settings.defaults["retrieval"]["shape"], "state"
+        )
+        self.assertEqual(
+            settings.defaults["profiles"]["jev"][settings.jev_provider][
+                "requested_model"
+            ],
+            "jev-1.13.0",
+        )
+
+    def test_historical_config_v1_still_serves_first_signal_prompt(self):
+        from app.prompts import load_pick
+
+        old = load_settings(environ={}, config_name="config-v1.json")
+        prompt, _ = load_pick(old)
+        self.assertEqual(prompt["version"], "ask-v1")
+        self.assertNotIn("severity", prompt)
+        pipeline = Pipeline(
+            old, self.root / "old", corpus_dir=self.corpus,
+            clients=lambda: (self.j, self.c),
+        )
+        self.assertEqual(self.ask_with(pipeline).severity, "high")
+        self.assertNotIn("severity", self.j.calls[-1]["questions"])
+
+    def ask_with(self, pipeline):
+        return pipeline.ask(
+            "what is the rear bracket bolt torque on the Tarn sedan",
+            request_id=str(uuid4()),
+            cancel=self.event,
+        )
 
     def test_prompt_hash_covers_gate_vocabulary(self):
         expected = hashlib.sha256(

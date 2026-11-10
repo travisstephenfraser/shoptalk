@@ -22,6 +22,7 @@ from app.operations import CeilingExceeded, Stopped
 MODEL = "jev-1.13.0"  # pinned; jev-latest is an alias that moves
 URL = "https://api.typesafe.ai/v1/systemone"
 SHAPES = ("options", "state")
+SEVERITIES = ("high", "medium", "low")
 BEARER = re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]+", re.IGNORECASE)
 
 
@@ -73,6 +74,40 @@ def passage_text(chunk):
     return f"{chunk.get('vehicle', '')} | {chunk['title']} | {chunk['section']}\n{chunk['body']}"
 
 
+def severity_question(prompt, question, *, salt="", order=None):
+    """The one severity choice question. `order` overrides the hashed deal (tests, evidence runs)."""
+    criteria = prompt["severity"]["criteria"]
+    if order is None:
+        criteria = _shuffled(criteria, question, f"severity{salt}")
+    else:
+        if sorted(order) != sorted(criteria):
+            raise ValueError("order must name exactly the severity options")
+        criteria = {k: criteria[k] for k in order}
+    return {
+        "type": "choice",
+        "instructions": prompt["severity"]["instructions"],
+        "criteria": criteria,
+    }
+
+
+def build_severity(question, prompt, *, model=MODEL, order=None):
+    """A request that asks only the severity question."""
+    return {
+        "state": question,
+        "model": model,
+        "questions": {"severity": severity_question(prompt, question, order=order)},
+    }
+
+
+def severity_of(answers):
+    """The validated severity choice; anything missing or unrecognised reads as high."""
+    try:
+        choice = answers["severity"]["choice"]
+    except (KeyError, TypeError):
+        return "high"
+    return choice if isinstance(choice, str) and choice in SEVERITIES else "high"
+
+
 def build_ask(question, chunks, prompt, *, shape, salt="", model=MODEL):
     """The request for one question over its shortlist, and the map from option tag to chunk id.
 
@@ -114,6 +149,8 @@ def build_ask(question, chunks, prompt, *, shape, salt="", model=MODEL):
             "type": "noul",
             "instructions": prompt["answerable"]["instructions"],
         }
+    if "severity" in prompt:
+        questions["severity"] = severity_question(prompt, question, salt=salt)
     return {"state": state, "model": model, "questions": questions}, {
         tag: c["id"] for tag, c in tagged.items()
     }
@@ -140,7 +177,8 @@ def validate(request, answers, model, *, expected_model=None):
                 set(question["criteria"]),
                 answer.get("probabilities"),
             )
-            if answer.get("choice") not in options:
+            choice = answer.get("choice")
+            if not isinstance(choice, str) or choice not in options:
                 raise Invalid(f"{name}: the choice is not one of the options")
             if not isinstance(probabilities, dict) or set(probabilities) != options:
                 raise Invalid(
@@ -150,7 +188,7 @@ def validate(request, answers, model, *, expected_model=None):
                 raise Invalid(f"{name}: a probability is not a number from 0 to 1")
             if abs(sum(probabilities.values()) - 1) > 0.01:
                 raise Invalid(f"{name}: probabilities do not sum to one")
-            if probabilities[answer["choice"]] < max(probabilities.values()):
+            if probabilities[choice] < max(probabilities.values()):
                 raise Invalid(f"{name}: chosen option is not maximal")
         elif not _probability(answer.get("noul")):
             raise Invalid(f"{name}: the yes/no answer is not a number from 0 to 1")

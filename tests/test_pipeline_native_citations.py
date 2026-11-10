@@ -86,6 +86,8 @@ class NativeCitationPipelineTests(unittest.TestCase):
                     choice = (
                         "step"
                         if name == "type"
+                        else "medium"
+                        if name == "severity"
                         else next(
                             tag
                             for tag, text in request["state"]["passages"].items()

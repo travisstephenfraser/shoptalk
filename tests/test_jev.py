@@ -2,6 +2,7 @@ import json
 import threading
 import time
 import unittest
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, cast
 from unittest.mock import patch
@@ -49,6 +50,9 @@ CHUNKS = [
     },
 ]
 QUESTION = "what is the drain plug torque"
+ROOT = Path(__file__).resolve().parent.parent
+ASK_V1 = json.loads((ROOT / "prompts/ask-v1.json").read_text())
+ASK_V2 = json.loads((ROOT / "prompts/ask-v2.json").read_text())
 
 
 class BuildAsk(unittest.TestCase):
@@ -120,6 +124,64 @@ class BuildAsk(unittest.TestCase):
             jev.build_ask(QUESTION, CHUNKS, PROMPT, shape="both")
 
 
+class Severity(unittest.TestCase):
+    def test_exact_question_sets_for_both_shapes_and_both_prompt_versions(self):
+        expected = [
+            ("options", ASK_V1, {"type", "passage"}),
+            ("state", ASK_V1, {"type", "passage", "answerable"}),
+            ("options", ASK_V2, {"type", "passage", "severity"}),
+            ("state", ASK_V2, {"type", "passage", "answerable", "severity"}),
+        ]
+        for shape, prompt, keys in expected:
+            request, _ = jev.build_ask(QUESTION, CHUNKS, prompt, shape=shape)
+            self.assertEqual(set(request["questions"]), keys, (shape, prompt["version"]))
+        severity = request["questions"]["severity"]
+        self.assertEqual(severity["type"], "choice")
+        self.assertEqual(set(severity["criteria"]), {"high", "medium", "low"})
+        self.assertEqual(severity["instructions"], ASK_V2["severity"]["instructions"])
+
+    def test_ask_v2_is_ask_v1_plus_version_and_severity(self):
+        self.assertEqual(ASK_V2["version"], "ask-v2")
+        rest = {k: v for k, v in ASK_V2.items() if k not in ("version", "severity")}
+        self.assertEqual(rest, {k: v for k, v in ASK_V1.items() if k != "version"})
+
+    def test_severity_order_override(self):
+        for order in (["low", "medium", "high"], ["medium", "high", "low"]):
+            question = jev.severity_question(ASK_V2, QUESTION, order=order)
+            self.assertEqual(list(question["criteria"]), order)
+            request = jev.build_severity(QUESTION, ASK_V2, order=order)
+            self.assertEqual(list(request["questions"]["severity"]["criteria"]), order)
+        with self.assertRaises(ValueError):
+            jev.severity_question(ASK_V2, QUESTION, order=["low", "high"])
+
+    def test_build_severity_asks_only_severity_with_the_pinned_model(self):
+        request = jev.build_severity(QUESTION, ASK_V2)
+        self.assertEqual(set(request["questions"]), {"severity"})
+        self.assertEqual((request["state"], request["model"]), (QUESTION, jev.MODEL))
+
+    def test_severity_of_fails_closed(self):
+        def reply(choice):
+            return {"severity": {"choice": choice}}
+
+        self.assertEqual(jev.severity_of(reply("low")), "low")
+        self.assertEqual(jev.severity_of(reply("medium")), "medium")
+        for bad in (
+            None,
+            {},
+            [],
+            "low",
+            {"severity": None},
+            {"severity": {}},
+            reply(None),
+            reply(["low"]),
+            reply({"low": 1}),
+            reply("LOW"),
+            reply("none"),
+            reply(0),
+        ):
+            self.assertEqual(jev.severity_of(bad), "high", repr(bad))
+
+
 def good_reply(request):
     answers = {}
     for name, q in request["questions"].items():
@@ -177,6 +239,18 @@ class Validate(unittest.TestCase):
         option = self.answers["type"]["choice"]
         for bad in (1.2, -0.1, float("nan"), float("inf"), "0.5", None, True):
             self.answers["type"]["probabilities"][option] = bad
+            with self.assertRaises(jev.Invalid, msg=repr(bad)):
+                self.check()
+
+    def test_validate_rejects_nonstring_choice(self):
+        for bad in (["p_aa"], {"a": 1}, 3, None, True, 1.5):
+            self.answers["passage"]["choice"] = bad
+            with self.assertRaises(jev.Invalid, msg=repr(bad)):
+                self.check()
+
+    def test_malformed_probabilities_raise_invalid(self):
+        for bad in (None, [], "x", {"high": "a"}):
+            self.answers["type"]["probabilities"] = bad
             with self.assertRaises(jev.Invalid, msg=repr(bad)):
                 self.check()
 

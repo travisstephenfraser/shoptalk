@@ -111,6 +111,7 @@ def load_settings(
     environ: Mapping[str, str],
     dotenv_path: Path | None = None,
     overrides: Mapping[str, str] | None = None,
+    config_name: str = "config-v2.json",
 ) -> Settings:
     if overrides and overrides.keys() - SETTING_NAMES:
         raise ValueError("unknown session setting")
@@ -126,7 +127,7 @@ def load_settings(
     ):
         # Never embed rejected input (which might be a pasted key) in errors.
         raise ValueError("unsupported provider selection")
-    config_bytes = resource_path("prompts/config-v1.json").read_bytes()
+    config_bytes = resource_path("prompts/" + config_name).read_bytes()
     return Settings(
         jev_provider=jev,
         claude_provider=claude,

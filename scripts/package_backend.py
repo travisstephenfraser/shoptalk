@@ -27,7 +27,11 @@ def bundle_inventory(
     bundle: Path, *, preserve_links: bool = True
 ) -> tuple[dict[str, str], dict[str, str]]:
     bundle = bundle.resolve(strict=True)
-    for name in ("delightfully-backend", "_internal/prompts/config-v1.json"):
+    for name in (
+        "delightfully-backend",
+        "_internal/prompts/config-v2.json",
+        "_internal/prompts/ask-v2.json",
+    ):
         if not (bundle / name).is_file():
             raise ValueError("complete executable and prompt resources required")
     if not (bundle / "_internal/corpus").is_dir():

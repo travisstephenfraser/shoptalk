@@ -18,6 +18,7 @@ from app.config import (
 )
 from app.operations import Budget, Stopped
 from app.paths import DataPaths, resource_path
+from app.prompts import load_pick
 from app.request_log import record
 from app.schemas import AskResponse, Citation, ErrorDetail, Source, UsageEntry
 
@@ -126,7 +127,7 @@ class Pipeline:
             conn.row_factory = sqlite3.Row
             self.chunks = [dict(r) for r in conn.execute("select * from chunks")]
         self.synthetic = {c["doc"]: bool(c["synthetic"]) for c in self.chunks}
-        self.pick_prompt = json.loads(resource_path("prompts/ask-v1.json").read_text())
+        self.pick_prompt, self.pick_hash = load_pick(settings)
         self.answer_prompt = resource_path("prompts/answer-v1.txt").read_text()
         self.verify_prompt = json.loads(
             resource_path("prompts/verify-v1.json").read_text()
@@ -191,6 +192,7 @@ class Pipeline:
             citations=[],
             timings_ms={},
             usage=[],
+            severity="high",
         )
         selected = []
         reasons = []
@@ -297,6 +299,7 @@ class Pipeline:
             )
             answers = pick_call(jc, request, "pick")
             response.type = answers["type"]["choice"]
+            response.severity = jev.severity_of(answers)
             chosen = answers["passage"]["choice"]
             if (
                 response.type == "other"
@@ -525,6 +528,8 @@ class Pipeline:
             # Shared with service cancellation: once this lock is held, final
             # result and the one metadata row commit before cancel can acknowledge.
             with self.finalization_lock:
+                if response.verdict == "ERROR" or cancel.is_set() or time.monotonic() >= budget.deadline:
+                    response.severity = "high"  # fail closed on any error path
                 if cancel.is_set() or time.monotonic() >= budget.deadline:
                     response.verdict = "ERROR"
                     response.answer = ""

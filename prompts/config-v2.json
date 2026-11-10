@@ -1,0 +1,69 @@
+{
+  "version": 2,
+  "retrieval": {
+    "shape": "state",
+    "top_k": 12,
+    "type_filter": false
+  },
+  "thresholds": {
+    "answerable": 0.5,
+    "supported": 0.9,
+    "responsive": 0.9
+  },
+  "budgets_seconds": {
+    "jev_attempt": 3,
+    "claude": 8,
+    "text_total": 12,
+    "transcription": 30
+  },
+  "jev_temporary_retries": 1,
+  "regenerations": 1,
+  "max_sentences": 2,
+  "profiles": {
+    "jev": {
+      "typesafe": {
+        "requested_model": "jev-1.13.0",
+        "expected_model": "jev-1.13.0",
+        "supported": true,
+        "url": "https://api.typesafe.ai/v1/systemone"
+      },
+      "openrouter": {
+        "requested_model": "typesafe/jev-1.13",
+        "expected_model": "typesafe/jev-1.13-20260917",
+        "supported": true,
+        "url": "https://openrouter.ai/api/v1/systemone"
+      }
+    },
+    "claude": {
+      "anthropic": {
+        "requested_model": "claude-haiku-5-5",
+        "expected_model": "claude-haiku-5-5",
+        "supported": true,
+        "url": "https://api.anthropic.com/v1/messages"
+      },
+      "openrouter": {
+        "requested_model": "anthropic/claude-haiku-5.5",
+        "expected_model": "anthropic/claude-haiku-5.5",
+        "supported": true,
+        "url": "https://openrouter.ai/api/v1/messages",
+        "identity_kind": "mutable_alias"
+      }
+    }
+  },
+  "prompts": {
+    "pick": "ask-v2.json",
+    "answer": "answer-v1.txt",
+    "verify": "verify-v1.json"
+  },
+  "voice": {
+    "model": "base.en",
+    "sample_rate": 16000,
+    "channels": 1,
+    "sample_width": 2,
+    "max_bytes": 2097152,
+    "max_seconds": 30
+  },
+  "log_text": false,
+  "max_output_tokens": 384,
+  "source_context": "vehicle-title-section-body-v1"
+}
