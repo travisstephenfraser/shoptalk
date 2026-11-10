@@ -55,7 +55,8 @@
       </div>
       <h3>Cost</h3>
       <div class="st-readout">
-        {#each debug.costs as c (c.stage)}
+        <!-- Unkeyed: the pipeline emits one generate row per attempt, so a retry repeats a stage. -->
+        {#each debug.costs as c}
           <div class="row cost"><span class="k">{c.stage}</span> <span class="v">{usd(c.cost_usd)}</span></div>
         {/each}
         <div class="row cost"><span class="k">total</span> <span class="v">{usd(debug.total_cost_usd)}</span></div>

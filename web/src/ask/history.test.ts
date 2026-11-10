@@ -149,6 +149,19 @@ describe("debug drawer", () => {
     expect(byStage("total")).toContain("unknown");
   });
 
+  it("debug_retry_costs: a RERUN_PASS with one generate row per attempt renders both rows", () => {
+    const debug: DebugInfo = {
+      ...DEBUG,
+      costs: [{ stage: "pick", cost_usd: 0 }, { stage: "generate", cost_usd: 0.004 }, { stage: "generate", cost_usd: 0.005 }],
+      total_cost_usd: 0.009,
+    };
+    const { container } = render(DebugDrawer, { props: { response: { ...PASS, verdict: "RERUN_PASS", debug }, onClose: () => {} } });
+    const generate = [...container.querySelectorAll(".cost")].filter((r) => text(r).includes("generate"));
+    expect(generate.length).toBe(2);
+    expect(text(generate[0])).toContain("$0.0040");
+    expect(text(generate[1])).toContain("$0.0050");
+  });
+
   it("says so when the answer carries no debug data, and closes", async () => {
     const onClose = vi.fn();
     const { container } = render(DebugDrawer, { props: { response: { ...PASS, debug: null }, onClose } });
