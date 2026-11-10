@@ -1465,7 +1465,56 @@ class BoardPointerTests(unittest.TestCase):
         # asker never typed it.
         quiet = json.dumps(
             [self.ask(text, vehicle="Tarn sedan").model_dump(mode="json") for text in (self.ASK,)]
-            + self.logged(),
+            + self.logged()
+            + self.j.calls
+            + self.c.calls,
             default=str,
         )
         self.assertNotIn(self.SENT_Q, quiet)
+
+    def test_no_board_read_except_on_plain_none(self):
+        from unittest.mock import MagicMock
+
+        spy = MagicMock()
+        spy.identical.return_value = spy.related.return_value = None
+        self.pipeline.board = spy
+        # PASS, candidates, context conflict, ERROR and cancelled: no read at all.
+        self.assertEqual(
+            self.ask(BRACKET, vehicle="Tarn sedan", job="front-brake-pads").verdict,
+            "PASS",
+        )
+        self.assertTrue(self.ask(BRACKET).candidates)
+        self.ask("rear brake pads on the Larch pickup", vehicle="Tarn sedan")
+        self.j.invalid = True
+        self.assertEqual(self.ask(BRACKET, vehicle="Tarn sedan").verdict, "ERROR")
+        self.j.invalid = False
+        self.event.set()
+        self.assertTrue(self.ask(self.ASK, vehicle="Tarn sedan").cancelled)
+        spy.identical.assert_not_called()
+        spy.related.assert_not_called()
+        self.event.clear()
+        self.ask(self.ASK, vehicle="Tarn sedan")
+        spy.identical.assert_called_once()
+
+    def test_cancel_during_lookup_is_cancelled_with_no_pointer(self):
+        self.post(self.ASK)
+        real = self.store.identical
+
+        def cancelling(*args):
+            self.event.set()
+            return real(*args)
+
+        with patch.object(self.store, "identical", side_effect=cancelling):
+            late = self.ask(vehicle="Tarn sedan")
+        self.assertTrue(late.cancelled)
+        self.assertEqual(late.verdict, "ERROR")
+        self.assertIsNone(late.board)
+        self.assertIsNone(self.logged()[-1]["board_post_id"])
+
+    def test_a_broken_board_degrades_to_no_pointer(self):
+        for broken in (KeyError("id"), TypeError("x"), ValueError("y")):
+            with patch.object(self.store, "identical", side_effect=broken):
+                result = self.ask(vehicle="Tarn sedan")
+            self.assertEqual(result.verdict, "NONE")
+            self.assertIsNone(result.board)
+        self.assertEqual(len(self.logged()), 3)

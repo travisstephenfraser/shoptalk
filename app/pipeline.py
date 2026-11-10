@@ -204,16 +204,19 @@ class Pipeline:
             found = self.board.identical(text, vehicle, job, system)
             identical = found is not None
             found = found or self.board.related(text, vehicle)
-        except sqlite3.Error:
+        except Exception:  # noqa: BLE001 - a hint never breaks the answer
             return None
         if found is None:
             return None
-        return BoardPointer(
-            post_id=found["id"],
-            severity=found["severity"],
-            status=found["status"],
-            identical=identical,
-        )
+        try:
+            return BoardPointer(
+                post_id=found["id"],
+                severity=found["severity"],
+                status=found["status"],
+                identical=identical,
+            )
+        except Exception:  # noqa: BLE001
+            return None
 
     def _source(self, chunk: dict) -> Source:
         text = claude.document(chunk)["source"]["data"]
@@ -639,6 +642,17 @@ class Pipeline:
             reasons.append("internal_error")
             return response
         finally:
+            # The pointer is a hint read outside the lock, so a slow board never delays cancel
+            # acknowledgement; it is attached below only if the request is still live.
+            pointer = None
+            if (
+                self.board is not None
+                and response.verdict == "NONE"
+                and not response.candidates
+                and "context_mismatch" not in reasons
+                and not cancel.is_set()
+            ):
+                pointer = self._board_pointer(text, vehicle, job)
             # Shared with service cancellation: once this lock is held, final
             # result and the one metadata row commit before cancel can acknowledge.
             with self.finalization_lock:
@@ -663,15 +677,8 @@ class Pipeline:
                     )
                     if reason not in reasons:
                         reasons.append(reason)
-                pointer = None
-                if (
-                    self.board is not None
-                    and response.verdict == "NONE"
-                    and not stopped
-                    and not response.candidates
-                    and "context_mismatch" not in reasons
-                ):
-                    pointer = self._board_pointer(text, vehicle, job)
+                if stopped:
+                    pointer = None
                 response.board = pointer
                 response.timings_ms["total"] = (time.monotonic() - started) * 1000
                 record(
