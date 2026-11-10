@@ -852,6 +852,42 @@ class GateTests(unittest.TestCase):
                 self.assertEqual(none.reason, "ambiguous_job")
                 self.assertEqual(self.docs(none), {"oil-change", "oil-change-larch"})
 
+    def test_job_duration_names_no_part_outside_the_job(self):
+        # A job-duration question names the job and nothing else: a part said apart from the job
+        # phrase ("the old filter" beside "the oil change", "the oil" before "an oil change") or a
+        # waste word makes it a question about that part, so the overview's whole-job minutes are
+        # not its answer, even with no word that says what it times.
+        contexts = ((None, "none"), (TARN, "tarn"), (LARCH, "larch"))
+        for text in (
+            "how long for the old filter on the oil change",
+            "how many minutes for the old filter in the oil change",
+            "how long does the filter take on the oil change",
+            "how long does the new filter take in the oil change",
+            "how long does the oil take in an oil change",
+            "how long for the old oil in an oil change",
+        ):
+            req = gates.request(text, self.chunks, self.vocab)
+            self.assertTrue(req.job and "time" in req.kinds, text)
+            self.assertFalse(gates._asks_job_duration(req), text)
+            for vehicle, label in contexts:
+                for chunk in self.chunks:
+                    with self.subTest(text=text, context=label, pick=chunk["id"]):
+                        for result in self.both(text, chunk["id"], vehicle):
+                            self.assertFalse(result.ok)
+                            self.assertEqual(result.candidates, [])
+        # The job phrase may sit either side of the job word, and may carry its own parts.
+        for text, pick, vehicle in (
+            ("how long does the oil change take", "oil-change#1", TARN),
+            ("how long does an oil change take", "oil-change-larch#1", LARCH),
+            ("how long does it take to change the oil", "oil-change#1", TARN),
+            ("how long does the brake fluid flush take", "brake-fluid-flush#1", TARN),
+            ("how long does the battery replacement take", "battery-replacement#1", TARN),
+        ):
+            with self.subTest(text=text):
+                req = gates.request(text, self.chunks, self.vocab)
+                self.assertTrue(gates._asks_job_duration(req), text)
+                self.assertTrue(self.both(text, pick, vehicle)[1].ok)
+
     def test_where_go_alone_is_a_fill_question(self):
         # W1: "where ... go" is no longer a disposal cue, so a question about new fluid never
         # quotes a disposal hazard. Only a waste word in the question makes it disposal.
@@ -1287,6 +1323,16 @@ class ReplayTests(unittest.TestCase):
             # it says what it times, so the overview's thirty minutes answers "how long do i let
             # the old filter drain after the oil change".
             "t01": patch.object(gates, "_asks_job_duration", lambda req: req.job),
+            # D3 off: a part said apart from the job phrase, or a waste word, no longer stops a
+            # job-named question from taking the overview's minutes ("how long for the old
+            # filter on the oil change").
+            "t09": patch.object(
+                gates,
+                "request",
+                lambda text, chunks, vocab: dataclasses.replace(
+                    real_request(text, chunks, vocab), job_scoped=True, waste=False
+                ),
+            ),
             # Backstop 4 off: every question counts as a safety question, so "how do i swap the
             # oil" quotes the hot-oil and disposal hazards instead of the job's steps.
             "r38": patch.object(

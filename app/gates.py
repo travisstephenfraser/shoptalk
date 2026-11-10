@@ -51,9 +51,10 @@ The rule, in order:
      a task chunk only, and the overview's duration binds only such a request: "how long should
      the oil drain" never gets the whole job's thirty minutes, nor does a request that names the
      job but also says what it times ("how long do i let the old filter drain after the oil
-     change"), which asks for one step's duration. A step's duration binds only in a
-     clause that says what the question times ("run", "drain"); a bare spec question that names
-     no job binds no duration at all. For this the clause splitter keeps an "and" that joins two
+     change"), which asks for one step's duration, or names a part apart from the job phrase
+     or a waste word ("how long for the old filter on the oil change"). A step's duration binds
+     only in a clause that says what the question times ("run", "drain"); a bare spec question
+     that names no job binds no duration at all. For this the clause splitter keeps an "and" that joins two
      vocabulary nouns ("an engine oil and filter change") inside one clause.
    - **A hazard is quoted for a safety question.** A question that asks for no number and names
      no operation quotes a hazard only when it says a safety word or uses a permission form (the
@@ -134,6 +135,11 @@ JOB_WORDS = frozenset(
 DETERMINERS = frozenset(
     "the a an it its them this that these those my your our their".split()
 )
+# Words that place a duration against the job rather than name what it times: "before" in "how
+# long should the car cool before an oil change". They are anchors on purpose, so a question that
+# says one is never the job's own duration; but a step's clause saying "before" ("before going
+# underneath") does not thereby time what the question asked, so they never bind a clause alone.
+TIMING_WORDS = frozenset("after before during while until".split())
 
 # Numeric requests: single words and two-word phrases, each naming the quantity kinds it asks for.
 KIND_WORDS = {
@@ -466,6 +472,9 @@ class Request:
     # The words that say what a duration question times ("drain", "run"); a step's duration
     # binds only in a clause that holds one of them.
     anchors: frozenset = frozenset()
+    # Every part word is said inside the job phrase ("the brake fluid flush", "change the oil"),
+    # none apart from it ("the old filter on the oil change").
+    job_scoped: bool = False
 
 
 def _vehicle_names(chunks):
@@ -599,6 +608,25 @@ def request(text: str, chunks, vocab: Vocab) -> Request:
         and t not in JOB_WORDS
         and t not in vocab.safety
     )
+    # The job phrase: the words run before a job word ("the brake fluid flush") and, past any
+    # determiner, after it ("change the oil"). A part said anywhere else ("how long for the old
+    # filter on the oil change", "how long does the oil take in an oil change") is asked about in
+    # its own right, so the question is not the job's duration.
+    in_job = set()
+    for i, word in enumerate(raw):
+        if word not in JOB_WORDS:
+            continue
+        j = i - 1
+        while j >= 0 and tokens[j] is not None:
+            in_job.add(j)
+            j -= 1
+        k = i + 1
+        while k < len(raw) and raw[k] in DETERMINERS:
+            k += 1
+        while k < len(raw) and tokens[k] is not None:
+            in_job.add(k)
+            k += 1
+    job_scoped = all(i in in_job for i, t in enumerate(tokens) if t in parts)
     named = {
         v
         for v in VEHICLE_PATTERN.findall(text.lower())
@@ -621,6 +649,7 @@ def request(text: str, chunks, vocab: Vocab) -> Request:
         safety,
         bool(said & WASTE_WORDS),
         anchors,
+        job_scoped=job_scoped,
     )
 
 
@@ -719,12 +748,14 @@ def _hazard_blocked(chunk, req: Request, vocab: Vocab) -> bool:
 def _asks_job_duration(req: Request) -> bool:
     """Does the question ask how long the whole job takes?
 
-    Only when it names the job and nothing else it times: "how long does the oil change take".
-    A question that names the job but also says what it times ("how long do i let the old filter
-    drain after the oil change", "how long do i wait before the alternator replacement") asks
-    about one step, and the overview's whole-job duration is not its answer.
+    Only when it names the job and nothing else: "how long does the oil change take". A question
+    that also says what it times ("how long do i let the old filter drain after the oil change",
+    "how long do i wait before the alternator replacement"), names a part apart from the job
+    phrase ("how long for the old filter on the oil change", "how long does the oil take in an
+    oil change") or says a waste word asks about one step or one part, and the overview's
+    whole-job duration is not its answer.
     """
-    return req.job and not req.anchors
+    return req.job and req.job_scoped and not req.anchors and not req.waste
 
 
 def _times_the_question(req: Request, clause: set) -> bool:
@@ -732,9 +763,24 @@ def _times_the_question(req: Request, clause: set) -> bool:
 
     A job-duration question is answered by the job's own duration (`_kinds_for` has already
     limited that to the overview). Any other duration question names what it times ("run",
-    "drain"), and the clause must say that word, or the value belongs to some other step.
+    "drain"), and the clause must say that word, or the value belongs to some other step. A
+    timing word alone ("before", "during") is not what the question times.
     """
-    return _asks_job_duration(req) or bool(req.anchors & clause)
+    return _asks_job_duration(req) or bool((req.anchors - TIMING_WORDS) & clause)
+
+
+def duration_binds(req: Request, clause: set) -> bool:
+    """For the answer verifier: may a duration in a source clause with these words answer `req`?
+
+    The gates' rule, without a pick: a question that asks for no duration is not limited here
+    (its other numbers bind as usual); a bare spec question that is not the job's duration binds
+    none; any other duration question binds as `_times_the_question` says.
+    """
+    if "time" not in req.kinds:
+        return True
+    if req.widened and not _asks_job_duration(req):
+        return False
+    return _times_the_question(req, clause)
 
 
 def _kinds_for(req: Request, chunk) -> frozenset:

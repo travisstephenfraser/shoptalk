@@ -528,8 +528,13 @@ class NumberBoundTests(unittest.TestCase):
         self.assertEqual(checks._clauses(sentence, 7), [(7, 7 + len(sentence))])
 
     def test_step_duration_answer_cannot_bind_the_job_duration(self):
-        # A question that says what it times ("drain") takes a duration only from a clause that
-        # says it too: the overview's whole-job minutes never answer it, here or at the gate.
+        # The verifier applies the gates' duration rule to the parsed question: a job-duration
+        # question ("how long does the oil change take") takes the overview's minutes; one that
+        # says what it times ("drain") takes a duration only from a clause that says it too; one
+        # that names a part apart from the job phrase ("the oil" before "an oil change") takes
+        # no duration at all.
+        from app import gates
+
         overview = (
             "Tarn sedan | Engine oil and filter change | Overview\n"
             "An engine oil and filter change on the Tarn sedan takes about 30 minutes."
@@ -538,28 +543,40 @@ class NumberBoundTests(unittest.TestCase):
             "Tarn sedan | Engine oil and filter change | 2. Drain\n"
             "Let the oil drain for 10 minutes."
         )
-        for source, text, anchors, ok in (
-            (overview, "The oil change takes about 30 minutes.", set(), True),
-            (overview, "The oil change takes about 30 minutes.", {"drain"}, False),
-            (overview, "Let the oil drain for 30 minutes.", {"drain"}, False),
-            (step, "Let the oil drain for 10 minutes.", {"drain"}, True),
-            (step, "Let the oil drain for 10 minutes.", set(), True),
+        vehicles = [{"vehicle": "Tarn sedan"}]
+
+        def asked(question):
+            return gates.request(question, vehicles, gates.VOCAB)
+
+        job = "how long does the oil change take"
+        drain = "how long should the oil drain"
+        loose = "how long does the oil take in an oil change"
+        for source, text, question, ok in (
+            (overview, "The oil change takes about 30 minutes.", None, True),
+            (overview, "The oil change takes about 30 minutes.", job, True),
+            (overview, "The oil change takes about 30 minutes.", drain, False),
+            (overview, "Let the oil drain for 30 minutes.", drain, False),
+            (overview, "The oil takes about 30 minutes.", loose, False),
+            (step, "Let the oil drain for 10 minutes.", drain, True),
+            (step, "Let the oil drain for 10 minutes.", None, True),
+            (step, "Let the oil drain for 10 minutes.", loose, False),
         ):
-            with self.subTest(text=text, anchors=anchors, source=source[-20:]):
+            with self.subTest(text=text, question=question, source=source[-20:]):
                 start = source.index("\n") + 1
                 content, sources = broad(text, source=source)
                 content[0]["citations"][0].update(
                     start_char_index=start, cited_text=source[start:]
                 )
                 self.assertEqual(check_answer(content, sources), [])
+                request = None if question is None else asked(question)
                 self.assertEqual(
-                    checks.number_bound(content, sources, {"oil"}, anchors=anchors),
+                    checks.number_bound(content, sources, {"oil"}, asked=request),
                     ok,
                 )
-        # A torque is no duration: the anchors do not touch it.
+        # A torque is no duration: the duration rule does not touch it.
         content, sources = broad("Tighten the rear caliper bracket bolts to 58 ft-lb.")
         self.assertTrue(
-            checks.number_bound(content, sources, self.PARTS, anchors={"drain"})
+            checks.number_bound(content, sources, self.PARTS, asked=asked(drain))
         )
 
     def test_right_value_beside_its_part_passes(self):

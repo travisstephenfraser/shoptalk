@@ -486,7 +486,7 @@ class Pipeline:
                     evidence,
                     asked.parts,
                     modifiers=asked.literal,
-                    anchors=asked.anchors if "time" in asked.kinds else (),
+                    asked=asked,
                 ):
                     failure.append("number_not_bound")
                 if not failure:

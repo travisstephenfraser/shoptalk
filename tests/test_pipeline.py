@@ -1179,7 +1179,18 @@ class ContextPipelineTests(unittest.TestCase):
             result = ask()
         self.assertNotIn(result.verdict, ("PASS", "RERUN_PASS"))
         self.assertIn("number_not_bound", result.debug.reasons)
-        self.assertIn("drain", bound.call_args.kwargs["anchors"])
+        self.assertIn("drain", bound.call_args.kwargs["asked"].anchors)
+        # A part said apart from the job phrase is not the job's duration either.
+        loose = "how long does the oil take in an oil change"
+        self.c.answer = "The oil takes about 30 minutes."
+        with patch.object(
+            gates, "check", return_value=gates.GateResult(True, "ok", [])
+        ):
+            result = pipeline.ask(
+                loose, request_id=str(uuid4()), cancel=self.event, vehicle="Tarn sedan"
+            )
+        self.assertNotIn(result.verdict, ("PASS", "RERUN_PASS"))
+        self.assertIn("number_not_bound", result.debug.reasons)
 
 
 class SystemsIndexTests(unittest.TestCase):
