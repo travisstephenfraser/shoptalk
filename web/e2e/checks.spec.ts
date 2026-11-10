@@ -35,7 +35,7 @@ test.describe("detectors catch planted defects", () => {
   test("horizontal overflow", async ({ page }) => {
     await open(page, "team");
     expect(await overflow(page)).toEqual([]);
-    await plant(page, ".head { width: 600px; }");
+    await plant(page, ".head { width: 2000px; }");
     expect((await overflow(page)).length).toBeGreaterThan(0);
   });
 
@@ -55,15 +55,26 @@ test.describe("detectors catch planted defects", () => {
 });
 
 test.describe("the last filter chip is reachable by real input", () => {
+  // The plant of a too-narrow row needs the page's CSP bypassed.
+  test.use({ bypassCSP: true });
+  /** Where a viewport shows every chip, a controlled overflowing row stands in, so the scroll
+   * tests run at every size instead of skipping. `planted` says which one was measured. */
   async function feed(page: Page) {
     await open(page, "team");
     await signIn(page, "4417");
     const row = page.getByRole("group", { name: "Filters" });
     const chips = row.getByRole("button");
     const last = chips.last();
-    const scrolls = await row.evaluate((e) => e.scrollWidth > e.clientWidth);
-    return { row, chips, last, scrolls };
+    const overflows = () => row.evaluate((e) => e.scrollWidth > e.clientWidth);
+    let planted = false;
+    if (!(await overflows())) {
+      await plant(page, ".st-chips { width: 200px; }");
+      planted = true;
+    }
+    const scrolls = await overflows();
+    return { row, chips, last, scrolls, planted };
   }
+
   // Fully inside the row's visible box and clear of the fade at its right edge.
   async function inView(page: Page, last: ReturnType<Page["locator"]>) {
     return last.evaluate((chip) => {
@@ -77,7 +88,7 @@ test.describe("the last filter chip is reachable by real input", () => {
 
   test("wheel (trackpad sideways)", async ({ page }, info) => {
     const { row, last, scrolls } = await feed(page);
-    expect(scrolls, "the chip row overflows at this width, so reaching the end is a real test").toBe(true);
+    expect(scrolls, "the chip row overflows (real or planted), so reaching the end is a real test").toBe(true);
     expect(await inView(page, last)).toBe(false);
     const box = (await row.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -89,7 +100,9 @@ test.describe("the last filter chip is reachable by real input", () => {
   });
 
   test("touch swipe", async ({ page }) => {
-    const { row, last } = await feed(page);
+    const { row, last, scrolls } = await feed(page);
+    expect(scrolls, "the chip row overflows (real or planted), so reaching the end is a real test").toBe(true);
+    expect(await inView(page, last)).toBe(false);
     const box = (await row.boundingBox())!;
     const cdp = await page.context().newCDPSession(page);
     for (let i = 0; i < 6 && !(await inView(page, last)); i++) {
@@ -106,7 +119,9 @@ test.describe("the last filter chip is reachable by real input", () => {
   });
 
   test("keyboard: Tab reaches it and the browser scrolls it into view", async ({ page }) => {
-    const { chips, last } = await feed(page);
+    const { chips, last, scrolls } = await feed(page);
+    expect(scrolls, "the chip row overflows (real or planted)").toBe(true);
+    expect(await inView(page, last)).toBe(false);
     const n = await chips.count();
     await chips.first().focus();
     for (let i = 1; i < n; i++) await page.keyboard.press("Tab");

@@ -11,6 +11,7 @@ export type Mode = "team" | "session";
 const PORTS: Record<string, Record<Mode, number>> = {
   "390x844": { team: 5058, session: 5059 },
   "360x740": { team: 5062, session: 5063 }, // not 5060/5061: Chrome blocks the SIP ports
+  "1180x820": { team: 5064, session: 5065 }, // tablet
 };
 export const base = (mode: Mode) => `http://127.0.0.1:${PORTS[test.info().project.name][mode]}`;
 

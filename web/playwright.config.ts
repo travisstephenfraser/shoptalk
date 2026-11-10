@@ -35,7 +35,8 @@ export default defineConfig({
   projects: [
     { name: "390x844", use: { ...chrome, viewport: { width: 390, height: 844 } } },
     { name: "360x740", use: { ...chrome, viewport: { width: 360, height: 740 } } },
+    { name: "1180x820", use: { ...chrome, viewport: { width: 1180, height: 820 } } },
   ],
   // Ports per viewport: e2e/helpers.ts PORTS.
-  webServer: [server("team", 5058), server("session", 5059), server("team", 5062), server("session", 5063)],
+  webServer: [server("team", 5058), server("session", 5059), server("team", 5062), server("session", 5063), server("team", 5064), server("session", 5065)],
 });
