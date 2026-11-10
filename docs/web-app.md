@@ -255,7 +255,8 @@ uv run --locked python -m app.web --mode team \
   --data-dir "$PWD/data/paid-smoke" --settings /ABS/PATH/TO/shoptalk-paid.env \
   --roster "$PWD/roster.example.json" --static "$PWD/web/dist"
 # In Chrome at http://127.0.0.1:5057/, Type mode, ask each row above with its chip. For each,
-# record the verdict and the debug drawer's total_cost_usd (long-press the ShopTalk wordmark).
+# record the verdict and the debug drawer's total_cost_usd (long-press the ShopTalk wordmark, or
+# Tab to it and press Enter).
 # Actual spend is the providers' dashboards for that window, not the sum of the estimates.
 ```
 
