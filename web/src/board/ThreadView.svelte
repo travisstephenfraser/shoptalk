@@ -1,0 +1,284 @@
+<script lang="ts">
+  // A question page: the question and who asked, the high-severity gate notice, the answers (the
+  // lead-approved one first), and a composer whose mic transcribes only.
+  import { onDestroy, onMount, untrack } from "svelte";
+  import { ApiError, type Api } from "../lib/api";
+  import { scriptLine, type OperationRecorder } from "../lib/operation";
+  import type { Answer, DocSummary, Employee, Mode, Note, Thread } from "../lib/types";
+  import TooLoud from "../ask/TooLoud.svelte";
+  import AnswerCard from "./AnswerCard.svelte";
+  import MicButton from "./MicButton.svelte";
+  import NoteDialog from "./NoteDialog.svelte";
+  import { BUSY, OFF_SCRIPT, SEVERITY, ago, boardVoice, docTitle, markSeen, roleName, severityClass, sortAnswers, voiceNotice, type NoteLog } from "./board";
+
+  type ThreadApi = Pick<Api, "post" | "answer" | "vote" | "approve" | "addNote" | "removeNote" | "transcribe" | "cancel">;
+
+  let {
+    api,
+    recorder,
+    employee,
+    postId,
+    docs,
+    pilot,
+    lines,
+    notes,
+    storage,
+    now,
+    clockNow,
+    uuid,
+    onBack,
+    onSeen,
+    onSignedOut,
+  }: {
+    api: ThreadApi;
+    recorder: OperationRecorder;
+    employee: Employee;
+    postId: number;
+    docs: DocSummary[];
+    pilot: Mode | null;
+    /** Session mode: the catalog's board replies. */
+    lines: string[];
+    notes: NoteLog;
+    storage: Storage | null;
+    /** The gesture clock (performance.now) for the mic. */
+    now?: () => number;
+    /** Wall-clock time, for "4 min" labels. */
+    clockNow?: () => number;
+    uuid?: () => string;
+    onBack: () => void;
+    onSeen?: () => void;
+    onSignedOut?: () => void;
+  } = $props();
+
+  let thread = $state<Thread | null>(null);
+  let failed = $state(false);
+  let draft = $state("");
+  let working = $state(false);
+  let problem = $state<{ tone: "plain" | "outage"; title: string; body: string } | null>(null);
+  let offScript = $state(false);
+  let noting = $state<Answer | null>(null);
+  let noteTick = $state(0);
+  const unNotes = untrack(() => notes.subscribe(() => noteTick++));
+  let at = $state(Date.now());
+
+  const lead = $derived(employee.role === "lead");
+  const answers = $derived(thread ? sortAnswers(thread.answers) : []);
+  function notesFor(id: number): Note[] {
+    void noteTick; // re-read when the log changes
+    return notes.get(id);
+  }
+
+  const op = boardVoice({
+    api: { transcribe: (id, wav) => api.transcribe(id, wav), cancel: (id) => api.cancel(id) },
+    recorder: {
+      start: (onLimit, onLevel) => recorder.start(onLimit, onLevel),
+      stop: () => recorder.stop(),
+      discard: () => recorder.discard(),
+    },
+    script: () => (pilot === "session" ? lines : null),
+    deliver: (t) => {
+      draft = t;
+      offScript = false;
+      problem = null;
+    },
+    uuid: () => (uuid ? uuid() : crypto.randomUUID()),
+    now: () => (now ? now() : performance.now()),
+  });
+  let o = $state(op.get());
+  const unsubscribe = op.subscribe((v) => (o = v));
+  const notice = $derived(voiceNotice(o.outcome));
+
+  async function load() {
+    failed = false;
+    try {
+      const t = await api.post(postId);
+      thread = t;
+      at = clockNow ? clockNow() : Date.now();
+      if (t.author.id === employee.id) {
+        markSeen(storage, t.id, t.latest_answer_at);
+        onSeen?.();
+      }
+    } catch {
+      failed = true;
+    }
+  }
+  onMount(() => void load());
+  onDestroy(() => {
+    unsubscribe();
+    unNotes();
+    op.dispose();
+  });
+
+  function fail(e: unknown) {
+    if (e instanceof ApiError && e.detail === "not_in_script") offScript = true;
+    else if (e instanceof ApiError && e.code === "busy") problem = { tone: "plain", title: BUSY, body: "" };
+    else if (e instanceof ApiError && e.status === 401) onSignedOut?.();
+    else if (e instanceof ApiError && e.status === 403) problem = { tone: "plain", title: "Only a lead can do this.", body: "" };
+    else if (e instanceof ApiError && e.status === 0) problem = { tone: "outage", title: "Couldn't reach ShopTalk on this computer.", body: "Check that it's running, then try again." };
+    else problem = { tone: "outage", title: "That didn't go through.", body: "Try again." };
+  }
+
+  async function act(run: () => Promise<void>) {
+    if (working) return;
+    working = true;
+    problem = null;
+    try {
+      await run();
+    } catch (e) {
+      fail(e);
+    } finally {
+      working = false;
+    }
+  }
+
+  function send() {
+    const text = draft.trim();
+    if (!text || working || pilot === null || o.phase !== "idle") return;
+    let sent = text;
+    if (pilot === "session") {
+      const line = scriptLine(text, lines);
+      if (line === null) {
+        offScript = true;
+        return;
+      }
+      sent = line;
+    }
+    offScript = false;
+    void act(async () => {
+      await api.answer(postId, sent);
+      draft = "";
+      await load();
+    });
+  }
+
+  const vote = (a: Answer) =>
+    act(async () => {
+      const r = await api.vote(a.id);
+      if (thread) thread = { ...thread, answers: thread.answers.map((x) => (x.id === a.id ? { ...x, votes: r.votes } : x)) };
+    });
+  const approve = (a: Answer) =>
+    act(async () => {
+      await api.approve(a.id);
+      await load();
+    });
+  const removeNote = (n: Note) =>
+    act(async () => {
+      await api.removeNote(n.note_id);
+      notes.remove(n.note_id);
+    });
+</script>
+
+<section class="thread" aria-label="Question">
+  <div class="thread-head">
+    <button type="button" class="back" onclick={onBack}>‹ Board</button>
+    <span class="st-status is-board">Simulated roles</span>
+  </div>
+
+  {#if failed}
+    <TooLoud tone="outage" title="Couldn't load this question." body="Check that ShopTalk is running, then try again." onRetry={load} />
+  {:else if thread}
+    <h2 class="qd">{thread.question}</h2>
+    <p class="who">{thread.author.name} · {roleName(thread.author.role)} · {ago(thread.created_at, at)}</p>
+    <div class="tags">
+      <span class="st-tag {severityClass(thread.severity)}">{SEVERITY[thread.severity]}</span>
+      {#if thread.vehicle}<span class="ctx">{thread.vehicle}</span>{/if}
+      {#if thread.job}<span class="ctx">{docTitle(docs, thread.job)}</span>{/if}
+    </div>
+    {#if thread.severity === "high"}
+      <div class="gate st-panel is-caution">
+        <strong>High severity</strong>
+        Board answers are coworkers' notes and are shown here only. ShopTalk doesn't use them in Ask.
+      </div>
+    {/if}
+
+    {#if answers.length === 0}
+      <p class="empty">No answers yet.</p>
+    {/if}
+    {#each answers as a (a.id)}
+      <AnswerCard
+        answer={a}
+        {lead}
+        notes={notesFor(a.id)}
+        {docs}
+        now={at}
+        busy={working}
+        onVote={vote}
+        onApprove={approve}
+        onAddNote={(x) => (noting = x)}
+        onRemoveNote={removeNote}
+      />
+    {/each}
+  {/if}
+
+  {#if problem}
+    <TooLoud tone={problem.tone} title={problem.title} body={problem.body} />
+  {/if}
+  {#if notice}
+    <TooLoud tone={notice.tone} title={notice.title} body={notice.body} onRetry={() => op.dismiss()} />
+  {/if}
+  {#if offScript || o.outcome?.kind === "not_in_script"}
+    <div class="off" role="status">
+      <p>{OFF_SCRIPT}</p>
+      <div class="lines" role="group" aria-label="Scripted lines">
+        {#each lines as line (line)}
+          <button type="button" class="st-chip" class:is-on={draft === line} onclick={() => ((draft = line), (offScript = false), op.dismiss())}>{line}</button>
+        {/each}
+      </div>
+    </div>
+  {/if}
+
+  {#if thread}
+    <form
+      class="compose"
+      onsubmit={(e) => {
+        e.preventDefault();
+        send();
+      }}
+    >
+      <input class="st-input" type="text" aria-label="Your answer" placeholder="Write an answer…" autocomplete="off" bind:value={draft} oninput={() => (offScript = false)} />
+      <MicButton
+        phase={o.phase}
+        latched={o.latched}
+        label="Hold to say your answer"
+        disabled={working}
+        onPress={() => op.press()}
+        onRelease={() => op.release()}
+        onCancel={() => op.pointerCancel()}
+        onLost={() => op.captureLost()}
+      />
+      <button type="submit" class="st-btn is-primary send" aria-label="Send answer" disabled={working || pilot === null || o.phase !== "idle" || !draft.trim()}>→</button>
+    </form>
+  {/if}
+
+  {#if noting && thread}
+    <NoteDialog
+      {api}
+      post={thread}
+      answer={noting}
+      {docs}
+      onCancel={() => (noting = null)}
+      onDone={(n) => {
+        notes.add(noting!.id, n);
+        noting = null;
+      }}
+    />
+  {/if}
+</section>
+
+<style>
+  .thread { display: flex; flex-direction: column; gap: var(--space-2); }
+  .thread-head { display: flex; justify-content: space-between; align-items: center; }
+  .back { background: none; border: 0; padding: 0; min-height: var(--size-touch); font: 600 12px/1.2 var(--font-sans); color: var(--ink-muted); cursor: pointer; }
+  .qd { margin: 0; font: 700 16px/1.3 var(--font-sans); color: var(--ink); }
+  .who { margin: 0; font: 400 11px/1.3 var(--font-sans); color: var(--ink-faint); }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .ctx { font: 400 11px/1.2 var(--font-sans); padding: 4px 9px; border-radius: var(--radius-pill); background: var(--surface-raised); color: var(--ink-muted); border: 1px solid var(--line); }
+  .empty { margin: 0; font: 400 12px/1.4 var(--font-sans); color: var(--ink-faint); }
+  .off { display: flex; flex-direction: column; gap: var(--space-2); }
+  .off p { margin: 0; font: 600 12px/1.4 var(--font-sans); color: var(--ink); }
+  .lines { display: flex; flex-direction: column; gap: 6px; }
+  .lines .st-chip { white-space: normal; text-align: left; border-radius: var(--radius-md); min-height: var(--size-touch); cursor: pointer; }
+  .compose { position: sticky; bottom: 0; display: flex; gap: var(--space-2); align-items: center; margin: var(--space-2) calc(-1 * var(--space-4)) 0; padding: 10px var(--space-4) var(--space-4); background: var(--surface); border-top: 1px solid var(--line); }
+  .compose .st-input { flex: 1; min-width: 0; }
+  .send { width: var(--size-touch); padding: 0; font-size: 18px; }
+</style>

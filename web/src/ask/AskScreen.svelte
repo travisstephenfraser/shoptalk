@@ -8,14 +8,15 @@
   import InputModeSwitch from "./InputModeSwitch.svelte";
   import PushToTalk from "./PushToTalk.svelte";
   import TooLoud from "./TooLoud.svelte";
-  import VehicleChip from "./VehicleChip.svelte";
 
-  type AskApi = Pick<Api, "mode" | "vehicles" | "vocabulary" | "script" | "ask" | "transcribe" | "cancel">;
+  // The header (wordmark and vehicle chip) and the tabs live in the app shell (Shell.svelte).
+  type AskApi = Pick<Api, "mode" | "vocabulary" | "script" | "ask" | "transcribe" | "cancel">;
 
   let {
     api,
     recorder,
     session,
+    active = true,
     now,
     uuid,
     onPostToBoard,
@@ -26,6 +27,8 @@
     api: AskApi;
     recorder: OperationRecorder;
     session: Session;
+    /** False while another tab is shown: a recording in progress is abandoned. */
+    active?: boolean;
     now?: () => number;
     uuid?: () => string;
     onPostToBoard?: (q: SavedQuestion, response: AskResponse) => void;
@@ -39,7 +42,6 @@
   $effect.pre(() => session.subscribe((v) => (s = v)));
   let pilot = $state<Mode | null>(null);
   let loadFailed = $state(false);
-  let vehicles = $state<string[]>([]);
   let parts = $state<string[]>([]);
   let lines = $state<string[]>([]);
   let draft = $state("");
@@ -82,15 +84,21 @@
       loadFailed = true;
       return;
     }
-    api.vehicles().then((v) => (vehicles = v.vehicles), () => {});
     api.vocabulary().then((v) => (parts = v.parts), () => {});
   }
 
-  function onVisibility() {
-    if (document.visibilityState !== "hidden") return;
+  function stopRecording() {
     const p = op.get().phase;
     if (p === "requesting" || p === "recording") op.cancel(false);
   }
+  function onVisibility() {
+    if (document.visibilityState === "hidden") stopRecording();
+  }
+  // Leaving for another tab abandons a recording (the mic is shared with the board), but a question
+  // already being transcribed or asked keeps going and its answer is here on return.
+  $effect(() => {
+    if (!active) untrack(stopRecording);
+  });
 
   onMount(() => {
     void load();
@@ -147,10 +155,6 @@
 </script>
 
 <div class="ask">
-  <header class="head">
-    <span class="wordmark">ShopTalk</span>
-    <VehicleChip vehicle={s.vehicle} {vehicles} onChange={(v) => session.setVehicle(v)} />
-  </header>
   {#if pilot}
     <p class="pilot">{pilot === "session" ? "Pilot session · scripted" : "Team mode"}</p>
   {/if}
@@ -247,10 +251,8 @@
 </div>
 
 <style>
-  .ask { display: flex; flex-direction: column; min-height: 100dvh; max-width: 480px; margin: 0 auto; background: var(--ground); }
-  .head { display: flex; justify-content: space-between; align-items: center; padding: var(--space-4) var(--space-4) var(--space-1); }
-  .wordmark { font: 800 15px/1 var(--font-sans); color: var(--ink); user-select: none; }
-  .pilot { margin: 0; padding: 0 var(--space-4); font: 700 10px/1.3 var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); }
+  .ask { display: flex; flex-direction: column; flex: 1; background: var(--ground); }
+  .pilot { margin: 0; padding: var(--space-2) var(--space-4) 0; font: 700 10px/1.3 var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); }
   .body { flex: 1; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); overflow-y: auto; }
   .body p { margin: 0; }
   .prompt { font: 400 15px/1.35 var(--font-sans); color: var(--ink-faint); }

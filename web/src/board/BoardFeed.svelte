@@ -1,0 +1,95 @@
+<script lang="ts">
+  // The board feed: filter chips in one scrolling row, then the cards, newest first as the server
+  // sends them.
+  import type { Api } from "../lib/api";
+  import type { Employee, Post, PostFilter, Status } from "../lib/types";
+  import BoardCard from "./BoardCard.svelte";
+
+  let {
+    api,
+    employee,
+    vehicles,
+    systems,
+    now,
+    onOpen,
+  }: {
+    api: Pick<Api, "posts">;
+    employee: Employee;
+    vehicles: string[];
+    systems: string[];
+    now?: () => number;
+    onOpen: (id: number) => void;
+  } = $props();
+
+  let status = $state<Status | null>(null);
+  let mine = $state(false);
+  let vehicle = $state<string | null>(null);
+  let system = $state<string | null>(null);
+  let posts = $state<Post[]>([]);
+  let loaded = $state(false);
+  let failed = $state(false);
+  let at = $state(Date.now());
+
+  const filter = $derived.by((): PostFilter => {
+    const f: PostFilter = {};
+    if (status) f.status = status;
+    if (mine) f.author_id = employee.id;
+    if (vehicle) f.vehicle = vehicle;
+    if (system) f.system = system;
+    return f;
+  });
+
+  let latest = 0;
+  async function load(f: PostFilter) {
+    const mineCall = ++latest;
+    failed = false;
+    try {
+      const r = await api.posts(f);
+      if (mineCall !== latest) return; // a newer filter's result wins
+      posts = r.posts;
+      at = now ? now() : Date.now();
+      loaded = true;
+    } catch {
+      if (mineCall === latest) failed = true;
+    }
+  }
+  $effect(() => {
+    void load(filter);
+  });
+
+  const toggle = <T,>(cur: T | null, v: T) => (cur === v ? null : v);
+</script>
+
+<section class="feed" aria-label="Board">
+  <span class="st-status is-board sim">Simulated roles</span>
+  <div class="st-chips" role="group" aria-label="Filters">
+    <button type="button" class="st-chip" class:is-on={status === "open"} aria-pressed={status === "open"} onclick={() => (status = toggle(status, "open"))}>Open</button>
+    <button type="button" class="st-chip" class:is-on={mine} aria-pressed={mine} onclick={() => (mine = !mine)}>Mine</button>
+    <button type="button" class="st-chip" class:is-on={status === "answered"} aria-pressed={status === "answered"} onclick={() => (status = toggle(status, "answered"))}>Answered</button>
+    {#each vehicles as v (v)}
+      <button type="button" class="st-chip" class:is-on={vehicle === v} aria-pressed={vehicle === v} onclick={() => (vehicle = toggle(vehicle, v))}>{v}</button>
+    {/each}
+    {#each systems as s (s)}
+      <button type="button" class="st-chip" class:is-on={system === s} aria-pressed={system === s} onclick={() => (system = toggle(system, s))}>{s}</button>
+    {/each}
+  </div>
+  {#if failed}
+    <p class="empty">Couldn't load the board. Check that ShopTalk is running.</p>
+  {:else if loaded && posts.length === 0}
+    <p class="empty">No questions match these filters.</p>
+  {/if}
+  <div class="cards">
+    {#each posts as post (post.id)}
+      <BoardCard {post} now={at} {onOpen} />
+    {/each}
+  </div>
+</section>
+
+<style>
+  .feed { display: flex; flex-direction: column; gap: var(--space-2); }
+  .sim { align-self: flex-start; }
+  .st-chip { cursor: pointer; min-height: 30px; }
+  .st-chips { padding-right: 28px; }
+  .cards { display: flex; flex-direction: column; gap: var(--space-2); }
+  .empty { margin: 0; font: 400 12px/1.4 var(--font-sans); color: var(--ink-faint); }
+</style>

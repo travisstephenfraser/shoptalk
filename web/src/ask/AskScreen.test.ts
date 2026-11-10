@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import { tick } from "svelte";
-import AskScreen from "./AskScreen.svelte";
+import Shell from "../Shell.svelte";
+import type { ShellApi } from "../shell";
 import { ApiError } from "../lib/api";
 import { AudioRecorder, type RecorderDeps } from "../lib/audio";
 import { createSession } from "../lib/session";
@@ -93,8 +94,9 @@ async function mount(o: { mode?: ModeResponse["mode"]; mic?: ReturnType<typeof m
   if (o.vehicle !== null) session.setVehicle(o.vehicle ?? "Tarn sedan");
   let t = 0;
   let n = 0;
-  const r = render(AskScreen, {
-    props: { api: f.api, recorder: m.recorder, session, now: () => t, uuid: () => `uuid-${++n}` },
+  // The Ask screen runs inside the app shell, which owns the header and its vehicle chip.
+  const r = render(Shell, {
+    props: { api: f.api as unknown as ShellApi, recorder: m.recorder, session, now: () => t, uuid: () => `uuid-${++n}` },
   });
   await flush();
   return { ...f, ...r, m, session, tick: (ms: number) => (t += ms), el: r.container };

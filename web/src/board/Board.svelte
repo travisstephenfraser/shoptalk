@@ -1,0 +1,136 @@
+<script lang="ts">
+  // The Board tab: sign-in first (role-play), then the requested view. The shell owns which view is
+  // shown so Ask can open Confirm or a thread directly.
+  import { onMount } from "svelte";
+  import { untrack } from "svelte";
+  import type { OperationRecorder } from "../lib/operation";
+  import type { Session } from "../lib/session";
+  import type { DocSummary, Mode } from "../lib/types";
+  import type { BoardApi } from "../shell";
+  import TooLoud from "../ask/TooLoud.svelte";
+  import BoardFeed from "./BoardFeed.svelte";
+  import ConfirmPost from "./ConfirmPost.svelte";
+  import Posted from "./Posted.svelte";
+  import SignIn from "./SignIn.svelte";
+  import ThreadView from "./ThreadView.svelte";
+  import type { BoardView, NoteLog } from "./board";
+
+  let {
+    api,
+    recorder,
+    session,
+    vehicles,
+    view,
+    storage,
+    notes,
+    now,
+    clockNow,
+    uuid,
+    onView,
+    onLeave,
+    onBackToJob,
+    onSeen,
+  }: {
+    api: BoardApi;
+    recorder: OperationRecorder;
+    session: Session;
+    vehicles: string[];
+    view: BoardView;
+    storage: Storage | null;
+    notes: NoteLog;
+    now?: () => number;
+    clockNow?: () => number;
+    uuid?: () => string;
+    onView: (v: BoardView) => void;
+    /** Cancel on Confirm: back to wherever the draft came from. */
+    onLeave: () => void;
+    onBackToJob: () => void;
+    onSeen: () => void;
+  } = $props();
+
+  let s = $state(untrack(() => session.get()));
+  $effect.pre(() => session.subscribe((v) => (s = v)));
+  let pilot = $state<Mode | null>(null);
+  let questions = $state<string[]>([]);
+  let replies = $state<string[]>([]);
+  let docs = $state<DocSummary[]>([]);
+  let loadFailed = $state(false);
+
+  const systems = $derived([...new Set(docs.map((d) => d.system))]);
+
+  async function load() {
+    loadFailed = false;
+    try {
+      const m = (await api.mode()).mode;
+      if (m === "session") {
+        const sc = await api.script();
+        questions = sc.board_questions.map((l) => l.text);
+        replies = sc.board_replies.map((l) => l.text);
+      }
+      pilot = m;
+    } catch {
+      loadFailed = true;
+      return;
+    }
+    api.docs().then((d) => (docs = d.documents), () => {});
+  }
+  onMount(() => void load());
+
+  // A write refused as "unknown employee": this device's person is no longer valid.
+  function signedOut() {
+    api.signout();
+    session.setEmployee(null);
+  }
+  const clock = () => (clockNow ? clockNow() : Date.now());
+</script>
+
+<div class="board">
+  {#if loadFailed}
+    <TooLoud tone="outage" title="Couldn't reach ShopTalk on this computer." body="Check that it's running, then try again." onRetry={load} />
+  {:else if !s.employee}
+    <SignIn {api} onSignedIn={(e) => session.setEmployee(e)} />
+  {:else if view.kind === "confirm"}
+    <ConfirmPost
+      {api}
+      {recorder}
+      employee={s.employee}
+      draft={view.draft}
+      {docs}
+      {pilot}
+      lines={questions}
+      {uuid}
+      {now}
+      onCancel={onLeave}
+      onPosted={(post) => onView({ kind: "posted", post })}
+      onSignedOut={signedOut}
+    />
+  {:else if view.kind === "posted"}
+    <Posted post={view.post} onViewBoard={() => onView({ kind: "feed" })} {onBackToJob} />
+  {:else if view.kind === "thread"}
+    {#key view.id}
+      <ThreadView
+        {api}
+        {recorder}
+        employee={s.employee}
+        postId={view.id}
+        {docs}
+        {pilot}
+        lines={replies}
+        {notes}
+        {storage}
+        {now}
+        {clockNow}
+        {uuid}
+        onBack={() => onView({ kind: "feed" })}
+        {onSeen}
+        onSignedOut={signedOut}
+      />
+    {/key}
+  {:else}
+    <BoardFeed {api} employee={s.employee} {vehicles} {systems} now={clock} onOpen={(id) => onView({ kind: "thread", id })} />
+  {/if}
+</div>
+
+<style>
+  .board { display: flex; flex-direction: column; gap: var(--space-3); }
+</style>

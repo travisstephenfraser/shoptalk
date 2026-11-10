@@ -1,0 +1,211 @@
+<script lang="ts">
+  // The app shell: header (wordmark, Switch person, vehicle chip), the Ask/Board/Docs tabs with the
+  // Board badge, and the hand-offs from Ask into the board. Ask stays mounted while hidden so its
+  // answer and any question in flight survive a trip to the board.
+  import { onDestroy, onMount, untrack } from "svelte";
+  import AskScreen from "./ask/AskScreen.svelte";
+  import VehicleChip from "./ask/VehicleChip.svelte";
+  import Board from "./board/Board.svelte";
+  import { createNoteLog, readSeen, unseenCount, type BoardView } from "./board/board";
+  import { ApiError } from "./lib/api";
+  import type { OperationRecorder, SavedQuestion } from "./lib/operation";
+  import type { Session } from "./lib/session";
+  import type { AskResponse, Post } from "./lib/types";
+  import { BADGE_POLL_MS, type ShellApi, type Tab } from "./shell";
+
+  function deviceStorage(): Storage | null {
+    try {
+      return globalThis.localStorage ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  let {
+    api,
+    recorder,
+    session,
+    storage = deviceStorage(),
+    now,
+    clockNow,
+    uuid,
+    pollMs = BADGE_POLL_MS,
+  }: {
+    api: ShellApi;
+    recorder: OperationRecorder;
+    session: Session;
+    storage?: Storage | null;
+    /** The gesture clock (performance.now) for the mics. */
+    now?: () => number;
+    /** Wall-clock time, for "4 min" labels. */
+    clockNow?: () => number;
+    uuid?: () => string;
+    pollMs?: number;
+  } = $props();
+
+  let s = $state(untrack(() => session.get()));
+  $effect.pre(() => session.subscribe((v) => (s = v)));
+  let tab = $state<Tab>("ask");
+  let view = $state<BoardView>({ kind: "feed" });
+  let returnTab: Tab = "ask";
+  let vehicles = $state<string[]>([]);
+  let myPosts = $state<Post[]>([]);
+  let seenTick = $state(0);
+  const notes = createNoteLog();
+
+  const badge = $derived.by(() => {
+    void seenTick;
+    return s.employee ? unseenCount(myPosts, readSeen(storage)) : 0;
+  });
+
+  async function refreshBadge() {
+    const me = session.get().employee;
+    if (!me) return;
+    try {
+      const r = await api.posts({ author_id: me.id });
+      if (session.get().employee?.id === me.id) myPosts = r.posts;
+    } catch {
+      /* keep the last count; the next poll tries again */
+    }
+  }
+
+  // A person remembered on this device is signed in to the API again (the header is in memory only).
+  async function resume() {
+    const me = session.get().employee;
+    if (!me) return;
+    try {
+      await api.signin(me.id);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401 && session.get().employee?.id === me.id) session.setEmployee(null);
+    }
+  }
+
+  // Re-read my posts whenever the person changes.
+  $effect(() => {
+    const id = s.employee?.id;
+    untrack(() => {
+      myPosts = [];
+      if (id) void refreshBadge();
+    });
+  });
+
+  let timer: ReturnType<typeof setInterval> | undefined;
+  function onVisibility() {
+    if (document.visibilityState !== "hidden") void refreshBadge();
+  }
+  onMount(() => {
+    api.vehicles().then((v) => (vehicles = v.vehicles), () => {});
+    void resume();
+    timer = setInterval(() => {
+      if (document.visibilityState !== "hidden") void refreshBadge();
+    }, pollMs);
+    document.addEventListener("visibilitychange", onVisibility);
+  });
+  onDestroy(() => {
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", onVisibility);
+  });
+
+  function select(t: Tab) {
+    if (t === "board" && tab === "board") view = { kind: "feed" };
+    tab = t;
+  }
+
+  function postToBoard(q: SavedQuestion, r: AskResponse) {
+    view = {
+      kind: "confirm",
+      draft: { question: q.text, vehicle: r.vehicle ?? q.context.vehicle, job: r.job ?? q.context.job },
+    };
+    returnTab = tab;
+    tab = "board";
+  }
+  function openBoard(postId: number) {
+    view = { kind: "thread", id: postId };
+    tab = "board";
+  }
+  function switchPerson() {
+    api.signout();
+    session.setEmployee(null);
+    tab = "board";
+  }
+
+  const TABS: [Tab, string][] = [["ask", "Ask"], ["board", "Board"], ["docs", "Docs"]];
+</script>
+
+<div class="app">
+  <header class="head">
+    <span class="wordmark">ShopTalk</span>
+    <div class="right">
+      {#if s.employee}
+        <button type="button" class="switch" title="Signed in as {s.employee.name}" onclick={switchPerson}>Switch person</button>
+      {/if}
+      <VehicleChip vehicle={s.vehicle} {vehicles} onChange={(v) => session.setVehicle(v)} />
+    </div>
+  </header>
+  <div class="st-tabs" role="tablist" aria-label="Sections">
+    {#each TABS as [t, label] (t)}
+      <button type="button" role="tab" aria-selected={tab === t} onclick={() => select(t)}>
+        <span class:is-on={tab === t}>{label}{#if t === "board" && badge > 0}<i class="st-badge" title="New answers on your posts">{badge}</i>{/if}</span>
+      </button>
+    {/each}
+  </div>
+
+  <div class="screen" hidden={tab !== "ask"}>
+    <AskScreen
+      {api}
+      {recorder}
+      {session}
+      active={tab === "ask"}
+      {now}
+      {uuid}
+      onPostToBoard={postToBoard}
+      onOpenBoard={openBoard}
+    />
+  </div>
+  {#if tab === "board"}
+    <main class="screen pad">
+      <Board
+        {api}
+        {recorder}
+        {session}
+        {vehicles}
+        {view}
+        {storage}
+        {notes}
+        {now}
+        {clockNow}
+        {uuid}
+        onView={(v) => (view = v)}
+        onLeave={() => {
+          view = { kind: "feed" };
+          tab = returnTab;
+        }}
+        onBackToJob={() => {
+          view = { kind: "feed" };
+          tab = "ask";
+        }}
+        onSeen={() => seenTick++}
+      />
+    </main>
+  {:else if tab === "docs"}
+    <main class="screen pad">
+      <p class="soon">Docs: browsing the shop's documents by system arrives in the next build.</p>
+    </main>
+  {/if}
+</div>
+
+<style>
+  .app { display: flex; flex-direction: column; min-height: 100dvh; max-width: 480px; margin: 0 auto; background: var(--ground); }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-4) var(--space-2); }
+  .wordmark { font: 800 15px/1 var(--font-sans); color: var(--ink); user-select: none; }
+  .right { display: flex; align-items: center; gap: var(--space-2); }
+  .switch { background: none; border: 0; padding: 0 4px; min-height: var(--size-touch); font: 600 11px/1.2 var(--font-sans); color: var(--ink-muted); cursor: pointer; }
+  .st-tabs { margin: 0 var(--space-3); }
+  .st-tabs button { flex: 1; display: flex; padding: 0; margin: 0; background: none; border: 0; font: inherit; cursor: pointer; min-height: 30px; }
+  .st-tabs button span { flex: 1; }
+  .st-badge { font-style: normal; }
+  .screen { flex: 1; display: flex; flex-direction: column; }
+  .screen[hidden] { display: none; }
+  .pad { padding: var(--space-3) var(--space-4) 0; }
+  .soon { margin: 0; font: 400 13px/1.4 var(--font-sans); color: var(--ink-faint); }
+</style>

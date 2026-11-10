@@ -1,13 +1,13 @@
 <script lang="ts">
-  import AskScreen from "./ask/AskScreen.svelte";
+  import Shell from "./Shell.svelte";
   import { createApi } from "./lib/api";
   import { AudioRecorder } from "./lib/audio";
   import { createSession } from "./lib/session";
 
-  // Board, Docs and the tab bar arrive in Tasks 12 and 13; their hand-offs from Ask are wired there.
+  // Docs arrives in Task 13; until then its tab is a placeholder.
   const api = createApi();
   const recorder = new AudioRecorder();
   const session = createSession();
 </script>
 
-<AskScreen {api} {recorder} {session} />
+<Shell {api} {recorder} {session} />

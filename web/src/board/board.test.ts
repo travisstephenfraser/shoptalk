@@ -1,0 +1,807 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
+import { tick } from "svelte";
+import SignIn from "./SignIn.svelte";
+import ConfirmPost from "./ConfirmPost.svelte";
+import Posted from "./Posted.svelte";
+import BoardFeed from "./BoardFeed.svelte";
+import ThreadView from "./ThreadView.svelte";
+import NoteDialog from "./NoteDialog.svelte";
+import Shell from "../Shell.svelte";
+import { SEEN_KEY, createNoteLog, markSeen, noteTargets, readSeen, sortAnswers, unseenCount } from "./board";
+import { ApiError } from "../lib/api";
+import { createSession, EMPLOYEE_KEY } from "../lib/session";
+import type {
+  Answer, ApproveResponse, AskRequest, AskResponse, DocSummary, Employee, Note, NoteRequest, Post, PostRequest, ScriptResponse, Thread,
+  WebTranscriptionResponse,
+} from "../lib/types";
+
+const FIXTURES = import.meta.glob("../../../tests/fixtures/web/*.json", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const fx = <T>(name: string): T => JSON.parse(FIXTURES[`../../../tests/fixtures/web/${name}.json`]);
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+interface Deferred<T> {
+  promise: Promise<T>;
+  resolve: (v: T) => void;
+  reject: (e: unknown) => void;
+}
+function deferred<T>(): Deferred<T> {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((a, b) => ((resolve = a), (reject = b)));
+  return { promise, resolve, reject };
+}
+async function flush() {
+  for (let i = 0; i < 12; i++) {
+    await Promise.resolve();
+    await tick();
+  }
+}
+const text = (el: Element | null) => el?.textContent ?? "";
+
+function memStorage(): Storage {
+  const m = new Map<string, string>();
+  return {
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, String(v)),
+    removeItem: (k: string) => void m.delete(k),
+    clear: () => m.clear(),
+    key: (i: number) => [...m.keys()][i] ?? null,
+    get length() {
+      return m.size;
+    },
+  } as Storage;
+}
+
+const JORDAN = fx<Employee>("signin"); // 4417, technician
+const DANA: Employee = { id: "5120", name: "Dana M.", role: "lead", bay: "Bay 1" };
+const DOCS = fx<{ documents: DocSummary[] }>("docs").documents;
+const SCRIPT = fx<ScriptResponse>("script");
+const THREAD = fx<Thread>("thread");
+const POST = fx<Post>("post");
+const NOTE = fx<Note>("note");
+const NOW = Date.parse("2026-11-10T05:15:00+00:00");
+
+const fakeRecorder = () => ({
+  start: vi.fn(async () => {}),
+  stop: vi.fn(async () => new Blob(["RIFF"], { type: "audio/wav" })),
+  discard: vi.fn(),
+});
+const heard = (t: string): WebTranscriptionResponse => ({ request_id: "t", heard: t, no_speech: false, timings_ms: {} });
+
+function fakeApi(o: { mode?: "team" | "session"; thread?: Thread; posts?: Post[] } = {}) {
+  const creates: { req: PostRequest; d: Deferred<Post> }[] = [];
+  const transcribes: Deferred<WebTranscriptionResponse>[] = [];
+  const asks: { req: AskRequest; d: Deferred<AskResponse> }[] = [];
+  let thread = o.thread ?? THREAD;
+  const api = {
+    mode: vi.fn(async () => ({ mode: o.mode ?? "team" })),
+    script: vi.fn(async () => SCRIPT),
+    vehicles: vi.fn(async () => fx<{ vehicles: string[] }>("vehicles")),
+    vocabulary: vi.fn(async () => fx<{ parts: string[] }>("vocabulary")),
+    docs: vi.fn(async () => ({ documents: DOCS })),
+    signin: vi.fn(async (id: string) => {
+      if (id === JORDAN.id) return JORDAN;
+      if (id === DANA.id) return DANA;
+      throw new ApiError("unauthorized", "That ID is not on the roster.", 401);
+    }),
+    signout: vi.fn(),
+    createPost: vi.fn((req: PostRequest) => {
+      const d = deferred<Post>();
+      creates.push({ req, d });
+      return d.promise;
+    }),
+    posts: vi.fn(async () => ({ posts: o.posts ?? [POST] })),
+    post: vi.fn(async (_id: number) => thread),
+    answer: vi.fn(async (_id: number, t: string): Promise<Answer> => ({ ...fx<Answer>("answer"), text: t })),
+    vote: vi.fn(async (id: number) => ({ answer_id: id, votes: 7 })),
+    approve: vi.fn(async (id: number): Promise<ApproveResponse> => ({ ...fx<ApproveResponse>("approve"), answer_id: id })),
+    addNote: vi.fn(async (_id: number, _b: NoteRequest) => NOTE),
+    removeNote: vi.fn(async (id: number) => ({ note_id: id, removed: true as const })),
+    transcribe: vi.fn((_id: string, _wav: Blob) => {
+      const d = deferred<WebTranscriptionResponse>();
+      transcribes.push(d);
+      return d.promise;
+    }),
+    cancel: vi.fn(async (id: string) => ({ request_id: id, cancelled: false })),
+    ask: vi.fn((req: AskRequest) => {
+      const d = deferred<AskResponse>();
+      asks.push({ req, d });
+      return d.promise;
+    }),
+  };
+  return { api, creates, transcribes, asks, setThread: (t: Thread) => (thread = t) };
+}
+type Fake = ReturnType<typeof fakeApi>;
+
+/** Hold the mic past 300 ms and release it. */
+async function hold(name: RegExp | string, clock: { t: number }) {
+  const mic = screen.getByRole("button", { name });
+  await fireEvent.pointerDown(mic);
+  await flush();
+  clock.t += 800;
+  await fireEvent.pointerUp(mic);
+  await fireEvent.lostPointerCapture(mic);
+  await flush();
+}
+
+// --- confirm ----------------------------------------------------------------------------
+
+function confirm(f: Fake, o: { pilot?: "team" | "session"; question?: string; clock?: { t: number } } = {}) {
+  let n = 0;
+  const clock = o.clock ?? { t: 0 };
+  const handlers = { onCancel: vi.fn(), onPosted: vi.fn(), onSignedOut: vi.fn() };
+  const r = render(ConfirmPost, {
+    props: {
+      api: f.api, recorder: fakeRecorder(), employee: JORDAN, docs: DOCS,
+      draft: { question: o.question ?? "rear wheel bearing nut torque", vehicle: "Tarn sedan", job: "front-brake-pads" },
+      pilot: o.pilot ?? "team", lines: SCRIPT.board_questions.map((l) => l.text),
+      uuid: () => `key-${++n}`, now: () => clock.t, ...handlers,
+    },
+  });
+  return { ...r, ...handlers, clock, el: r.container };
+}
+const question = () => screen.getByRole("textbox", { name: "Your question" }) as HTMLTextAreaElement;
+const postButton = () => screen.getByRole("button", { name: "Post" }) as HTMLButtonElement;
+
+describe("confirm", () => {
+  it("confirm_has_no_anonymous_severity_or_search_claim", async () => {
+    const c = confirm(fakeApi());
+    await flush();
+    expect(question().value).toBe("rear wheel bearing nut torque"); // exactly as heard, no rewrite
+    const body = text(c.el);
+    expect(body).not.toMatch(/anonymous/i);
+    expect(body).not.toMatch(/severity|\bhigh\b|\bmedium\b|\blow\b/i);
+    expect(body).not.toMatch(/already checked|searched|no match|tidied/i);
+    expect(c.el.querySelector(".st-tag")).toBeNull();
+    expect(c.el.querySelectorAll('input[type="checkbox"]').length).toBe(0);
+    expect(body).toContain("Posting as");
+    expect(body).toContain("Jordan R.");
+    expect(body).toContain("ID 4417");
+    // vehicle and job tags are removable; the job shows by its document title
+    expect(screen.getByRole("button", { name: "Remove Tarn sedan" })).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Remove Front brake pad replacement" }));
+    expect(screen.queryByRole("button", { name: "Remove Front brake pad replacement" })).toBeNull();
+    // Cancel and Post share one paired row
+    const row = postButton().closest(".st-actions")!;
+    expect([...row.querySelectorAll("button")].map((b) => text(b).trim())).toEqual(["Cancel", "Post"]);
+  });
+
+  it("post_disabled_in_flight_and_key_per_revision", async () => {
+    const f = fakeApi();
+    const c = confirm(f);
+    await flush();
+    await fireEvent.click(postButton());
+    await flush();
+    expect(f.creates.length).toBe(1);
+    expect(postButton().disabled).toBe(true);
+    await fireEvent.click(postButton());
+    expect(f.creates.length).toBe(1);
+    const first = f.creates[0].req;
+    expect(first).toEqual({ question: "rear wheel bearing nut torque", vehicle: "Tarn sedan", job: "front-brake-pads", idempotency_key: "key-1" });
+    expect("severity" in first).toBe(false);
+    // a failure keeps the draft; re-posting the same revision reuses its key
+    f.creates[0].d.reject(new ApiError("internal_error", "Could not reach the ShopTalk backend.", 0));
+    await flush();
+    expect(postButton().disabled).toBe(false);
+    expect(question().value).toBe("rear wheel bearing nut torque");
+    await fireEvent.click(postButton());
+    await flush();
+    expect(f.creates[1].req.idempotency_key).toBe("key-1");
+    f.creates[1].d.reject(new ApiError("internal_error", "x", 500));
+    await flush();
+    // an edit is a new revision, and so is removing a tag
+    await fireEvent.input(question(), { target: { value: "rear wheel bearing nut torque on the Tarn" } });
+    await fireEvent.click(postButton());
+    await flush();
+    expect(f.creates[2].req.idempotency_key).toBe("key-2");
+    f.creates[2].d.reject(new ApiError("internal_error", "x", 500));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Remove Tarn sedan" }));
+    await fireEvent.click(postButton());
+    await flush();
+    expect(f.creates[3].req).toMatchObject({ vehicle: null, idempotency_key: "key-3" });
+    f.creates[3].d.resolve(POST);
+    await flush();
+    expect(c.onPosted).toHaveBeenCalledWith(POST);
+  });
+
+  it("a busy service says so plainly and keeps the draft", async () => {
+    const f = fakeApi();
+    const c = confirm(f);
+    await flush();
+    await fireEvent.click(postButton());
+    f.creates[0].d.reject(new ApiError("busy", "busy", 409));
+    await flush();
+    expect(text(c.el)).toContain("Busy — try again in a moment");
+    expect(c.el.querySelector(".is-outage")).toBeNull();
+    expect(question().value).toBe("rear wheel bearing nut torque");
+    expect(postButton().disabled).toBe(false);
+  });
+
+  it("session mode sends the canonical board line, and offers the lines when off-script", async () => {
+    const f = fakeApi({ mode: "session" });
+    const c = confirm(f, { pilot: "session", question: "what's the torque on the rear wheel bearing nut" });
+    await flush();
+    await fireEvent.click(postButton());
+    await flush();
+    expect(f.creates[0].req.question).toBe("What's the torque on the rear wheel bearing nut?");
+    f.creates[0].d.reject(new ApiError("internal_error", "x", 500));
+    await flush();
+    await fireEvent.input(question(), { target: { value: "how do I fix the radio" } });
+    await fireEvent.click(postButton());
+    await flush();
+    expect(f.creates.length).toBe(1);
+    expect(text(c.el)).toContain("That wasn't one of the scripted lines.");
+    const lines = screen.getByRole("group", { name: "Scripted lines" });
+    await fireEvent.click(within(lines).getByRole("button", { name: "what's the torque for the spark plugs" }));
+    expect(question().value).toBe("what's the torque for the spark plugs");
+  });
+
+  it("a server not_in_script refusal shows the same message", async () => {
+    const f = fakeApi({ mode: "session" });
+    const c = confirm(f, { pilot: "session", question: "What's the torque on the rear wheel bearing nut?" });
+    await flush();
+    await fireEvent.click(postButton());
+    f.creates[0].d.reject(new ApiError("invalid_input", "Say or choose a scripted line.", 422, "not_in_script"));
+    await flush();
+    expect(text(c.el)).toContain("That wasn't one of the scripted lines.");
+  });
+
+  it("re-say transcribes only and replaces the question with what was heard", async () => {
+    const f = fakeApi();
+    const c = confirm(f);
+    await flush();
+    await hold("Hold to re-say", c.clock);
+    expect(f.transcribes.length).toBe(1);
+    f.transcribes[0].resolve(heard("rear wheel bearing nut torque on the Larch"));
+    await flush();
+    expect(question().value).toBe("rear wheel bearing nut torque on the Larch");
+    expect(f.api.ask).not.toHaveBeenCalled();
+  });
+});
+
+// --- posted -----------------------------------------------------------------------------
+
+describe("posted", () => {
+  it("posted_shows_stored_severity_and_high_line", async () => {
+    const handlers = { onViewBoard: vi.fn(), onBackToJob: vi.fn() };
+    const r = render(Posted, { props: { post: { ...POST, severity: "high" }, ...handlers } });
+    expect(text(r.container)).toContain("Posted to the board");
+    const tag = r.container.querySelector(".st-tag")!;
+    expect(text(tag).trim().toLowerCase()).toBe("high");
+    expect(tag.classList.contains("is-high")).toBe(true);
+    expect(text(r.container)).toContain("High severity · ask the simulated lead to review");
+    const row = r.container.querySelector(".st-actions")!;
+    expect([...row.querySelectorAll("button")].map((b) => text(b).trim())).toEqual(["View board", "Back to job"]);
+    await fireEvent.click(screen.getByRole("button", { name: "Back to job" }));
+    expect(handlers.onBackToJob).toHaveBeenCalled();
+    cleanup();
+    const low = render(Posted, { props: { post: { ...POST, severity: "low" }, ...handlers } });
+    expect(text(low.container.querySelector(".st-tag")).trim().toLowerCase()).toBe("low");
+    expect(text(low.container)).not.toContain("High severity");
+  });
+});
+
+// --- feed -------------------------------------------------------------------------------
+
+const p = (over: Partial<Post>): Post => ({ ...POST, ...over });
+
+describe("feed", () => {
+  it("feed_footer_not_tag", async () => {
+    const f = fakeApi({
+      posts: [
+        p({ id: 1, question: "Torque on the rear wheel bearing nut?", severity: "high", status: "open", answer_count: 0 }),
+        p({ id: 2, question: "Do we flush brake fluid on every pad job?", severity: "medium", status: "approved", answer_count: 2, approved: true }),
+        p({ id: 3, question: "Where's the second lift's manual?", severity: "low", status: "answered", answer_count: 1 }),
+      ],
+    });
+    const r = render(BoardFeed, { props: { api: f.api, employee: JORDAN, vehicles: ["Larch pickup", "Tarn sedan"], systems: ["Brakes"], now: () => NOW, onOpen: vi.fn() } });
+    await flush();
+    const cards = [...r.container.querySelectorAll(".st-card")];
+    expect(cards.length).toBe(3);
+    expect(cards[0].querySelector(".st-card-count")).toBeNull();
+    expect(text(cards[1].querySelector(".st-card-count")).trim()).toBe("*2 answers");
+    expect(text(cards[2].querySelector(".st-card-count")).trim()).toBe("*1 answer");
+    for (const c of cards) {
+      for (const t of c.querySelectorAll(".st-tag")) expect(text(t)).not.toMatch(/answer|\d/);
+    }
+    // status shows only as Open or Lead OK, in the same fixed-size tags as severity
+    const tags = (c: Element) => [...c.querySelectorAll(".st-tag")].map((t) => text(t).trim());
+    expect(tags(cards[0])).toEqual(["High", "Open"]);
+    expect(tags(cards[1])).toEqual(["Medium", "Lead OK"]);
+    expect(tags(cards[2])).toEqual(["Low"]);
+    expect(cards[0].querySelector(".st-tag.is-high")).toBeTruthy();
+    expect(cards[0].querySelector(".st-tag.is-open")).toBeTruthy();
+    expect(cards[1].querySelector(".st-tag.is-lead")).toBeTruthy();
+  });
+
+  it("filters: Open, Mine, Answered, vehicle and system", async () => {
+    const f = fakeApi();
+    render(BoardFeed, { props: { api: f.api, employee: JORDAN, vehicles: ["Larch pickup", "Tarn sedan"], systems: ["Brakes", "Electrical"], now: () => NOW, onOpen: vi.fn() } });
+    await flush();
+    expect(f.api.posts).toHaveBeenLastCalledWith({});
+    const chips = screen.getByRole("group", { name: "Filters" });
+    expect([...chips.querySelectorAll("button")].map((b) => text(b).trim())).toEqual(["Open", "Mine", "Answered", "Larch pickup", "Tarn sedan", "Brakes", "Electrical"]);
+    await fireEvent.click(within(chips).getByRole("button", { name: "Open" }));
+    await flush();
+    expect(f.api.posts).toHaveBeenLastCalledWith({ status: "open" });
+    await fireEvent.click(within(chips).getByRole("button", { name: "Answered" }));
+    await fireEvent.click(within(chips).getByRole("button", { name: "Mine" }));
+    await fireEvent.click(within(chips).getByRole("button", { name: "Tarn sedan" }));
+    await fireEvent.click(within(chips).getByRole("button", { name: "Brakes" }));
+    await flush();
+    expect(f.api.posts).toHaveBeenLastCalledWith({ status: "answered", author_id: "4417", vehicle: "Tarn sedan", system: "Brakes" });
+  });
+});
+
+// --- thread -----------------------------------------------------------------------------
+
+function threadView(f: Fake, o: { employee?: Employee; pilot?: "team" | "session"; notes?: ReturnType<typeof createNoteLog>; storage?: Storage; clock?: { t: number } } = {}) {
+  const clock = o.clock ?? { t: 0 };
+  const handlers = { onBack: vi.fn(), onSeen: vi.fn(), onSignedOut: vi.fn() };
+  const notes = o.notes ?? createNoteLog();
+  const r = render(ThreadView, {
+    props: {
+      api: f.api, recorder: fakeRecorder(), employee: o.employee ?? JORDAN, postId: 1, docs: DOCS,
+      pilot: o.pilot ?? "team", lines: SCRIPT.board_replies.map((l) => l.text), notes,
+      storage: o.storage ?? memStorage(), now: () => clock.t, clockNow: () => NOW, uuid: () => crypto.randomUUID(), ...handlers,
+    },
+  });
+  return { ...r, ...handlers, notes, clock, el: r.container };
+}
+const answersIn = (el: Element) => [...el.querySelectorAll("article.st-answer")];
+
+describe("thread", () => {
+  it("thread_lead_first", async () => {
+    // The approved answer comes first even with fewer votes; the rest sort by Helpful votes.
+    const answers: Answer[] = [
+      { ...THREAD.answers[1], id: 11, votes: 5, approved: false, text: "Five votes" },
+      { ...THREAD.answers[1], id: 12, votes: 9, approved: false, text: "Nine votes" },
+      { ...THREAD.answers[0], id: 13, votes: 0, approved: true, text: "The lead's pick" },
+    ];
+    const f = fakeApi({ thread: { ...THREAD, answers, approval: { ...THREAD.approval!, answer_id: 13 } } });
+    const t = threadView(f);
+    await flush();
+    const cards = answersIn(t.el);
+    expect(cards.map((c) => text(c))).toEqual([expect.stringContaining("The lead's pick"), expect.stringContaining("Nine votes"), expect.stringContaining("Five votes")]);
+    expect(cards[0].classList.contains("is-lead")).toBe(true);
+    expect(cards.filter((c) => c.classList.contains("is-lead")).length).toBe(1);
+    expect(text(cards[0])).toContain("Lead OK");
+    // board answers never get stripe panels or hero numbers
+    expect(t.el.querySelector(".st-hero, .st-hero-number")).toBeNull();
+    for (const c of cards) expect(c.querySelector(".st-panel")).toBeNull();
+    expect(sortAnswers(answers).map((a) => a.id)).toEqual([13, 12, 11]);
+  });
+
+  it("the thread shows who asked with their role, and the gate notice only when high", async () => {
+    const f = fakeApi({ thread: { ...THREAD, severity: "high" } });
+    const t = threadView(f);
+    await flush();
+    expect(text(t.el)).toContain("Jordan R. · Technician");
+    const gate = t.el.querySelector(".gate.st-panel.is-caution");
+    expect(text(gate)).toMatch(/High severity/);
+    cleanup();
+    const g = threadView(fakeApi());
+    await flush();
+    expect(g.el.querySelector(".gate")).toBeNull();
+  });
+
+  it("lead_controls_hidden_for_technician", async () => {
+    const notes = createNoteLog();
+    notes.add(2, NOTE);
+    const t = threadView(fakeApi({ thread: { ...THREAD, answers: THREAD.answers.map((a) => ({ ...a })) } }), { notes });
+    await flush();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add note to document" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove note" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Helpful · \d+$/ }).length).toBe(2);
+    expect(text(t.el)).toContain("Added from the board by Dana M.");
+    cleanup();
+    const lead = threadView(fakeApi(), { employee: DANA, notes });
+    await flush();
+    expect(screen.getAllByRole("button", { name: "Approve" }).length).toBe(1); // only the unapproved answer
+    expect(screen.getAllByRole("button", { name: "Add note to document" }).length).toBe(1);
+    expect(screen.getByRole("button", { name: "Remove note" })).toBeTruthy();
+    // each answer's buttons share one paired row
+    const row = answersIn(lead.el)[0].querySelector(".st-actions")!;
+    expect([...row.querySelectorAll("button")].map((b) => text(b).trim())).toEqual(["Helpful · 0", "Add note to document"]);
+  });
+
+  it("Helpful votes and lead approval go to the API", async () => {
+    const f = fakeApi();
+    threadView(f, { employee: DANA });
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Helpful · 1" }));
+    await flush();
+    expect(f.api.vote).toHaveBeenCalledWith(1);
+    expect(screen.getByRole("button", { name: "Helpful · 7" })).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await flush();
+    expect(f.api.approve).toHaveBeenCalledWith(1);
+    expect(f.api.post).toHaveBeenCalledTimes(2); // reloaded after approval
+  });
+
+  it("the composer mic transcribes only; the typed or said answer is sent", async () => {
+    const f = fakeApi();
+    const t = threadView(f);
+    await flush();
+    await hold("Hold to say your answer", t.clock);
+    f.transcribes[0].resolve(heard("check the service binder"));
+    await flush();
+    const box = screen.getByRole("textbox", { name: "Your answer" }) as HTMLInputElement;
+    expect(box.value).toBe("check the service binder");
+    expect(f.api.ask).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole("button", { name: "Send answer" }));
+    await flush();
+    expect(f.api.answer).toHaveBeenCalledWith(1, "check the service binder");
+    expect(box.value).toBe("");
+  });
+
+  it("session mode: a matching reply sends the catalog line; an off-script one offers the lines", async () => {
+    const f = fakeApi({ mode: "session" });
+    const t = threadView(f, { pilot: "session" });
+    await flush();
+    await hold("Hold to say your answer", t.clock);
+    f.transcribes[0].resolve(heard("never guess a torque value ask the shop foreman before you start"));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Send answer" }));
+    await flush();
+    expect(f.api.answer).toHaveBeenCalledWith(1, "Never guess a torque value. Ask the shop foreman before you start.");
+    await fireEvent.input(screen.getByRole("textbox", { name: "Your answer" }), { target: { value: "use the big wrench" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Send answer" }));
+    await flush();
+    expect(f.api.answer).toHaveBeenCalledTimes(1);
+    expect(text(t.el)).toContain("That wasn't one of the scripted lines.");
+    const lines = screen.getByRole("group", { name: "Scripted lines" });
+    expect(within(lines).getAllByRole("button").length).toBe(3);
+  });
+
+  it("a busy service keeps the typed answer", async () => {
+    const f = fakeApi();
+    f.api.answer.mockRejectedValueOnce(new ApiError("busy", "busy", 409));
+    const t = threadView(f);
+    await flush();
+    await fireEvent.input(screen.getByRole("textbox", { name: "Your answer" }), { target: { value: "binder page 41" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Send answer" }));
+    await flush();
+    expect(text(t.el)).toContain("Busy — try again in a moment");
+    expect((screen.getByRole("textbox", { name: "Your answer" }) as HTMLInputElement).value).toBe("binder page 41");
+  });
+
+  it("viewing my own post records the last view and reports it", async () => {
+    const storage = memStorage();
+    const t = threadView(fakeApi(), { storage });
+    await flush();
+    expect(readSeen(storage)).toEqual({ "1": THREAD.latest_answer_at });
+    expect(t.onSeen).toHaveBeenCalled();
+    cleanup();
+    const other = memStorage();
+    threadView(fakeApi({ thread: { ...THREAD, author: { id: "9999", name: "Sam K.", role: "technician" } } }), { storage: other });
+    await flush();
+    expect(readSeen(other)).toEqual({});
+  });
+});
+
+// --- notes ------------------------------------------------------------------------------
+
+const brakesPost = (over: Partial<Post> = {}): Post => ({ ...POST, vehicle: "Tarn sedan", system: "Brakes", job: null, ...over });
+
+describe("notes", () => {
+  it("note_targets_limited", () => {
+    const docs = [...DOCS, { ...DOCS[0], doc: "invented-real-doc", synthetic: false }];
+    const ids = (post: Post) => noteTargets(post, docs).map((d) => d.doc);
+    expect(ids(brakesPost())).toEqual(["brake-fluid-flush", "front-brake-pads", "rear-brake-pads"]);
+    expect(ids(brakesPost({ job: "front-brake-pads" }))).toEqual(["front-brake-pads"]);
+    const anything = ids(brakesPost({ vehicle: null, system: null }));
+    expect(anything).not.toContain("osha-brake-clutch-asbestos");
+    expect(anything).not.toContain("invented-real-doc");
+    expect(anything).toContain("shop-safety");
+    expect(ids(brakesPost({ vehicle: "Larch pickup", system: "Fluids & filters" }))).toEqual(["transmission-fluid-service", "engine-air-filter", "oil-change-larch"]);
+    // the OSHA bulletin stays out by id even if it were ever marked synthetic
+    const marked = docs.map((d) => (d.doc === "osha-brake-clutch-asbestos" ? { ...d, synthetic: true } : d));
+    for (const post of [brakesPost(), brakesPost({ vehicle: null, system: "Shop safety" }), brakesPost({ vehicle: null, system: null })]) {
+      expect(noteTargets(post, marked).map((d) => d.doc)).not.toContain("osha-brake-clutch-asbestos");
+    }
+  });
+
+  it("note_dialog_confirms_scope", async () => {
+    const f = fakeApi();
+    const handlers = { onDone: vi.fn(), onCancel: vi.fn() };
+    const r = render(NoteDialog, { props: { api: f.api, post: brakesPost(), answer: THREAD.answers[0], docs: DOCS, ...handlers } });
+    const dialog = screen.getByRole("dialog", { name: "Add note to document" });
+    const radios = within(dialog).getAllByRole("radio").map((x) => x.getAttribute("value"));
+    expect(radios).toEqual(["brake-fluid-flush", "front-brake-pads", "rear-brake-pads"]);
+    const add = within(dialog).getByRole("button", { name: "Add note" }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    await fireEvent.click(within(dialog).getByRole("radio", { name: /Front brake pad replacement/ }));
+    const scope = r.container.querySelector(".scope")!;
+    expect(text(scope)).toContain("Tarn sedan");
+    expect(text(scope)).toContain("Brakes");
+    expect(text(scope)).toMatch(/Job\s*No job/);
+    expect(add.disabled).toBe(true); // a target alone is not enough: the lead confirms the scope
+    await fireEvent.click(within(dialog).getByRole("checkbox", { name: /I confirm this vehicle, system and job/ }));
+    expect(add.disabled).toBe(false);
+    // changing the target clears the confirmation
+    await fireEvent.click(within(dialog).getByRole("radio", { name: /Brake fluid flush/ }));
+    expect(add.disabled).toBe(true);
+    await fireEvent.click(within(dialog).getByRole("radio", { name: /Front brake pad replacement/ }));
+    await fireEvent.click(within(dialog).getByRole("checkbox", { name: /I confirm/ }));
+    await fireEvent.click(add);
+    await flush();
+    expect(f.api.addNote).toHaveBeenCalledWith(2, {
+      target_doc: "front-brake-pads",
+      confirmed_scope: { vehicle: "Tarn sedan", system: "Brakes", job: null },
+    });
+    expect(handlers.onDone).toHaveBeenCalledWith(NOTE);
+  });
+
+  it("a post with a job notes only that job, with the job in the confirmed scope", async () => {
+    const f = fakeApi();
+    render(NoteDialog, { props: { api: f.api, post: brakesPost({ job: "front-brake-pads" }), answer: THREAD.answers[0], docs: DOCS, onDone: vi.fn(), onCancel: vi.fn() } });
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getAllByRole("radio").length).toBe(1);
+    expect(text(dialog)).toMatch(/Job\s*Front brake pad replacement/);
+    await fireEvent.click(within(dialog).getByRole("checkbox", { name: /I confirm/ }));
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Add note" }));
+    await flush();
+    expect(f.api.addNote.mock.calls[0][1]).toEqual({
+      target_doc: "front-brake-pads",
+      confirmed_scope: { vehicle: "Tarn sedan", system: "Brakes", job: "front-brake-pads" },
+    });
+  });
+
+  it("remove_note_for_lead", async () => {
+    const f = fakeApi();
+    const t = threadView(f, { employee: DANA });
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Add note to document" }));
+    const dialog = screen.getByRole("dialog", { name: "Add note to document" });
+    await fireEvent.click(within(dialog).getAllByRole("radio")[0]);
+    await fireEvent.click(within(dialog).getByRole("checkbox", { name: /I confirm/ }));
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Add note" }));
+    await flush();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const note = t.el.querySelector(".note")!;
+    expect(text(note)).toContain("Added from the board by Dana M., 2026-11-10");
+    expect(text(note)).toContain("Front brake pad replacement");
+    await fireEvent.click(screen.getByRole("button", { name: "Remove note" }));
+    await flush();
+    expect(f.api.removeNote).toHaveBeenCalledWith(1);
+    expect(t.el.querySelector(".note")).toBeNull();
+    expect(t.notes.get(2)).toEqual([]);
+  });
+
+  it("simulated_label_on_board_and_notes", async () => {
+    const label = (el: Element) => expect(text(el)).toContain("Simulated roles");
+    const f = fakeApi();
+    label(render(BoardFeed, { props: { api: f.api, employee: JORDAN, vehicles: [], systems: [], now: () => NOW, onOpen: vi.fn() } }).container);
+    cleanup();
+    label(confirm(f).el);
+    cleanup();
+    label(render(Posted, { props: { post: POST, onViewBoard: vi.fn(), onBackToJob: vi.fn() } }).container);
+    cleanup();
+    label(render(SignIn, { props: { api: f.api, onSignedIn: vi.fn() } }).container);
+    cleanup();
+    const notes = createNoteLog();
+    notes.add(2, NOTE);
+    const t = threadView(f, { employee: DANA, notes });
+    await flush();
+    label(t.el.querySelector(".thread-head")!);
+    label(t.el.querySelector(".note")!);
+    await fireEvent.click(screen.getByRole("button", { name: "Add note to document" }));
+    label(screen.getByRole("dialog"));
+  });
+});
+
+// --- sign-in ----------------------------------------------------------------------------
+
+describe("sign-in", () => {
+  it("roles_simulated_notice", async () => {
+    const f = fakeApi();
+    const onSignedIn = vi.fn();
+    const r = render(SignIn, { props: { api: f.api, onSignedIn } });
+    expect(text(r.container)).toContain("Pilot roles are simulated: sign in as any person on the list");
+    const id = screen.getByRole("textbox", { name: "Employee ID" });
+    await fireEvent.input(id, { target: { value: "0000" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    await flush();
+    expect(text(r.container)).toContain("That ID isn't on the roster.");
+    await fireEvent.input(id, { target: { value: "4417" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    await flush();
+    expect(text(r.container)).toContain("That's");
+    expect(text(r.container)).toContain("Jordan R.");
+    expect(text(r.container)).toContain("Technician · Bay 3");
+    await fireEvent.click(screen.getByRole("button", { name: "Not you?" }));
+    expect(f.api.signout).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    await fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(onSignedIn).toHaveBeenCalledWith(JORDAN);
+  });
+});
+
+// --- badge ------------------------------------------------------------------------------
+
+describe("badge", () => {
+  it("badge_counts_unseen_answers", () => {
+    const posts = [
+      p({ id: 1, latest_answer_at: "2026-11-10T05:10:00+00:00" }), // seen at 05:05, newer since: counts
+      p({ id: 2, latest_answer_at: "2026-11-10T05:05:00+00:00" }), // seen exactly: no
+      p({ id: 3, latest_answer_at: "2026-11-10T05:01:00+00:00" }), // never viewed: counts
+      p({ id: 4, latest_answer_at: null, answer_count: 0 }), // no answers: no
+    ];
+    const storage = memStorage();
+    markSeen(storage, 1, "2026-11-10T05:05:00+00:00");
+    markSeen(storage, 2, "2026-11-10T05:05:00+00:00");
+    expect(unseenCount(posts, readSeen(storage))).toBe(2);
+    // blocked or corrupt storage never throws
+    const broken = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } } as unknown as Storage;
+    expect(readSeen(broken)).toEqual({});
+    expect(() => markSeen(broken, 1, "x")).not.toThrow();
+    storage.setItem(SEEN_KEY, "{not json");
+    expect(readSeen(storage)).toEqual({});
+  });
+});
+
+// --- the app shell ------------------------------------------------------------------------
+
+function shell(f: Fake, o: { storage?: Storage; signedIn?: Employee; pollMs?: number } = {}) {
+  const storage = o.storage ?? memStorage();
+  if (o.signedIn) storage.setItem(EMPLOYEE_KEY, JSON.stringify(o.signedIn));
+  const session = createSession(storage);
+  const clock = { t: 0 };
+  const recorder = fakeRecorder();
+  const r = render(Shell, {
+    props: { api: f.api, recorder, session, storage, now: () => clock.t, clockNow: () => NOW, uuid: () => crypto.randomUUID(), pollMs: o.pollMs },
+  });
+  return { ...r, session, storage, clock, recorder, el: r.container };
+}
+const tab = (name: RegExp) => screen.getByRole("tab", { name });
+
+describe("app shell", () => {
+  it("has the header and Ask, Board and Docs tabs; Docs is a placeholder", async () => {
+    const s = shell(fakeApi());
+    await flush();
+    expect(text(s.el.querySelector("header"))).toContain("ShopTalk");
+    expect(screen.getByRole("button", { name: /^Vehicle:/ })).toBeTruthy();
+    expect(screen.getAllByRole("tab").map((t) => text(t).trim())).toEqual(["Ask", "Board", "Docs"]);
+    expect(tab(/Ask/).getAttribute("aria-selected")).toBe("true");
+    await fireEvent.click(tab(/Docs/));
+    await flush();
+    expect(text(s.el)).toMatch(/Docs/);
+    expect(screen.queryByRole("button", { name: /hold to ask/i })).toBeNull();
+  });
+
+  it("the Board tab asks who you are first, then shows the feed; Switch person signs out", async () => {
+    const f = fakeApi();
+    const s = shell(f);
+    await flush();
+    expect(screen.queryByRole("button", { name: "Switch person" })).toBeNull();
+    await fireEvent.click(tab(/Board/));
+    await flush();
+    expect(text(s.el)).toContain("Pilot roles are simulated: sign in as any person on the list");
+    await fireEvent.input(screen.getByRole("textbox", { name: "Employee ID" }), { target: { value: "4417" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await flush();
+    expect(s.session.get().employee).toEqual(JORDAN);
+    expect(s.el.querySelectorAll(".st-card").length).toBe(1);
+    await fireEvent.click(screen.getByRole("button", { name: "Switch person" }));
+    await flush();
+    expect(f.api.signout).toHaveBeenCalled();
+    expect(s.session.get().employee).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Employee ID" })).toBeTruthy();
+  });
+
+  it("leaving Ask mid-recording abandons the recording (the mic is shared with the board)", async () => {
+    const f = fakeApi();
+    const s = shell(f);
+    await flush();
+    await fireEvent.pointerDown(screen.getByRole("button", { name: /hold to ask/i }));
+    await flush();
+    expect(s.recorder.start).toHaveBeenCalledTimes(1);
+    await fireEvent.click(tab(/Board/));
+    await flush();
+    expect(s.recorder.discard).toHaveBeenCalled();
+    expect(f.api.transcribe).not.toHaveBeenCalled();
+  });
+
+  it("a remembered person is signed in again with the API at start", async () => {
+    const f = fakeApi();
+    shell(f, { signedIn: JORDAN });
+    await flush();
+    expect(f.api.signin).toHaveBeenCalledWith("4417");
+    expect(screen.getByRole("button", { name: "Switch person" })).toBeTruthy();
+  });
+
+  it("Ask's Post to board opens sign-in, then Confirm with the question as heard and the answer's tags", async () => {
+    const f = fakeApi();
+    const s = shell(f);
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Type" }));
+    await flush();
+    await fireEvent.input(screen.getByRole("textbox", { name: "Question" }), { target: { value: "rear wheel bearing nut torque" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await flush();
+    f.asks[0].d.resolve({ ...fx<AskResponse>("ask-none-board"), heard: "rear wheel bearing nut torque", board: null });
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Post to board" }));
+    await flush();
+    expect(tab(/Board/).getAttribute("aria-selected")).toBe("true");
+    await fireEvent.input(screen.getByRole("textbox", { name: "Employee ID" }), { target: { value: "4417" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await flush();
+    expect(question().value).toBe("rear wheel bearing nut torque");
+    expect(screen.getByRole("button", { name: "Remove Tarn sedan" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove Front brake pad replacement" })).toBeTruthy();
+    await fireEvent.click(postButton());
+    await flush();
+    expect(f.creates[0].req).toMatchObject({ question: "rear wheel bearing nut torque", vehicle: "Tarn sedan", job: "front-brake-pads" });
+    f.creates[0].d.resolve({ ...POST, severity: "high" });
+    await flush();
+    expect(text(s.el)).toContain("High severity · ask the simulated lead to review");
+    await fireEvent.click(screen.getByRole("button", { name: "Back to job" }));
+    await flush();
+    expect(tab(/Ask/).getAttribute("aria-selected")).toBe("true");
+    // the Ask answer is still there
+    expect(screen.getByRole("button", { name: "Post to board" })).toBeTruthy();
+  });
+
+  it("Ask's Open on board opens that post's thread", async () => {
+    const f = fakeApi();
+    const s = shell(f, { signedIn: JORDAN });
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Type" }));
+    await flush();
+    await fireEvent.input(screen.getByRole("textbox", { name: "Question" }), { target: { value: "weather zeppelin radar" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await flush();
+    f.asks[0].d.resolve(fx<AskResponse>("ask-none-board"));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Open on board" }));
+    await flush();
+    expect(f.api.post).toHaveBeenCalledWith(2);
+    expect(text(s.el)).toContain(THREAD.question);
+    expect(f.api.ask).toHaveBeenCalledTimes(1);
+  });
+
+  it("the Board badge counts my posts with unseen answers, polled every 30 s while visible", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const storage = memStorage();
+    markSeen(storage, 1, "2026-11-10T05:05:00+00:00");
+    const posts = [p({ id: 1, latest_answer_at: "2026-11-10T05:05:00+00:00" })];
+    const f = fakeApi({ posts, thread: { ...THREAD, latest_answer_at: "2026-11-10T05:12:00+00:00" } });
+    const s = shell(f, { storage, signedIn: JORDAN });
+    await flush();
+    expect(f.api.posts).toHaveBeenCalledWith({ author_id: "4417" });
+    expect(s.el.querySelector(".st-badge")).toBeNull();
+    posts[0] = p({ id: 1, latest_answer_at: "2026-11-10T05:12:00+00:00" });
+    const calls = f.api.posts.mock.calls.length;
+    vi.advanceTimersByTime(30_000);
+    await flush();
+    expect(f.api.posts.mock.calls.length).toBe(calls + 1);
+    expect(text(s.el.querySelector(".st-badge")).trim()).toBe("1");
+    // hidden: no polling
+    const vis = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    vi.advanceTimersByTime(60_000);
+    await flush();
+    expect(f.api.posts.mock.calls.length).toBe(calls + 1);
+    vis.mockRestore();
+    // opening the thread marks it seen and clears the badge
+    await fireEvent.click(tab(/Board/));
+    await flush();
+    await fireEvent.click(screen.getByText(POST.question));
+    await flush();
+    expect(s.el.querySelector(".st-badge")).toBeNull();
+  });
+});
