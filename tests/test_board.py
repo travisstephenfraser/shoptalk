@@ -397,20 +397,28 @@ class TipTests(Base):
                 " author_name, approver_id, approver_name, approved_at, publisher_id,"
                 " publisher_name, published_at) values (1, 1, 'brake-fluid-flush', 'Thirty.',"
                 " '3301', 'Chris P.', '5120', 'Dana M.', 'x', '5120', 'Dana M.', 'y')")
-        errors, barrier = [], threading.Barrier(2)
+        # Deterministic race: an outside writer holds the write lock while a store opens the old
+        # file, then adds `kind` itself. A store that checked the columns before taking the lock
+        # would have seen no `kind` and then fail its ALTER with "duplicate column".
+        errors = []
 
         def open_board():
             try:
-                barrier.wait()
                 SqliteBoardStore(path)
             except BaseException as error:  # noqa: BLE001 - collected and asserted below
                 errors.append(error)
 
-        threads = [threading.Thread(target=open_board) for _ in range(2)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
+        outside = sqlite3.connect(path, isolation_level=None)
+        self.addCleanup(outside.close)
+        outside.execute("begin immediate")
+        opener = threading.Thread(target=open_board)
+        opener.start()
+        opener.join(timeout=0.5)
+        self.assertTrue(opener.is_alive(), "the store did not wait for the write lock")
+        outside.execute("alter table posts add column kind text not null default 'question'")
+        outside.execute("commit")
+        opener.join(timeout=10)
+        self.assertFalse(opener.is_alive())
         self.assertEqual(errors, [])
         store = SqliteBoardStore(path)
         [post] = store.list_posts()
