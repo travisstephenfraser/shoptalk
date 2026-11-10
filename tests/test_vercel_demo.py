@@ -175,6 +175,28 @@ class VercelDemoTests(unittest.TestCase):
         _, headers, _, _ = call(self.app, "GET", "/app", self.host)
         self.assertEqual(headers[b"referrer-policy"], b"same-origin")
 
+    def test_every_instance_shares_one_launch_token(self):
+        # Found live on 2026-11-10: Vercel ran several instances, each with its own random token,
+        # so a page from one and an API call to another got 401 ("Couldn't reach ShopTalk").
+        def token(app):
+            status, _, page, _ = call(app, "GET", "/app", self.host + [("Cookie", self.cookie())])
+            self.assertEqual(status, 200)
+            return page.split(b'name="shoptalk-token" content="')[1].split(b'"')[0]
+
+        env = {"SHOPTALK_DEMO_CODE": CODE, "SHOPTALK_DEMO_ORIGIN": ORIGIN}
+        twin = vercel_demo.create(environ=env, data_dir=Path(self.temp.name) / "twin", static=self.static)
+        self.addCleanup(twin.close)
+        self.assertEqual(token(self.app), token(twin))
+        self.assertEqual(len(token(self.app)), 64)
+        self.assertNotIn(token(self.app), self.cookie().encode())
+        other = vercel_demo.create(
+            environ={**env, "SHOPTALK_DEMO_CODE": CODE + "-x"},
+            data_dir=Path(self.temp.name) / "other", static=self.static,
+        )
+        self.addCleanup(other.close)
+        status, _, page, _ = call(other, "GET", "/app", self.host + [("Cookie", other.cookie_value())])
+        self.assertNotEqual(page.split(b'name="shoptalk-token" content="')[1][:64], token(self.app))
+
     def test_unlock_refuses_a_cross_site_post_and_a_large_body(self):
         status, _, _, raw = call(
             self.app,

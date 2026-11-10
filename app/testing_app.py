@@ -290,12 +290,13 @@ def build(
     static: Path = STATIC,
     port: int = DEFAULT_PORT,
     public_origin: str | None = None,
+    session_token: str | None = None,
 ) -> TestingApp:
     if mode not in MODE_LABELS:
         raise ValueError("mode is team or session")
     clear_provider_env(os.environ)
     settings = load_settings(environ={}).model_copy(
-        update={"session_token": SecretStr(secrets.token_hex(32))}
+        update={"session_token": SecretStr(session_token or secrets.token_hex(32))}
     )
     paths = DataPaths.create(Path(data_dir))
     data_dir = paths.root

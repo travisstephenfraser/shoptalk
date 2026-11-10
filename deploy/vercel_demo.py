@@ -10,8 +10,9 @@ Layers, outermost first:
 - Then the unchanged web app (`app.web.create_web_app` with `public_origin`): launch token,
   `X-ShopTalk` and same-origin checks on every `/api` call. The cookie is never API authentication.
 
-The board lives in the function's temporary directory, so it resets when the instance is recycled;
-the code page says so. Environment: `SHOPTALK_DEMO_CODE` (at least 12 characters) and
+The board lives in each instance's temporary directory, so it resets when the instance is recycled
+and two instances can show different boards; the code page says so. The launch token is derived
+from the team code, so every instance accepts a page from any other. Environment: `SHOPTALK_DEMO_CODE` (at least 12 characters) and
 `SHOPTALK_DEMO_ORIGIN` (an https origin). Missing or weak settings refuse to start.
 """
 
@@ -41,7 +42,7 @@ button{{background:#1c1b19;color:#fff;border:0;font-weight:700}}.err{{color:#9a2
 <form method="post" action="/app/unlock"><input name="code" type="password" autocomplete="current-password"
 aria-label="Team code" required><button type="submit">Open ShopTalk</button></form>
 <p>Fake answers over invented documents; nothing is sent to an AI service. The board resets when the
-demo server sleeps.</p></main></body></html>"""
+demo server sleeps, and two people may see different boards.</p></main></body></html>"""
 
 FORM_HEADERS = [
     (b"content-type", b"text/html; charset=utf-8"),
@@ -74,6 +75,9 @@ class DemoApp:
         self.host = origin.split("://", 1)[1].encode()
         self.code = code.encode()
         self.mark = hmac.new(self.code, b"shoptalk-demo-v1", hashlib.sha256).hexdigest().encode()
+
+    def cookie_value(self) -> str:
+        return f"{COOKIE}={self.mark.decode()}"
 
     def close(self):
         self.built.services.close()
@@ -163,5 +167,8 @@ def create(environ=None, *, data_dir: Path | None = None, static: Path | None = 
         data_dir=data_dir,
         static=static or testing_app.STATIC,
         public_origin=origin,
+        # One token for every instance: Vercel runs several, and a page from one must work against
+        # the API of another. Derived from the team code, distinct from the cookie's HMAC.
+        session_token=hmac.new(code.encode(), b"shoptalk-demo-token-v1", hashlib.sha256).hexdigest(),
     )
     return DemoApp(built, code, origin)
