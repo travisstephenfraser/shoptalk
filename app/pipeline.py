@@ -22,6 +22,7 @@ from app.prompts import load_pick
 from app.request_log import record
 from app.schemas import (
     AskResponse,
+    BoardPointer,
     Candidate,
     Citation,
     DebugInfo,
@@ -87,7 +88,9 @@ class Pipeline:
         corpus_dir: Path | None = None,
         systems_path: Path | None = None,
         clients=None,
+        board=None,
     ):
+        self.board = board
         self.finalization_lock = threading.Lock()
         self.settings = settings
         self.paths = DataPaths.create(data_dir)
@@ -186,6 +189,31 @@ class Pipeline:
         if job is not None and job not in self.documents:
             return "Job is not a document in the shop's documents."
         return None
+
+    def _board_pointer(self, text, vehicle, job):
+        """A metadata-only hint at an identical or related board thread; it may go stale.
+
+        The request has no system field, so the system is the job document's (as a post's is when
+        posted from a job), or None without a job."""
+        system = None
+        if job is not None:
+            system = next(
+                (c.get("system") or None for c in self.chunks if c["doc"] == job), None
+            )
+        try:
+            found = self.board.identical(text, vehicle, job, system)
+            identical = found is not None
+            found = found or self.board.related(text, vehicle)
+        except sqlite3.Error:
+            return None
+        if found is None:
+            return None
+        return BoardPointer(
+            post_id=found["id"],
+            severity=found["severity"],
+            status=found["status"],
+            identical=identical,
+        )
 
     def _source(self, chunk: dict) -> Source:
         text = claude.document(chunk)["source"]["data"]
@@ -635,6 +663,16 @@ class Pipeline:
                     )
                     if reason not in reasons:
                         reasons.append(reason)
+                pointer = None
+                if (
+                    self.board is not None
+                    and response.verdict == "NONE"
+                    and not stopped
+                    and not response.candidates
+                    and "context_mismatch" not in reasons
+                ):
+                    pointer = self._board_pointer(text, vehicle, job)
+                response.board = pointer
                 response.timings_ms["total"] = (time.monotonic() - started) * 1000
                 record(
                     self.paths.logs,
@@ -652,6 +690,8 @@ class Pipeline:
                         "config_hash": self.settings.config_hash,
                         "prompt_hash": self.prompt_hash,
                         "corpus_hash": self.corpus_hash,
+                        "board_post_id": pointer.post_id if pointer else None,
+                        "board_identical": pointer.identical if pointer else None,
                     },
                 )
                 response.debug = DebugInfo.from_costs(

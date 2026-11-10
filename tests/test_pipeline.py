@@ -1297,3 +1297,175 @@ class SystemsIndexTests(unittest.TestCase):
             self.assertEqual(row["system"], docs[row["doc"]]["system"])
             self.assertEqual(row["synthetic"], docs[row["doc"]]["synthetic"])
             self.assertIsInstance(row["synthetic"], bool)
+
+
+class BoardPointerTests(unittest.TestCase):
+    """The NONE path's metadata-only board pointer, on the bundled corpus."""
+
+    ASK = "weather zeppelin"
+    SENT_Q, SENT_A, SENT_N = "SENTQ9141", "SENTA9142", "SENTN9143"
+
+    def setUp(self):
+        from app.board import SqliteBoardStore
+        from app.roster import Employee
+
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        root = Path(self.temp.name)
+        self.store = SqliteBoardStore(root / "board.sqlite3")
+        self.j, self.c = FakeJev(), FakeClaude()
+        self.j.title, self.j.pick = FRONT_TARN, "5. Fit new pads and torque"
+        self.c.cite = BRACKET_SENTENCE
+        self.event = threading.Event()
+        self.pipeline = Pipeline(
+            load_settings(environ={}),
+            root / "data",
+            clients=lambda: (self.j, self.c),
+            board=self.store,
+        )
+        self.jordan = Employee("4417", "Jordan R.", "technician", "Bay 3")
+        self.dana = Employee("5120", "Dana M.", "lead", "Bay 1")
+        self.n = 0
+
+    def post(self, question, vehicle="Tarn sedan", job=None, system=None):
+        self.n += 1
+        return self.store.create_post(
+            self.jordan, question, "low", True, vehicle, job, system, f"k{self.n}"
+        )
+
+    def ask(self, text=ASK, **context):
+        return self.pipeline.ask(
+            text, request_id=str(uuid4()), cancel=self.event, **context
+        )
+
+    def logged(self):
+        with closing(sqlite3.connect(self.pipeline.paths.logs)) as conn:
+            return [
+                json.loads(r[0])
+                for r in conn.execute("select metadata from requests")
+            ]
+
+    def test_identical_pointer(self):
+        p = self.post(self.ASK)
+        result = self.ask(vehicle="Tarn sedan")
+        self.assertEqual(result.verdict, "NONE")
+        self.assertEqual(
+            (result.board.post_id, result.board.identical, result.board.status),
+            (p["id"], True, "open"),
+        )
+        row = self.logged()[0]
+        self.assertEqual((row["board_post_id"], row["board_identical"]), (p["id"], True))
+
+    def test_related_pointer(self):
+        p = self.post("is the weather zeppelin forecast ready")
+        result = self.ask(vehicle="Tarn sedan")
+        self.assertEqual((result.board.post_id, result.board.identical), (p["id"], False))
+        self.assertEqual(self.logged()[0]["board_identical"], False)
+
+    def test_no_pointer_without_a_match(self):
+        self.post("oil filter wrench size")
+        result = self.ask(vehicle="Tarn sedan")
+        self.assertIsNone(result.board)
+        row = self.logged()[0]
+        self.assertEqual((row["board_post_id"], row["board_identical"]), (None, None))
+
+    def test_same_vehicle_different_job_is_related_only(self):
+        p = self.post(self.ASK, job="front-brake-pads", system="Brakes")
+        result = self.ask(vehicle="Tarn sedan", job="front-brake-pads-larch")
+        self.assertEqual((result.board.post_id, result.board.identical), (p["id"], False))
+
+    def test_job_derives_system_for_identical(self):
+        # A post made from a job carries that job's system; an Ask from the same job matches it.
+        p = self.post(self.ASK, job="front-brake-pads", system="Brakes")
+        same = self.ask(vehicle="Tarn sedan", job="front-brake-pads")
+        self.assertEqual((same.board.post_id, same.board.identical), (p["id"], True))
+        without = self.ask(vehicle="Tarn sedan")
+        self.assertEqual(
+            (without.board.post_id, without.board.identical), (p["id"], False)
+        )
+
+    def test_no_pointer_when_candidates(self):
+        self.post(BRACKET)
+        result = self.ask(BRACKET)
+        self.assertTrue(result.candidates)
+        self.assertIsNone(result.board)
+        self.assertIsNone(self.logged()[0]["board_post_id"])
+
+    def test_no_pointer_on_context_conflict(self):
+        self.post("rear brake pads on the Larch pickup")
+        result = self.ask("rear brake pads on the Larch pickup", vehicle="Tarn sedan")
+        self.assertEqual(result.debug.reasons, ["context_mismatch"])
+        self.assertIsNone(result.board)
+
+    def test_no_pointer_on_error_or_late_cancel(self):
+        self.post(BRACKET)
+        self.j.invalid = True
+        errored = self.ask(BRACKET, vehicle="Tarn sedan")
+        self.assertEqual(errored.verdict, "ERROR")
+        self.assertIsNone(errored.board)
+        self.j.invalid = False
+        self.post(self.ASK)
+
+        def cancelled_shortlist(*args, **kwargs):
+            self.event.set()
+            return []
+
+        with patch.object(retrieve, "shortlist", side_effect=cancelled_shortlist):
+            late = self.ask(vehicle="Tarn sedan")
+        self.assertTrue(late.cancelled)
+        self.assertIsNone(late.board)
+        self.assertIsNone(self.logged()[-1]["board_post_id"])
+
+    def test_later_corpus_hit_has_no_pointer(self):
+        self.post(BRACKET)
+        result = self.ask(BRACKET, vehicle="Tarn sedan", job="front-brake-pads")
+        self.assertEqual(result.verdict, "PASS")
+        self.assertIsNone(result.board)
+
+    def test_no_board_text_anywhere(self):
+        first = self.post(f"weather zeppelin forecast {self.SENT_Q}")
+        a1 = self.store.add_answer(first["id"], self.jordan, self.SENT_A)
+        self.store.approve(a1["id"], self.dana)
+        second = self.post("weather zeppelin radar")
+        a2 = self.store.add_answer(second["id"], self.jordan, self.SENT_N)
+        self.store.approve(a2["id"], self.dana)
+        self.store.add_note(
+            a2["id"],
+            self.dana,
+            "front-brake-pads",
+            {"vehicle": "Tarn sedan", "system": "Brakes", "job": "front-brake-pads"},
+            {
+                "front-brake-pads": {
+                    "synthetic": True,
+                    "vehicle": "Tarn sedan",
+                    "system": "Brakes",
+                }
+            },
+        )
+        responses = [
+            self.ask(text, vehicle="Tarn sedan")
+            for text in (
+                self.ASK,
+                "weather zeppelin radar",
+                f"weather zeppelin forecast {self.SENT_Q}",
+            )
+        ]
+        self.assertTrue(all(r.board is not None for r in responses))
+        self.assertTrue(any(r.board.identical for r in responses))
+        blob = json.dumps(
+            [r.model_dump(mode="json") for r in responses]
+            + self.logged()
+            + self.j.calls
+            + self.c.calls,
+            default=str,
+        )
+        for sentinel in (self.SENT_A, self.SENT_N):
+            self.assertNotIn(sentinel, blob)
+        # The asker's own words are theirs; the post's unmatched sentinel must not appear when the
+        # asker never typed it.
+        quiet = json.dumps(
+            [self.ask(text, vehicle="Tarn sedan").model_dump(mode="json") for text in (self.ASK,)]
+            + self.logged(),
+            default=str,
+        )
+        self.assertNotIn(self.SENT_Q, quiet)
