@@ -4,6 +4,7 @@ Every value in `corpus/` is invented. The replay rows in `tests/fixtures/gate_ca
 written from the corpus text, not from the gate's output; see the fixture's `note` fields.
 """
 
+import dataclasses
 import hashlib
 import json
 import re
@@ -284,6 +285,50 @@ class GateTests(unittest.TestCase):
             "context_mismatch",
         )
 
+    def test_spec_words_are_numeric_requests(self):
+        # front-brake-pads#3's only number is the 14 mm socket size of the slide pin bolts.
+        for text in (
+            "what's the spec on the front caliper bracket bolts",
+            "what are the front caliper bracket bolts set to",
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(gates.request(text, self.chunks, self.vocab).kinds)
+                self.assertEqual(
+                    self.check(text, "front-brake-pads#3", vehicle=TARN).reason,
+                    "context_mismatch",
+                )
+                self.assertTrue(self.check(text, "front-brake-pads#6", vehicle=TARN).ok)
+
+    def test_operation_binds_in_the_span(self):
+        text = "what do i hang the front caliper from once it's off"
+        for pick, ok in (
+            ("front-brake-pads#3", True),  # "Hang the caliper from the coil spring"
+            ("front-brake-pads#5", False),  # presses the caliper piston
+            ("front-brake-pads#6", False),  # refits the caliper
+            ("front-brake-pads#10", False),  # why pads wear unevenly
+        ):
+            with self.subTest(pick=pick):
+                self.assertEqual(self.check(text, pick, vehicle=TARN).ok, ok)
+        # The part must be in the span with the operation, not only in the title: "Keep sparks
+        # and flames away from it" is not about keeping the radio presets.
+        radio = "how do i keep the radio stations from getting wiped when i swap the battery"
+        self.assertEqual(self.check(radio, "battery-replacement#6", vehicle=TARN).reason, "context_mismatch")
+        with patch.object(gates, "PATRICK_VETO", False):
+            self.assertTrue(self.check(radio, "battery-replacement#2", vehicle=TARN).ok)
+        # "where does the old oil go": the hot-oil hazard says nothing about where it goes.
+        self.assertEqual(self.check("where does the old oil go when i'm done", "oil-change#6").reason, "context_mismatch")
+        self.assertTrue(self.check("where does the old oil go when i'm done", "oil-change#7").ok)
+
+    def test_why_needs_background_or_hazard(self):
+        with patch.object(gates, "PATRICK_VETO", False):
+            self.assertTrue(self.check("why is the crush washer replaced", "oil-change#8", vehicle=TARN).ok)
+        for pick in ("oil-change#1", "oil-change#3"):
+            with self.subTest(pick=pick):
+                self.assertEqual(
+                    self.check("why is the crush washer replaced", pick, vehicle=TARN).reason,
+                    "context_mismatch",
+                )
+
     def test_mixed_scope_lug_nuts(self):
         result = self.check("what's the torque on the lug nuts", "front-brake-pads#7")
         self.assertEqual(result.reason, "ambiguous_job")
@@ -441,6 +486,7 @@ class ReplayTests(unittest.TestCase):
         # A replay that cannot see a broken rule proves nothing: break each rule in turn and the
         # rows written for it must disagree.
         real_quantities = gates.quantities
+        real_request = gates.request
 
         def sizes_as_lengths(span):
             return [
@@ -454,6 +500,13 @@ class ReplayTests(unittest.TestCase):
             "s2": patch.object(gates, "quantities", sizes_as_lengths),
             "s3": patch.object(gates, "FASTENERS", gates.part_vocabulary(self.vocab, self.chunks)),
             "p05": patch.object(gates, "_job", lambda title, vocab: frozenset([next(jobs)])),
+            "p02": patch.object(
+                gates,
+                "request",
+                lambda text, chunks, vocab: dataclasses.replace(
+                    real_request(text, chunks, vocab), operations=frozenset()
+                ),
+            ),
         }
         rows = self.rows
         for case, mutation in mutations.items():

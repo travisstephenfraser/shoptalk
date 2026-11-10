@@ -2,7 +2,8 @@
 # Copied once on 2026-11-09 from evals/exempt.txt at 0da966d (which is never edited: it is the
 # paraphrase rule's instrument and part of the split-lock hash), then extended below.
 # One word per line is a vocabulary word. Two words on a line are a corpus plural and the word it
-# folds to. Lines starting with # are comments.
+# folds to. A line starting with = is an operation group (see the end). Lines starting with # are
+# comments.
 # vehicles and sides
 tarn
 larch
@@ -95,3 +96,14 @@ cables cable
 stands stand
 sockets socket
 wrenches wrench
+# operations: a line starting with = is one operation and its listed synonyms and inflections.
+# When a question that asks no number says one of these words, the span must say one of the
+# words of the same line, next to a requested part. Matched on the raw words, stopwords included.
+= hang hangs hung hanging
+= press presses pressed pressing push pushes pushed pushing
+= loosen loosens loosened loosening
+= off disconnect disconnects disconnected disconnecting
+= snug snugs snugged tighten tightens tightened
+= keep keeps kept save saves saved
+= blow blows blowing blown
+= go goes went pour pours poured dispose disposed disposal

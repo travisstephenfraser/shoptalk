@@ -361,7 +361,7 @@ REAR = (
 
 def broad(text, source=REAR):
     """One generated block cited by a single span that covers both torque sentences."""
-    start = source.index("Tighten the rear caliper")
+    start = source.index("Tighten the rear caliper") if "Tighten the rear caliper" in source else 0
     return [
         {
             "type": "text",
@@ -385,7 +385,52 @@ class NumberBoundTests(unittest.TestCase):
     def test_broad_citation_swap_blocked(self):
         # Offline generation fixture: the slide-pin value given for the bracket bolts. The
         # existing check passes it, because 20 ft-lb is inside the one broad citation.
-        content, sources = broad("Tighten the rear caliper bracket bolts to 20 ft-lb.")
+        for text in (
+            "Tighten the rear caliper bracket bolts to 20 ft-lb.",
+            # Naming only a part the two sentences share must not let the slide-pin value through.
+            "Tighten the rear bolts to 20 ft-lb.",
+            "Torque the bolts to 20 ft-lb.",
+        ):
+            with self.subTest(text=text):
+                content, sources = broad(text)
+                self.assertEqual(check_answer(content, sources), [])
+                self.assertFalse(checks.number_bound(content, sources, self.PARTS))
+
+    def test_two_values_in_one_sentence_bind_per_clause(self):
+        battery = (
+            "Tarn sedan | 12-volt battery replacement | 4. Connect and torque\n"
+            "Connect the positive cable first, then the negative. "
+            "Tighten the terminal nuts to 4 ft-lb and the hold-down nuts to 6 ft-lb."
+        )
+        alternator = (
+            "Tarn sedan | Alternator replacement | 4. Fit the new alternator\n"
+            "Tighten the lower bolt to 32 ft-lb and the upper bolt to 18 ft-lb."
+        )
+        for source, text, parts, ok in (
+            (battery, "Tighten the hold-down nuts to 4 ft-lb.", {"nut"}, False),
+            (battery, "Tighten the hold-down nuts to 6 ft-lb.", {"nut"}, True),
+            (battery, "Tighten the terminal nuts to 4 ft-lb.", {"terminal", "nut"}, True),
+            (alternator, "Tighten the upper bolt to 32 ft-lb.", {"bolt"}, False),
+            (alternator, "Tighten the upper bolt to 18 ft-lb.", {"bolt"}, True),
+            (alternator, "Tighten the lower bolt to 32 ft-lb.", {"bolt"}, True),
+        ):
+            with self.subTest(text=text):
+                start = source.index("Tighten")
+                content, sources = broad(text, source=source)
+                content[0]["citations"][0].update(
+                    start_char_index=start, cited_text=source[start:]
+                )
+                self.assertEqual(check_answer(content, sources), [])
+                self.assertEqual(checks.number_bound(content, sources, parts), ok)
+
+    def test_socket_size_is_not_a_bolt_spec(self):
+        source = (
+            "Tarn sedan | Front brake pad replacement | 2. Remove the caliper\n"
+            "Remove the two 14 mm slide pin bolts and lift the front caliper off the bracket."
+        )
+        start = source.index("Remove")
+        content, sources = broad("The front caliper bracket bolts are 14 mm.", source=source)
+        content[0]["citations"][0].update(start_char_index=start, cited_text=source[start:])
         self.assertEqual(check_answer(content, sources), [])
         self.assertFalse(checks.number_bound(content, sources, self.PARTS))
 

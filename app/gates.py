@@ -16,11 +16,17 @@ The rule, in order:
    - every requested part word is in the span; for a request that asks for no number it may be
      in the document title instead (the title scopes every sentence of its document, but a value
      binds only to parts its own sentence names);
+   - for a request that asks for no number, an operation the question says ("hang", "loosen",
+     "where does it go"; the groups in `prompts/gates-v1.txt`) is said in the span too, beside a
+     part the span itself names;
+   - a "why" question binds only background or hazard sections, and a walkthrough ("walk me
+     through", "the steps") only the job's overview, from which the pipeline quotes the steps;
    - every modifier said before a part ("spark" plugs, "timing" belt, "drain" plug) and the word
      after "what"/"which" ("what brand") are in the span itself;
    - a requested side is the side the span gives a requested part ("the front caliper"), or the
      title's when the span gives none;
-   - for a numeric request (how much, how tight, how long, how far, how many, what torque), a
+   - for a numeric request (how much, how tight, how long, how far, how many, what torque, the
+     spec, set to: the triggers below), a
      clause of the span holds a value and unit, or an authored count, of the asked kind next to a
      part word said in that clause. A socket size is a size, not a length; a part word counts only
      when it is not the modifier of another, unrequested part ("caliper" in "caliper bracket
@@ -61,6 +67,7 @@ WHOLE_JOB = frozenset(
     "installation job please explain all entire full complete".split()
 )
 PLAIN = frozenset({"new", "old"})
+WALKTHROUGH = re.compile(r"walk\s+me\s+through|from\s+start|\bsteps\b|\bprocedure\b", re.I)
 FASTENERS = frozenset({"bolt", "nut"})
 ATTRIBUTE_SKIP = frozenset({"kind", "type", "sort"})
 
@@ -114,10 +121,19 @@ KIND_PHRASES = {
     ("what", "torque"): {"torque"},
     ("what", "size"): {"size"},
 }
-TRIGGERS = frozenset(KIND_WORDS) | {w for pair in KIND_PHRASES for w in pair} - {
-    "how",
-    "what",
-}
+# Words and phrases that ask for a specification without naming its kind: any measured value
+# binds (a socket size does not; a size is asked for by name).
+SPECIFIED = frozenset({"torque", "volume", "length", "time", "distance", "voltage", "weight", "temperature", "interval"})
+SPEC_WORDS = frozenset(
+    "spec specs specification specifications setting settings value values rating rated".split()
+)
+SPEC_PHRASES = frozenset({("set", "to"), ("torqued", "to"), ("go", "to"), ("goes", "to")})
+TRIGGERS = (
+    frozenset(KIND_WORDS)
+    | SPEC_WORDS
+    | {w for pair in KIND_PHRASES for w in pair} - {"how", "what"}
+    | {"set"}
+)
 
 NUMBER_WORD = (
     r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|"
@@ -153,13 +169,20 @@ class Vocab:
     words: frozenset
     plurals: dict
     text: str
+    operations: tuple = ()  # frozensets of raw words, one per operation
 
 
 def parse_vocab(text: str) -> Vocab:
-    words, plurals = set(), {}
+    words, plurals, operations = set(), {}, []
     for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
+            continue
+        if line.startswith("="):
+            group = frozenset(line[1:].split())
+            if not group:
+                raise ValueError("gate vocabulary has an empty operation line")
+            operations.append(group)
             continue
         parts = line.split()
         if len(parts) == 1:
@@ -172,7 +195,7 @@ def parse_vocab(text: str) -> Vocab:
             )
     if not set(plurals.values()) <= words:
         raise ValueError("gate vocabulary folds a plural to a word it does not list")
-    return Vocab(frozenset(words), plurals, text)
+    return Vocab(frozenset(words), plurals, text, tuple(operations))
 
 
 def load_vocab(path: Path | None = None) -> Vocab:
@@ -265,6 +288,9 @@ class Request:
     literal: frozenset  # modifiers and the "what X" word: must be in the span itself
     kinds: frozenset
     named: frozenset  # vehicles said in the question, lower case
+    operations: frozenset = frozenset()  # raw words of every operation the question says
+    why: bool = False  # a "why" question: answered by background or a hazard, never a step
+    walkthrough: bool = False  # "walk me through", "the steps": answered by the job's overview
 
 
 def _vehicle_names(chunks):
@@ -306,8 +332,13 @@ def request(text: str, chunks, vocab: Vocab) -> Request:
         ):
             literal.add(nxt)
     kinds = {KIND_WORDS[w] for w in present if w in KIND_WORDS}
+    if present & SPEC_WORDS:
+        kinds |= SPECIFIED
     for a, b in zip(raw, raw[1:]):
         kinds |= KIND_PHRASES.get((a, fold(b, vocab)), set())
+        if (a, b) in SPEC_PHRASES:
+            kinds |= SPECIFIED
+    operations = frozenset().union(*(g for g in vocab.operations if g & set(raw)))
     named = {
         v
         for v in VEHICLE_PATTERN.findall(text.lower())
@@ -320,6 +351,9 @@ def request(text: str, chunks, vocab: Vocab) -> Request:
         frozenset(literal),
         frozenset(kinds),
         frozenset(named),
+        operations,
+        bool(raw) and raw[0] == "why",
+        bool(WALKTHROUGH.search(text)),
     )
 
 
@@ -369,13 +403,27 @@ def _sides(span: str, parts, vocab) -> set[str]:
     }
 
 
-def _qualifies(chunk, req: Request, parts, literal, parts_vocab, vocab) -> bool:
-    """Does one body sentence of the chunk bind the request?"""
+def _qualifies(chunk, req: Request, parts, literal, parts_vocab, vocab, scoped=False) -> bool:
+    """Does one body sentence of the chunk bind the request?
+
+    `scoped` lets a same-job document on another vehicle or side compete on its title alone for
+    the operation's part, since it may write the job differently.
+    """
     title = words(chunk["title"], vocab)
+    if req.why and chunk["type"] not in ("train", "hazard"):
+        return False
+    if req.walkthrough and chunk["type"] != "task":
+        return False
     if not (parts | req.sides) <= words(jev.passage_text(chunk), vocab):
         return False
     for span in spans(chunk["body"]):
         held = words(span, vocab)
+        if req.operations and not req.kinds:
+            # The operation binds beside a part the span itself says.
+            if not req.operations & set(re.findall(r"[a-z0-9]+", span.lower())):
+                continue
+            if not (parts & held or scoped):
+                continue
         # A number binds only to parts its own sentence names; the title scopes words, not values.
         scope = held if req.kinds else held | title
         if not literal <= held or not parts <= scope:
@@ -438,7 +486,8 @@ def _rule(text, chunk, chunks, vocab, vehicle) -> GateResult:
         if not _fits(doc_chunks[0], names):
             continue
         parts, literal = req.parts, req.literal
-        if _job(doc_chunks[0]["title"], vocab) == job:
+        scoped = _job(doc_chunks[0]["title"], vocab) == job
+        if scoped:
             used = set().union(*(words(jev.passage_text(c), vocab) for c in doc_chunks))
             parts, literal = parts & used, literal & used
             if not parts:
@@ -448,7 +497,7 @@ def _rule(text, chunk, chunks, vocab, vehicle) -> GateResult:
                 c
                 for c in doc_chunks
                 if c["type"] != "hazard"
-                and _qualifies(c, req, parts, literal, parts_vocab, vocab)
+                and _qualifies(c, req, parts, literal, parts_vocab, vocab, scoped)
             ),
             None,
         )
