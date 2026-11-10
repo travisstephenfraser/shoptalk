@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
 import { AudioError, AudioRecorder, type RecorderDeps } from "./audio";
-import { HOLD_MS, Operation, isScripted, type OperationDeps, type OperationState } from "./operation";
+import { HOLD_MS, Operation, isScripted, scriptKey, scriptLine, type OperationDeps, type OperationState } from "./operation";
+
+const KEY_CASES = import.meta.glob("../../../tests/fixtures/script-key-cases.json", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 import type { AskRequest, AskResponse, CancelResponse, WebTranscriptionResponse } from "./types";
 
 interface Deferred<T> {
@@ -447,7 +449,7 @@ describe("session mode", () => {
     await hold(s);
     s.transcribes[0].d.resolve(heard("What is the lug nut torque?"));
     await flush();
-    expect(s.asks[0].req.text).toBe("What is the lug nut torque?");
+    expect(s.asks[0].req.text).toBe("what is the lug nut torque");
     expect(isScripted("What's the torque on the rear caliper bracket bolts.", script)).toBe(true);
     expect(isScripted("What's the lug nut torque?", script)).toBe(true);
     expect(isScripted("what is the lug nut torque on the larch", script)).toBe(false);
@@ -459,5 +461,35 @@ describe("session mode", () => {
     s.asks[0].d.reject(new ApiError("invalid_input", "Say or choose a scripted line.", 422, "not_in_script"));
     await flush();
     expect(s.state().outcome).toEqual({ kind: "not_in_script", via: "type" });
+  });
+
+  it("scriptKey maps every shared case exactly as app/catalog.py normalise does", () => {
+    const raw = Object.values(KEY_CASES)[0];
+    const cases = JSON.parse(raw).cases as [string, string][];
+    expect(cases.length).toBeGreaterThanOrEqual(10);
+    for (const [said, key] of cases) expect([said, scriptKey(said)]).toEqual([said, key]);
+  });
+
+  it("a typed match sends the catalog line's own text and keeps the worker's words for Heard", async () => {
+    const lines = ["what's the torque for the spark plugs"];
+    const s = setup({ script: lines });
+    s.op.ask("What is the torque for the spark plugs?");
+    expect(s.asks[0].req.text).toBe("what's the torque for the spark plugs");
+    s.asks[0].d.reject(new ApiError("internal_error", "x", 500));
+    await flush();
+    expect(s.state().outcome).toMatchObject({ kind: "failed", question: { text: "What is the torque for the spark plugs?" } });
+    s.op.retry();
+    expect(s.asks[1].req.text).toBe("what's the torque for the spark plugs");
+    expect(scriptLine("WHAT IS the torque for the spark plugs.", lines)).toBe(lines[0]);
+    expect(scriptLine("what is the torque for the glow plugs", lines)).toBeNull();
+  });
+
+  it("a voice match also sends the catalog line", async () => {
+    const s = setup({ script });
+    await hold(s);
+    s.transcribes[0].d.resolve(heard("What's the lug nut torque?"));
+    await flush();
+    expect(s.asks[0].req.text).toBe("what is the lug nut torque");
+    expect(s.state().asking?.text).toBe("What's the lug nut torque?");
   });
 });

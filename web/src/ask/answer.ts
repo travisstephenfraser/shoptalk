@@ -61,7 +61,7 @@ export function chooserPlan(candidates: Candidate[], question: SavedQuestion) {
     const scopes = candidates.filter((o) => o.vehicle === c.vehicle || isAll(o.vehicle)).length;
     const single = !isAll(c.vehicle) && scopes === 1 && c.vehicle !== question.context.vehicle;
     const context: AskContext = { vehicle: c.vehicle, job: null, mode: question.context.mode };
-    return { candidate: c, reask: single ? { text: question.text, context } : null };
+    return { candidate: c, reask: single ? { ...question, context } : null };
   });
   return {
     heading: vehicleOnly ? "Which vehicle are you on?" : "Which one are you working on?",

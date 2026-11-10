@@ -31,8 +31,11 @@ export interface AskContext {
   readonly mode: InputMode;
 }
 export interface SavedQuestion {
+  /** What the worker said or typed: the Heard line. */
   readonly text: string;
   readonly context: AskContext;
+  /** Session mode: the matched catalog line, sent to /api/ask in place of `text`. */
+  readonly sent?: string;
 }
 
 export type VoiceProblem = "denied" | "microphone" | "unavailable" | "network" | "busy" | "failed";
@@ -87,7 +90,10 @@ export interface OperationDeps {
   now?: () => number;
 }
 
-/** Loose comparison for the on-device script check: case, punctuation, spacing and "what's". */
+/** The on-device script rule. Lower-case; curly apostrophes become straight; the word what's
+ * becomes what is; apostrophes are dropped; every other character outside a-z, 0-9 and space becomes
+ * a space; spaces collapse. Must stay identical to `normalise` in app/catalog.py: both are tested
+ * against tests/fixtures/script-key-cases.json. */
 export function scriptKey(text: string): string {
   return text
     .toLowerCase()
@@ -99,9 +105,13 @@ export function scriptKey(text: string): string {
     .filter(Boolean)
     .join(" ");
 }
-export function isScripted(text: string, lines: readonly string[]): boolean {
+/** The catalog line `text` says, or null. */
+export function scriptLine(text: string, lines: readonly string[]): string | null {
   const key = scriptKey(text);
-  return key !== "" && lines.some((l) => scriptKey(l) === key);
+  return key === "" ? null : (lines.find((l) => scriptKey(l) === key) ?? null);
+}
+export function isScripted(text: string, lines: readonly string[]): boolean {
+  return scriptLine(text, lines) !== null;
 }
 
 const IDLE: OperationState = {
@@ -148,9 +158,12 @@ export class Operation {
     const c = this.deps.context();
     return Object.freeze({ vehicle: c.vehicle ?? null, job: c.job ?? null, mode });
   }
-  private scripted(text: string) {
+  /** Team mode: the text itself. Session mode: the catalog line it says, or null (off-script). */
+  private scripted(text: string): { sent?: string } | null {
     const lines = this.deps.script?.() ?? null;
-    return lines === null || isScripted(text, lines);
+    if (lines === null) return {};
+    const line = scriptLine(text, lines);
+    return line === null ? null : { sent: line };
   }
 
   // --- the press gesture -------------------------------------------------------------------
@@ -259,7 +272,8 @@ export class Operation {
       this.set({ phase: "idle", outcome: { kind: "too_loud" } });
       return;
     }
-    if (!this.scripted(text)) {
+    const line = this.scripted(text);
+    if (!line) {
       this.set({ phase: "idle", outcome: { kind: "not_in_script", via: "voice" } });
       return;
     }
@@ -268,7 +282,7 @@ export class Operation {
       this.deps.deliver(text, context);
       return;
     }
-    await this.run(gen, { text, context });
+    await this.run(gen, { text, context, ...line });
   }
 
   // --- Ask -------------------------------------------------------------------------------
@@ -278,17 +292,18 @@ export class Operation {
     const trimmed = text.trim();
     if (this.disposed || this.state.phase !== "idle" || !trimmed) return;
     const context = this.snapshot("type");
-    if (!this.scripted(trimmed)) {
+    const line = this.scripted(trimmed);
+    if (!line) {
       this.set({ outcome: { kind: "not_in_script", via: "type" } });
       return;
     }
-    void this.run(++this.gen, { text: trimmed, context });
+    void this.run(++this.gen, { text: trimmed, context, ...line });
   }
 
   /** Ask a saved question in an explicit context (the chooser's re-ask with a chosen vehicle). */
   askWith(question: SavedQuestion) {
     if (this.disposed || this.state.phase !== "idle") return;
-    void this.run(++this.gen, { text: question.text, context: Object.freeze({ ...question.context }) });
+    void this.run(++this.gen, { ...question, context: Object.freeze({ ...question.context }) });
   }
 
   /** "Ask again": the saved text and context, with a fresh UUID. */
@@ -306,7 +321,7 @@ export class Operation {
     try {
       response = await this.deps.api.ask({
         request_id: id,
-        text: question.text,
+        text: question.sent ?? question.text,
         vehicle: question.context.vehicle,
         job: question.context.job,
       });

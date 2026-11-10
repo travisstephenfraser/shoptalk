@@ -200,6 +200,14 @@ describe("candidates", () => {
     expect(h.onOpenPassage).not.toHaveBeenCalled();
   });
 
+  it("a re-ask keeps the matched catalog line it was sent with", async () => {
+    const fixture = fx<AskResponse>("ask-candidates");
+    const question = { text: "How tight do the front caliper bracket bolts go?", context: ctx(null), sent: fixture.heard };
+    const h = show(answer({ ...fixture }, question), { pilot: "session" });
+    await fireEvent.click(tiles(h.el)[0]);
+    expect(h.onReask).toHaveBeenCalledWith({ ...question, context: { vehicle: "Tarn sedan", job: null, mode: "voice" } });
+  });
+
   it("no number on any tile", () => {
     const { el } = show(chooser([cand("front-brake-pads", "Tarn sedan"), cand("front-brake-pads-larch", "Larch pickup")]));
     for (const t of tiles(el)) expect(text(t)).not.toMatch(/ft-lb|\b(79|129|76)\b/);

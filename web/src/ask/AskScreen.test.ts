@@ -277,6 +277,44 @@ describe("voice", () => {
     expect(s.api.transcribe).not.toHaveBeenCalled();
   });
 
+  it("switching Voice/Type during transcription neither cancels nor shows an outage", async () => {
+    const s = await mount();
+    await say(s);
+    await fireEvent.click(screen.getByRole("button", { name: "Type" }));
+    await flush();
+    expect(s.api.cancel).not.toHaveBeenCalled();
+    expect(screen.queryByText("Couldn't reach the answer service")).toBeNull();
+    s.transcribes[0].d.resolve(heard("how tight do the front caliper bracket bolts go"));
+    await flush();
+    expect(s.api.ask).toHaveBeenCalledTimes(1);
+    s.asks[0].d.resolve(PASS);
+    await flush();
+    expect(text(answerRegion(s.el))).toContain("Tarn sedan");
+  });
+
+  it("switching Voice/Type while asking neither cancels nor shows an outage", async () => {
+    const s = await mount();
+    await typeAndSend(s, "lug nut torque");
+    await fireEvent.click(screen.getByRole("button", { name: "Voice" }));
+    await flush();
+    expect(s.api.cancel).not.toHaveBeenCalled();
+    expect(screen.queryByText("Couldn't reach the answer service")).toBeNull();
+    s.asks[0].d.resolve(PASS);
+    await flush();
+    expect(answerRegion(s.el)).toBeTruthy();
+    expect(screen.queryByText("Couldn't reach the answer service")).toBeNull();
+  });
+
+  it("a busy transcription is not shown as an outage", async () => {
+    const s = await mount();
+    await say(s);
+    s.transcribes[0].d.reject(new ApiError("busy", "Another operation is still active.", 409));
+    await flush();
+    const box = s.el.querySelector(".voice-problem")!;
+    expect(text(box)).toMatch(/still finishing another question/);
+    expect(box.classList.contains("is-outage")).toBe(false);
+  });
+
   it("unmount cancels an in-flight question", async () => {
     const s = await mount();
     await typeAndSend(s, "lug nut torque");
@@ -374,6 +412,25 @@ describe("session mode", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await flush();
     expect(s.asks[0].req.text).toBe("what is the lug nut torque");
+  });
+
+  it("a server refusal of a transcript is described accurately", async () => {
+    const s = await mount({ mode: "session" });
+    await say(s);
+    s.transcribes[0].d.reject(new ApiError("invalid_input", "Say or choose a scripted line.", 422, "not_in_script"));
+    await flush();
+    expect(screen.getByText("Say the scripted line again")).toBeTruthy();
+    expect(text(s.el)).toContain("That wasn't one of the scripted lines.");
+    expect(text(s.el)).not.toContain("stayed on this device");
+  });
+
+  it("session mode's typed field asks for a scripted line, not free text", async () => {
+    await mount({ mode: "session" });
+    await fireEvent.click(screen.getByRole("button", { name: "Type" }));
+    await flush();
+    const field = screen.getByRole("textbox") as HTMLInputElement;
+    expect(field.placeholder).toMatch(/scripted line/i);
+    expect(field.placeholder).not.toBe("bracket bolt torque");
   });
 
   it("team mode does not fetch the script", async () => {

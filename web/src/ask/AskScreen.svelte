@@ -103,8 +103,11 @@
   });
 
   const VOICE_ONLY = new Set(["too_loud", "voice_problem", "not_in_script"]);
+  // Switching input abandons only a recording in progress; a question already being transcribed
+  // or asked keeps going and its answer shows in either mode.
   function setMode(m: InputMode) {
-    if (op.get().phase !== "idle") op.cancel(true);
+    const p = op.get().phase;
+    if (p === "requesting" || p === "recording") op.cancel(false);
     const out = op.get().outcome;
     if (out && VOICE_ONLY.has(out.kind)) op.dismiss();
     session.setMode(m);
@@ -117,7 +120,7 @@
 
   function reask(q: SavedQuestion) {
     session.setVehicle(q.context.vehicle);
-    op.askWith({ text: q.text, context: { ...q.context, job: session.get().job } });
+    op.askWith({ ...q, context: { ...q.context, job: session.get().job } });
   }
 
   // Up to four part names from the documents, narrowed by the word being typed.
@@ -138,7 +141,7 @@
     microphone: { tone: "plain", title: "Couldn't open the microphone.", body: "Check that one is connected, or type your question." },
     unavailable: { tone: "outage", title: "Voice isn't set up on this computer yet.", body: "Type your question instead." },
     network: { tone: "outage", title: "Couldn't reach ShopTalk on this computer.", body: "Check that it's running, then try again." },
-    busy: { tone: "outage", title: "ShopTalk is still finishing another question.", body: "Try again in a moment." },
+    busy: { tone: "plain", title: "ShopTalk is still finishing another question.", body: "Try again in a moment." },
     failed: { tone: "outage", title: "Voice didn't work that time.", body: "Try again, or type your question." },
   } as const;
 </script>
@@ -181,7 +184,7 @@
     {:else if o.outcome?.kind === "not_in_script" && o.outcome.via === "voice"}
       <TooLoud
         title="Say the scripted line again"
-        body="That wasn't one of the scripted lines, so it stayed on this device."
+        body="That wasn't one of the scripted lines."
         onType={() => setMode("type")}
         onRetry={() => op.dismiss()}
       />
@@ -222,7 +225,7 @@
             send();
           }}
         >
-          <input class="st-input" type="text" aria-label="Question" placeholder="bracket bolt torque" autocomplete="off" bind:value={draft} />
+          <input class="st-input" type="text" aria-label="Question" placeholder={pilot === "session" ? "Choose a scripted line below" : "bracket bolt torque"} autocomplete="off" bind:value={draft} />
           <button class="st-btn is-primary send" type="submit" aria-label="Send" disabled={!ready || !idle}>→</button>
         </form>
         {#if pilot === "session"}
