@@ -305,6 +305,26 @@ describe("citations", () => {
     expect(text(document.querySelector(".passage-body"))).toBe(body);
   });
 
+  it("passage_shows_neighbours: the whole document, the cited section marked and focused", async () => {
+    // Codex frontend review P1 #9: a source link once opened a single section, without its neighbours.
+    mountDocs({
+      view: { kind: "passage", doc: "front-brake-pads", chunk: "front-brake-pads#6", highlight: { offset: off, citations: PASS.citations } },
+    });
+    await flush();
+    const sec = (id: string) => document.querySelector(`[data-chunk="${id}"]`);
+    expect([...document.querySelectorAll("[data-chunk]")].map((e) => e.getAttribute("data-chunk"))).toEqual(DOC.sections.map((s) => s.chunk_id));
+    expect(sec("front-brake-pads#5")).toBeTruthy();
+    expect(sec("front-brake-pads#7")).toBeTruthy();
+    expect(text(sec("front-brake-pads#5"))).toContain(DOC.sections[4].body);
+    expect(text(sec("front-brake-pads#7"))).toContain(DOC.sections[6].body);
+    const marks = [...document.querySelectorAll("mark")];
+    expect(marks.length).toBe(1);
+    expect(sec("front-brake-pads#6")!.contains(marks[0])).toBe(true);
+    expect(document.activeElement).toBe(sec("front-brake-pads#6"));
+    // A citation of the cited chunk never marks a neighbour, even one whose text repeats it.
+    expect(sec("front-brake-pads#5")!.querySelector("mark")).toBeNull();
+  });
+
   it("no highlight when none was requested", async () => {
     mountDocs({ view: { kind: "passage", doc: "front-brake-pads", chunk: "front-brake-pads#6" } });
     await flush();
