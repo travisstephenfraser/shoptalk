@@ -678,7 +678,9 @@ def launch(args: argparse.Namespace, environ) -> Built:
     ):
         raise LaunchError("session mode runs only with the script's fictional roster")
     paths = DataPaths.create(args.data_dir)
-    board = SqliteBoardStore(paths.board)
+    board = SqliteBoardStore(
+        paths.session_board if args.mode == "session" else paths.board
+    )
     pipeline = Pipeline(settings, args.data_dir, board=board)
     services = RealServices(settings, args.data_dir, args.model_path, pipeline=pipeline)
     app = create_web_app(

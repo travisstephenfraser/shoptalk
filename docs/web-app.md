@@ -40,6 +40,8 @@ constraint added since does not migrate an existing board file.
   checked before any provider call or board write. It runs only with the script's fictional roster
   (`roster.example.json`). The script is **pending Travis's approval**: the launcher prints its
   status, and no session with participants runs until it says approved.
+  Session mode keeps its own board, `session-board.sqlite3` in the data directory, so it never
+  reads or republishes team posts, replies or notes.
 - `--model-path ABS` points at a local Whisper model file for voice; without it voice reports
   unavailable and typing still works. `--port` defaults to 5057.
 - The launcher clears inherited provider variables (`ANTHROPIC_*`, `OPENROUTER_*`, `TYPESAFE_*`

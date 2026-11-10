@@ -571,6 +571,27 @@ class LauncherTests(unittest.TestCase):
         built = self.launch(**{"--mode": "session"})
         self.assertEqual(built.mode, "session")
 
+    def test_session_board_never_sees_team_records(self):
+        # Codex backend review P1: both modes opened one board file, so a session inherited team
+        # posts, replies and notes and could republish a team reply as a Docs note.
+        team = self.launch()
+        post = team.board.create_post(
+            roster.Employee("e1", "Team Person", "technician", "Bay 1"),
+            "TEAMSENTINEL how tight are the hub nuts",
+            "low",
+            True,
+            None,
+            None,
+            None,
+            "key-team",
+        )
+        session = self.launch(**{"--mode": "session"})
+        self.assertEqual(session.board.list_posts(), [])
+        self.assertIs(session.services.pipeline.board, session.board)
+        self.assertNotEqual(session.board.path, team.board.path)
+        again = self.launch()
+        self.assertEqual([p["id"] for p in again.board.list_posts()], [post["id"]])
+
 
 # --- session script --------------------------------------------------------------------
 

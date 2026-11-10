@@ -37,3 +37,8 @@ class DataPaths:
     @property
     def board(self) -> Path:
         return self.root / "board.sqlite3"
+
+    @property
+    def session_board(self) -> Path:
+        # Session mode's own board: it never reads or republishes team posts, replies or notes.
+        return self.root / "session-board.sqlite3"
