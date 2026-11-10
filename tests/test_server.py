@@ -63,7 +63,13 @@ class FoundationServices:
         )
 
     def ask(
-        self, text: str, *, request_id: str, cancel: threading.Event
+        self,
+        text: str,
+        *,
+        request_id: str,
+        cancel: threading.Event,
+        vehicle: str | None = None,
+        job: str | None = None,
     ) -> AskResponse:
         raise ServiceError(
             "not_available", 503, "Test foundation operation unavailable."
@@ -89,9 +95,16 @@ class FakeServices:
         return self.foundation.status()
 
     def ask(
-        self, text: str, *, request_id: str, cancel: threading.Event
+        self,
+        text: str,
+        *,
+        request_id: str,
+        cancel: threading.Event,
+        vehicle: str | None = None,
+        job: str | None = None,
     ) -> AskResponse:
         self.seen.append(("ask", text, request_id, cancel))
+        self.context = {"vehicle": vehicle, "job": job}
         return AskResponse(
             request_id=request_id,
             heard=text,
@@ -192,6 +205,28 @@ class ServerFoundationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["request_id"], request_id)
         self.assertEqual(self.services.seen[0][:3], ("ask", "hi", request_id))
+
+    def test_route_forwards_vehicle(self):
+        request_id = str(uuid4())
+        response = self.client.post(
+            "/ask",
+            headers=AUTH,
+            json={
+                "request_id": request_id,
+                "text": "how tight do the front caliper bracket bolts go",
+                "vehicle": "Tarn sedan",
+                "job": "front-brake-pads",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            self.services.context, {"vehicle": "Tarn sedan", "job": "front-brake-pads"}
+        )
+        response = self.client.post(
+            "/ask", headers=AUTH, json={"request_id": str(uuid4()), "text": "hi"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.services.context, {"vehicle": None, "job": None})
 
     def test_foundation_operations_honestly_unavailable(self):
         client = TestClient(

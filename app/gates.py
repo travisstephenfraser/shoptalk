@@ -49,7 +49,9 @@ The rule, in order:
    - **A job's duration sits in its overview, and nowhere else.** A request that names the job
      ("how long does the oil change take", "what does the oil change take") binds a duration in
      a task chunk only, and the overview's duration binds only such a request: "how long should
-     the oil drain" never gets the whole job's thirty minutes. A step's duration binds only in a
+     the oil drain" never gets the whole job's thirty minutes, nor does a request that names the
+     job but also says what it times ("how long do i let the old filter drain after the oil
+     change"), which asks for one step's duration. A step's duration binds only in a
      clause that says what the question times ("run", "drain"); a bare spec question that names
      no job binds no duration at all. For this the clause splitter keeps an "and" that joins two
      vocabulary nouns ("an engine oil and filter change") inside one clause.
@@ -714,14 +716,25 @@ def _hazard_blocked(chunk, req: Request, vocab: Vocab) -> bool:
     return _disposal_hazard(chunk, vocab) and not req.waste
 
 
+def _asks_job_duration(req: Request) -> bool:
+    """Does the question ask how long the whole job takes?
+
+    Only when it names the job and nothing else it times: "how long does the oil change take".
+    A question that names the job but also says what it times ("how long do i let the old filter
+    drain after the oil change", "how long do i wait before the alternator replacement") asks
+    about one step, and the overview's whole-job duration is not its answer.
+    """
+    return req.job and not req.anchors
+
+
 def _times_the_question(req: Request, clause: set) -> bool:
     """Does this duration time what the question asked about?
 
-    A job question is answered by the job's own duration (`_kinds_for` has already limited that to
-    the overview). Any other duration question names what it times ("run", "drain"), and the
-    clause must say that word, or the value belongs to some other step.
+    A job-duration question is answered by the job's own duration (`_kinds_for` has already
+    limited that to the overview). Any other duration question names what it times ("run",
+    "drain"), and the clause must say that word, or the value belongs to some other step.
     """
-    return req.job or bool(req.anchors & clause)
+    return _asks_job_duration(req) or bool(req.anchors & clause)
 
 
 def _kinds_for(req: Request, chunk) -> frozenset:
@@ -731,13 +744,15 @@ def _kinds_for(req: Request, chunk) -> frozenset:
     does the oil change take"), never for a bare spec question. A job's duration sits in its
     overview and nowhere else, both ways: a step's "two to three minutes" never answers "how long
     does the oil change take", and the overview's "thirty minutes" never answers "how long should
-    the oil drain".
+    the oil drain", nor "how long should the oil drain during an oil change", which names the job
+    but times one step.
     """
     kinds = set(req.kinds)
     if "time" in kinds:
-        if req.widened and not req.job:
+        job = _asks_job_duration(req)
+        if req.widened and not job:
             kinds.discard("time")
-        elif req.job != (chunk["type"] == "task"):
+        elif job != (chunk["type"] == "task"):
             kinds.discard("time")
     return frozenset(kinds)
 

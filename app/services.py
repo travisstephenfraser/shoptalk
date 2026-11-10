@@ -146,10 +146,25 @@ class RealServices:
         else:
             release()
 
-    def ask(self, text: str, *, request_id: str, cancel: threading.Event):
+    def ask(
+        self,
+        text: str,
+        *,
+        request_id: str,
+        cancel: threading.Event,
+        vehicle: str | None = None,
+        job: str | None = None,
+    ):
+        # An unknown context is the caller's input error: refused before the busy lease, the
+        # request-ID check or any log row, and the message never echoes the value.
+        problem = self.pipeline.context_error(vehicle, job)
+        if problem is not None:
+            raise ServiceError("invalid_input", 422, problem)
         self._begin(request_id, cancel, "ask")
         try:
-            return self.pipeline.ask(text, request_id=request_id, cancel=cancel)
+            return self.pipeline.ask(
+                text, request_id=request_id, cancel=cancel, vehicle=vehicle, job=job
+            )
         finally:
             self._finish(self.pipeline.budget)
 

@@ -31,7 +31,13 @@ from app.services import ServiceError
 
 class Services(Protocol):
     def ask(
-        self, text: str, *, request_id: str, cancel: threading.Event
+        self,
+        text: str,
+        *,
+        request_id: str,
+        cancel: threading.Event,
+        vehicle: str | None = None,
+        job: str | None = None,
     ) -> AskResponse: ...
     def transcribe(
         self, wav: bytes, *, request_id: str, cancel: threading.Event
@@ -169,6 +175,8 @@ def create_app(settings: Settings, services: Services) -> FastAPI:
             body.text,
             request_id=str(body.request_id),
             cancel=threading.Event(),
+            vehicle=body.vehicle,
+            job=body.job,
         )
         if (
             isinstance(result, AskResponse)

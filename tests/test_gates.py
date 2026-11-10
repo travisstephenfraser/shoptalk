@@ -800,6 +800,58 @@ class GateTests(unittest.TestCase):
         ):
             self.assertEqual(result.reason, "context_mismatch")
 
+    def test_job_named_step_duration_never_binds_the_overview(self):
+        # A question that names the job and also says what it times ("drain", "run", "cool",
+        # "wait") asks for one step's duration, so the overview's whole-job "thirty minutes" is
+        # not its answer. It binds the overview only when the job is all it names.
+        contexts = ((None, "none"), (TARN, "tarn"), (LARCH, "larch"))
+        overviews = ("oil-change#1", "oil-change-larch#1", "alternator-replacement#1")
+        # Refused today by neither the shipped gate nor the rule alone with a chip.
+        shipped_and_rule = (
+            "how long do i let the old filter drain after the oil change",
+            "how long should the old filter drain during an oil change",
+            "how long does the old filter drain in an oil change",
+            "how long do i let the filter drain on the oil change",
+        )
+        # Refused by the shipped gate only through Patrick's veto; the rule alone answered.
+        rule_alone = (
+            "how long do i run the engine during the oil change",
+            "how long should the oil drain during an oil change",
+            "how long should the car cool before an oil change",
+            "how long do i wait before the alternator replacement",
+        )
+        for text in shipped_and_rule + rule_alone:
+            req = gates.request(text, self.chunks, self.vocab)
+            self.assertTrue(req.job and req.anchors, text)
+            for vehicle, label in contexts:
+                for pick in overviews:
+                    with self.subTest(text=text, context=label, pick=pick):
+                        for result in self.both(text, pick, vehicle):
+                            self.assertEqual(result.reason, "context_mismatch")
+                            self.assertEqual(result.candidates, [])
+        # No sentence in the corpus times the filter drain except the hazards, and a hazard never
+        # answers a numeric request: every pick in every context is refused.
+        for text in shipped_and_rule:
+            for vehicle, label in contexts:
+                for chunk in self.chunks:
+                    with self.subTest(text=text, context=label, pick=chunk["id"]):
+                        for result in self.both(text, chunk["id"], vehicle):
+                            self.assertFalse(result.ok)
+                            self.assertEqual(result.candidates, [])
+        # The job alone still binds the overview's duration.
+        for text in (
+            "how long does the oil change take",
+            "how long does an oil change take",
+            "how long does it take to change the oil",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(gates.request(text, self.chunks, self.vocab).anchors)
+                self.assertTrue(self.both(text, "oil-change#1", TARN)[1].ok)
+                self.assertTrue(self.both(text, "oil-change-larch#1", LARCH)[1].ok)
+                none = self.both(text, "oil-change#1")[1]
+                self.assertEqual(none.reason, "ambiguous_job")
+                self.assertEqual(self.docs(none), {"oil-change", "oil-change-larch"})
+
     def test_where_go_alone_is_a_fill_question(self):
         # W1: "where ... go" is no longer a disposal cue, so a question about new fluid never
         # quotes a disposal hazard. Only a waste word in the question makes it disposal.
@@ -1231,6 +1283,10 @@ class ReplayTests(unittest.TestCase):
                     waste=True,
                 ),
             ),
+            # D2 off: a question that names the job counts as a job-duration question even when
+            # it says what it times, so the overview's thirty minutes answers "how long do i let
+            # the old filter drain after the oil change".
+            "t01": patch.object(gates, "_asks_job_duration", lambda req: req.job),
             # Backstop 4 off: every question counts as a safety question, so "how do i swap the
             # oil" quotes the hot-oil and disposal hazards instead of the job's steps.
             "r38": patch.object(

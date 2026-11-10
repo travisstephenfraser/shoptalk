@@ -173,7 +173,7 @@ def _clauses(text: str, offset: int = 0) -> list[tuple[int, int]]:
 
 
 def number_bound(
-    answer: list[dict], citations: list[dict], part_words, *, modifiers=()
+    answer: list[dict], citations: list[dict], part_words, *, modifiers=(), anchors=()
 ) -> bool:
     """Every number in a generated clause sits, in a cited source clause, beside its part.
 
@@ -187,14 +187,19 @@ def number_bound(
     the words said before a part, such as "hold-down"), so an answer that says only "the nuts" or
     "them" still binds to the asked part's own clause. So a broad citation cannot lend the
     slide-pin value to the bracket bolts, "the hold-down nuts" cannot take the terminal nuts'
-    4 ft-lb from the same sentence, and a socket size cannot become a bolt's spec. Run it after
-    `check_answer`; it raises the same ValueError on a bad citation.
+    4 ft-lb from the same sentence, and a socket size cannot become a bolt's spec. A duration
+    binds, when the question says what it times (`anchors`, the gates' `Request.anchors`: "drain",
+    "run"), only in a source clause that says one of those words too, as at the gate: a step's
+    duration question never takes the overview's whole-job minutes. Run it after `check_answer`;
+    it raises the same ValueError on a bad citation.
     """
     from app import gates  # gates reads checks.sentences, so import here
 
     vocab = gates.VOCAB
     parts = set(part_words)
     modifiers = set(modifiers)
+    anchors = set(anchors)
+    duration = re.compile(rf"\b(?:{gates.UNITS['time']})\b", re.IGNORECASE)
     vehicles = [
         {"vehicle": m.group().split("|")[0].strip()}
         for source in citations
@@ -223,6 +228,7 @@ def number_bound(
                         continue
                     if not (said | modifiers) <= gates.words(clause):
                         continue
+                    timed = not anchors or bool(anchors & gates.words(clause))
                     for m in NUMBER.finditer(source):
                         if (
                             ca <= m.start("atom")
@@ -234,6 +240,7 @@ def number_bound(
                                 not unit
                                 or (m.group("unit") or "").strip().lower() == unit
                             )
+                            and (timed or not duration.search(m.group()))
                         ):
                             return True
         return False

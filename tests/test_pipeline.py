@@ -10,9 +10,10 @@ from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-from app import claude, db, gates, jev, retrieve
+from app import checks, claude, db, gates, jev, retrieve
 from app.config import load_settings
 from app.pipeline import Pipeline
+from app.schemas import DebugInfo
 
 DOC = """---
 title: Rear brake pad replacement
@@ -40,8 +41,10 @@ class FakeJev:
         self.responsive = 0.99
         self.invalid = False
         self.pick = "2. Torque"
+        self.title = "Rear brake"
         self.kind = "step"
         self.severity = "medium"
+        self.cost = 0.001
 
     def call(self, request, *, budget=None):
         self.calls.append(request)
@@ -62,7 +65,7 @@ class FakeJev:
                         (
                             k
                             for k, t in request["state"]["passages"].items()
-                            if self.pick in t and "Rear brake" in t
+                            if self.pick in t and self.title in t
                         ),
                         "none",
                     )
@@ -72,7 +75,7 @@ class FakeJev:
                     "probabilities": {k: float(k == choice) for k in keys},
                 }
         return jev.Reply(
-            answers, "wrong-model" if self.invalid else self.model, 10, 0, 0.001
+            answers, "wrong-model" if self.invalid else self.model, 10, 0, self.cost
         )
 
 
@@ -84,6 +87,10 @@ class FakeClaude:
         self.calls = []
         self.bad = 0
         self.on_call = None
+        self.cost = 0.002
+        # When set, answer with this sentence and cite exactly its span in the source.
+        self.cite = None
+        self.answer = None
 
     def complete(self, body, *, budget=None):
         self.calls.append(body)
@@ -91,6 +98,11 @@ class FakeClaude:
             self.on_call()
         text = body["messages"][0]["content"][0]["source"]["data"]
         answer = "Tighten rear bracket bolts to 58 ft-lb."
+        start, end = 0, len(text)
+        if self.cite is not None:
+            start = text.index(self.cite)
+            end = start + len(self.cite)
+            answer = self.answer or self.cite
         if len(self.calls) <= self.bad:
             answer = "Tighten rear bracket bolts to 99 ft-lb."
         return claude.Completion(
@@ -102,9 +114,9 @@ class FakeClaude:
                         {
                             "type": "char_location",
                             "document_index": 0,
-                            "start_char_index": 0,
-                            "end_char_index": len(text),
-                            "cited_text": text,
+                            "start_char_index": start,
+                            "end_char_index": end,
+                            "cited_text": text[start:end],
                         }
                     ],
                 }
@@ -112,7 +124,7 @@ class FakeClaude:
             self.model,
             20,
             10,
-            0.002,
+            self.cost,
         )
 
 
@@ -314,6 +326,19 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual((result.reason, result.candidates), ("context_mismatch", []))
         self.assertEqual(self.ask(text).verdict, "NONE")
         self.assertEqual(self.logged_reasons(), ["context_mismatch"])
+        self.assertEqual(self.c.calls, [])
+
+    def test_reasons_in_debug(self):
+        # The two Task 4 split cases, read through the response's debug block, not only the log.
+        result = self.ask("bracket bolt torque on the Tarn sedan")
+        self.assertEqual(result.verdict, "NONE")
+        self.assertEqual(result.debug.reasons, ["ambiguous_job"])
+        self.assertEqual({c.doc for c in result.candidates}, {"front", "rear"})
+        self.assertEqual(result.debug.pick, "rear#3")
+        result = self.ask("rear battery terminal torque on the Tarn sedan")
+        self.assertEqual(result.verdict, "NONE")
+        self.assertEqual(result.debug.reasons, ["context_mismatch"])
+        self.assertEqual(result.candidates, [])
         self.assertEqual(self.c.calls, [])
 
     def severity_of_request(self, request):
@@ -809,6 +834,352 @@ class PipelineTests(unittest.TestCase):
         )
         self.assertTrue(all(u.cost_usd is None for u in result.usage))
         self.assertEqual(self.c.calls, [])
+
+
+FRONT_TARN = "Tarn sedan | Front brake pad replacement"
+BRACKET = "how tight do the front caliper bracket bolts go"
+BRACKET_SENTENCE = "Tighten the front caliper bracket bolts to 79 ft-lb."
+
+
+class ContextPipelineTests(unittest.TestCase):
+    """Vehicle and job context, candidates, provenance and debug, on the bundled corpus.
+
+    Every value in `corpus/` is invented.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.temp.cleanup)
+        cls.settings = load_settings(environ={})
+
+    def setUp(self):
+        self.j, self.c = FakeJev(), FakeClaude()
+        self.j.title, self.j.pick = FRONT_TARN, "5. Fit new pads and torque"
+        self.c.cite = BRACKET_SENTENCE
+        self.event = threading.Event()
+        self.pipeline = Pipeline(
+            self.settings, Path(self.temp.name), clients=lambda: (self.j, self.c)
+        )
+        self.by_id = {c["id"]: c for c in self.pipeline.chunks}
+
+    def ask(self, text=BRACKET, **context):
+        return self.pipeline.ask(
+            text, request_id=str(uuid4()), cancel=self.event, **context
+        )
+
+    def logged(self):
+        with closing(sqlite3.connect(self.pipeline.paths.logs)) as conn:
+            rows = conn.execute("select metadata from requests").fetchall()
+        return [json.loads(r[0]) for r in rows]
+
+    def test_ambiguous_returns_candidates_and_no_claude(self):
+        result = self.ask()
+        self.assertEqual(result.verdict, "NONE")
+        self.assertEqual(
+            {c.doc for c in result.candidates},
+            {"front-brake-pads", "front-brake-pads-larch"},
+        )
+        for candidate in result.candidates:
+            chunk = self.by_id[candidate.chunk_id]
+            self.assertEqual(
+                (chunk["doc"], chunk["vehicle"], chunk["title"], chunk["section"]),
+                (candidate.doc, candidate.vehicle, candidate.title, candidate.section),
+            )
+            self.assertNotEqual(chunk["type"], "hazard")
+        self.assertEqual((result.answer, result.sources, result.citations), ("", [], []))
+        self.assertEqual(len(self.j.calls), 1)
+        self.assertEqual(self.c.calls, [])
+        self.assertEqual(result.debug.reasons, ["ambiguous_job"])
+        self.assertEqual(result.debug.pick, "front-brake-pads#6")
+        self.assertIsNone(result.board)
+
+    def test_vetoed_ambiguity_is_plain_none(self):
+        # Patrick's veto refuses with his reason and no candidates, so no chooser exists: the
+        # response is a plain NONE whose reason stays in debug.
+        text = "what's the torque on the front slide pin bolts"
+        gate = gates.check(
+            text,
+            self.by_id["front-brake-pads#6"],
+            self.pipeline.chunks,
+            self.pipeline.gate_vocab,
+            vehicle="Tarn sedan",
+        )
+        self.assertEqual((gate.reason, gate.candidates), ("ambiguous_job", []))
+        result = self.ask(text, vehicle="Tarn sedan")
+        self.assertEqual(result.verdict, "NONE")
+        self.assertEqual(result.candidates, [])
+        self.assertEqual(result.debug.reasons, ["ambiguous_job"])
+        self.assertEqual(self.c.calls, [])
+
+    def test_vehicle_set_answers(self):
+        result = self.ask(vehicle="Tarn sedan")
+        self.assertEqual(result.verdict, "PASS")
+        self.assertEqual(result.answer, BRACKET_SENTENCE)
+        self.assertEqual([s.chunk_id for s in result.sources], ["front-brake-pads#6"])
+        self.assertEqual(result.candidates, [])
+        self.assertEqual(len(self.c.calls), 1)
+        self.assertEqual(result.debug.reasons, [])
+
+    def test_shortlist_and_gate_receive_the_vehicle(self):
+        with (
+            patch.object(retrieve, "shortlist", wraps=retrieve.shortlist) as shortlist,
+            patch.object(gates, "check", wraps=gates.check) as check,
+        ):
+            self.ask(vehicle="Tarn sedan")
+            self.ask()
+        self.assertEqual(
+            [c.kwargs["vehicle"] for c in shortlist.call_args_list],
+            ["Tarn sedan", None],
+        )
+        self.assertEqual(
+            [c.kwargs["vehicle"] for c in check.call_args_list], ["Tarn sedan", None]
+        )
+
+    def test_spoken_vehicle_conflict_refuses_before_the_shortlist(self):
+        # The chip says Tarn and the question says Larch: context_mismatch, even when the
+        # chip-filtered shortlist is empty, and with no Jev call either way.
+        with closing(sqlite3.connect(self.pipeline.paths.index)) as conn:
+            self.assertEqual(
+                retrieve.shortlist(conn, "zeppelin larch", vehicle="Tarn sedan"), []
+            )
+        for text in ("zeppelin larch", BRACKET + " on the larch pickup"):
+            with self.subTest(text=text):
+                result = self.ask(text, vehicle="Tarn sedan")
+                self.assertEqual(result.verdict, "NONE")
+                self.assertEqual(result.debug.reasons, ["context_mismatch"])
+                self.assertEqual(self.logged()[-1]["reasons"], ["context_mismatch"])
+                self.assertEqual(result.candidates, [])
+        self.assertEqual(self.j.calls + self.c.calls, [])
+        # Without a chip the same words are an ordinary question, with no context conflict.
+        self.assertNotIn("context_mismatch", self.ask("zeppelin larch").debug.reasons)
+
+    def test_pipeline_rejects_unknown_context(self):
+        logged = len(self.logged())
+        for context in (
+            {"vehicle": "Zephyr van"},
+            {"vehicle": "tarn sedan"},
+            {"vehicle": "all vehicles"},
+            {"vehicle": ""},
+            {"job": "no-such-document"},
+            {"job": "front-brake-pads.md"},
+            {"vehicle": "Tarn sedan", "job": "front-brake-pads#6"},
+        ):
+            with self.subTest(context=context), self.assertRaises(ValueError):
+                self.ask(**context)
+        self.assertEqual(self.j.calls + self.c.calls, [])
+        self.assertEqual(len(self.logged()), logged)
+
+    def test_context_echoed(self):
+        context = {"vehicle": "Tarn sedan", "job": "front-brake-pads"}
+        passed = self.ask(**context)
+        self.assertEqual(passed.verdict, "PASS")
+        free = self.ask("weather zeppelin", **context)
+        self.assertEqual(free.verdict, "NONE")
+        self.j.invalid = True
+        failed = self.ask(**context)
+        self.assertEqual(failed.verdict, "ERROR")
+        for result in (passed, free, failed):
+            self.assertEqual((result.vehicle, result.job), ("Tarn sedan", "front-brake-pads"))
+        self.j.invalid = False
+        bare = self.ask()
+        self.assertEqual((bare.vehicle, bare.job), (None, None))
+        # An all-vehicles document is a job too; the job never narrows retrieval.
+        with patch.object(retrieve, "shortlist", wraps=retrieve.shortlist) as shortlist:
+            result = self.ask(job="shop-safety")
+        self.assertEqual(result.job, "shop-safety")
+        self.assertEqual(shortlist.call_args.kwargs, {"k": 12, "vehicle": None})
+
+    def test_source_offsets_map(self):
+        result = self.ask(vehicle="Tarn sedan")
+        source, citation = result.sources[0], result.citations[0]
+        chunk = self.by_id["front-brake-pads#6"]
+        self.assertEqual(
+            (source.vehicle, source.system, source.section_body),
+            ("Tarn sedan", "Brakes", chunk["body"]),
+        )
+        self.assertGreater(source.citation_offset, 0)
+        self.assertEqual(source.text[source.citation_offset :], source.section_body)
+        start = citation.start_char_index - source.citation_offset
+        end = citation.end_char_index - source.citation_offset
+        self.assertEqual(source.section_body[start:end], BRACKET_SENTENCE)
+        self.assertEqual(citation.cited_text, BRACKET_SENTENCE)
+
+    def test_every_source_carries_provenance(self):
+        # All four fields, for every chunk the pipeline can serve, match the corpus.
+        for chunk in self.pipeline.chunks:
+            with self.subTest(chunk=chunk["id"]):
+                source = self.pipeline._source(chunk)
+                self.assertEqual(source.vehicle, chunk["vehicle"])
+                self.assertTrue(source.vehicle)
+                self.assertEqual(source.system, chunk["system"])
+                self.assertTrue(source.system)
+                self.assertEqual(source.section_body, chunk["body"])
+                self.assertGreater(source.citation_offset, 0)
+                self.assertEqual(
+                    source.text[source.citation_offset :], source.section_body
+                )
+
+    def test_quoted_citations_start_at_the_offset(self):
+        self.j.title, self.j.pick, self.j.kind = FRONT_TARN, "Working under the car", "hazard"
+        result = self.ask(
+            "can i work under the car on just the jack", vehicle="Tarn sedan"
+        )
+        self.assertEqual(result.verdict, "QUOTED")
+        self.assertEqual([s.chunk_id for s in result.sources], ["front-brake-pads#9"])
+        source, citation = result.sources[0], result.citations[0]
+        self.assertEqual(citation.start_char_index, source.citation_offset)
+        self.assertEqual(citation.cited_text, source.section_body)
+
+    def test_debug_cost_unknown_vs_zero(self):
+        result = self.ask(vehicle="Tarn sedan")
+        self.assertEqual(
+            [(c.stage, c.cost_usd) for c in result.debug.costs],
+            [(u.stage, u.cost_usd) for u in result.usage],
+        )
+        self.assertEqual(
+            [c.stage for c in result.debug.costs], ["pick", "generate", "verify"]
+        )
+        self.assertAlmostEqual(result.debug.total_cost_usd, 0.004)
+        # A stage whose cost the provider did not report makes the total unknown, not zero.
+        self.j.cost = None
+        unknown = self.ask(vehicle="Tarn sedan")
+        self.assertEqual(unknown.verdict, "PASS")
+        self.assertIn(None, [c.cost_usd for c in unknown.debug.costs])
+        self.assertIsNone(unknown.debug.total_cost_usd)
+        # A failed stage was attempted and its cost is unknown too.
+        with patch.object(self.j, "call", side_effect=jev.Fatal("sanitized")):
+            failed = self.ask(vehicle="Tarn sedan")
+        self.assertEqual(failed.verdict, "ERROR")
+        self.assertEqual([(c.stage, c.cost_usd) for c in failed.debug.costs], [("pick", None)])
+        self.assertIsNone(failed.debug.total_cost_usd)
+        # Reported zero is a known zero.
+        self.j.cost, self.c.cost = 0.0, 0.0
+        zero = self.ask(vehicle="Tarn sedan")
+        self.assertEqual(zero.debug.total_cost_usd, 0.0)
+        self.assertIsNotNone(zero.debug.total_cost_usd)
+        # No stage attempted costs nothing.
+        free = self.ask("weather zeppelin")
+        self.assertEqual((free.debug.costs, free.debug.total_cost_usd), ([], 0.0))
+
+    def test_debug_probabilities_timings_and_hashes(self):
+        result = self.ask(vehicle="Tarn sedan")
+        debug = result.debug
+        self.assertIsInstance(debug, DebugInfo)
+        self.assertEqual(
+            set(debug.probabilities),
+            {
+                "pick.type",
+                "pick.passage",
+                "pick.answerable",
+                "pick.severity",
+                "verify.supported_0",
+                "verify.responsive",
+            },
+        )
+        passage = debug.probabilities["pick.passage"]
+        self.assertEqual(passage["front-brake-pads#6"], 1.0)
+        self.assertIn("none", passage)
+        self.assertFalse(any(k.startswith("p_") for k in passage))
+        self.assertEqual(debug.probabilities["pick.answerable"], {"noul": 0.99})
+        self.assertEqual(debug.probabilities["pick.severity"]["medium"], 1.0)
+        self.assertEqual(debug.shortlist_size, len(passage) - 1)
+        self.assertEqual(debug.shortlist_size, 12)
+        self.assertEqual(debug.pick, "front-brake-pads#6")
+        self.assertEqual(debug.timings_ms, result.timings_ms)
+        self.assertIn("total", debug.timings_ms)
+        self.assertEqual(
+            (debug.prompt_hash, debug.config_hash, debug.corpus_hash),
+            (
+                self.pipeline.prompt_hash,
+                self.settings.config_hash,
+                self.pipeline.corpus_hash,
+            ),
+        )
+        # A rerun keeps both drafts' verifier probabilities apart.
+        self.c.bad = 1
+        self.c.calls = []
+        rerun = self.ask(vehicle="Tarn sedan")
+        self.assertEqual(rerun.verdict, "RERUN_PASS")
+        self.assertIn("verify_2.responsive", rerun.debug.probabilities)
+        # A free NONE has no pick and no probabilities.
+        free = self.ask("weather zeppelin")
+        self.assertEqual(
+            (free.debug.probabilities, free.debug.shortlist_size, free.debug.pick),
+            ({}, 0, None),
+        )
+
+    def test_cancel_clears_candidates_and_forces_high(self):
+        real = gates.check
+
+        def cancelled_after_gate(*args, **kwargs):
+            result = real(*args, **kwargs)
+            self.event.set()
+            return result
+
+        self.j.severity = "low"
+        with patch.object(gates, "check", side_effect=cancelled_after_gate):
+            result = self.ask()
+        self.assertTrue(result.cancelled)
+        self.assertEqual(result.verdict, "ERROR")
+        self.assertEqual(result.candidates, [])
+        self.assertIsNone(result.board)
+        self.assertEqual(result.severity, "high")
+        self.assertEqual(result.debug.reasons, ["ambiguous_job", "cancelled"])
+
+    def test_unexpected_failure_clears_candidates(self):
+        def broken(*args, **kwargs):
+            raise RuntimeError("boom")
+
+        with patch.object(self.pipeline, "_source", side_effect=broken):
+            result = self.ask(vehicle="Tarn sedan")
+        self.assertEqual(result.verdict, "ERROR")
+        self.assertEqual((result.candidates, result.sources), ([], []))
+        self.assertEqual(result.severity, "high")
+        self.assertEqual(result.debug.reasons, ["internal_error"])
+
+    def test_step_duration_answer_never_binds_the_job_duration(self):
+        # A digit-valued corpus, so the verifier, not the spelled-number check, is what refuses.
+        corpus = Path(self.temp.name) / "duration-corpus"
+        corpus.mkdir(exist_ok=True)
+        (corpus / "oil.md").write_text(
+            "---\ntitle: Engine oil change\nvehicle: Tarn sedan\n---\n"
+            "SYNTHETIC TEST DOCUMENT. All values are invented.\n"
+            "## [task] Overview\nAn engine oil change on the Tarn sedan takes about 30 minutes.\n"
+            "## [step] 1. Drain\nLet the oil drain for 10 minutes.\n"
+        )
+        pipeline = Pipeline(
+            self.settings,
+            Path(self.temp.name) / "duration-data",
+            corpus_dir=corpus,
+            clients=lambda: (self.j, self.c),
+        )
+        text = "how long should the oil drain during the oil change"
+        self.j.title = "Tarn sedan | Engine oil change"
+        ask = lambda: pipeline.ask(  # noqa: E731
+            text, request_id=str(uuid4()), cancel=self.event, vehicle="Tarn sedan"
+        )
+        # The gate refuses the overview for a step question.
+        self.j.pick = "Overview"
+        self.assertEqual(ask().debug.reasons, ["context_mismatch"])
+        self.assertEqual(self.c.calls, [])
+        # The drain step answers it.
+        self.j.pick = "1. Drain"
+        self.c.cite = "Let the oil drain for 10 minutes."
+        self.assertEqual(ask().verdict, "PASS")
+        # Were the gate to let the overview through, the verifier still refuses its minutes.
+        self.j.pick = "Overview"
+        self.c.cite = "An engine oil change on the Tarn sedan takes about 30 minutes."
+        self.c.answer = "Let the oil drain for 30 minutes."
+        self.c.calls = []
+        with (
+            patch.object(gates, "check", return_value=gates.GateResult(True, "ok", [])),
+            patch.object(checks, "number_bound", wraps=checks.number_bound) as bound,
+        ):
+            result = ask()
+        self.assertNotIn(result.verdict, ("PASS", "RERUN_PASS"))
+        self.assertIn("number_not_bound", result.debug.reasons)
+        self.assertIn("drain", bound.call_args.kwargs["anchors"])
 
 
 class SystemsIndexTests(unittest.TestCase):

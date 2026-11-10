@@ -20,7 +20,16 @@ from app.operations import Budget, Stopped
 from app.paths import DataPaths, resource_path
 from app.prompts import load_pick
 from app.request_log import record
-from app.schemas import AskResponse, Citation, ErrorDetail, Source, UsageEntry
+from app.schemas import (
+    AskResponse,
+    Candidate,
+    Citation,
+    DebugInfo,
+    ErrorDetail,
+    Source,
+    StageCost,
+    UsageEntry,
+)
 
 # Patrick's whole-job binding still uses his word lists; the context and ambiguity gates moved to
 # app/gates.py with the versioned vocabulary in prompts/gates-v1.txt.
@@ -127,6 +136,14 @@ class Pipeline:
             conn.row_factory = sqlite3.Row
             self.chunks = [dict(r) for r in conn.execute("select * from chunks")]
         self.synthetic = {c["doc"]: bool(c["synthetic"]) for c in self.chunks}
+        # The context a request may run with: a concrete corpus vehicle (never "all vehicles") and
+        # an existing document stem.
+        self.vehicles = frozenset(
+            c["vehicle"]
+            for c in self.chunks
+            if c["vehicle"] and c["vehicle"].lower() != "all vehicles"
+        )
+        self.documents = frozenset(c["doc"] for c in self.chunks)
         self.pick_prompt, self.pick_hash = load_pick(settings)
         self.answer_prompt = resource_path("prompts/answer-v1.txt").read_text()
         self.verify_prompt = json.loads(
@@ -162,22 +179,51 @@ class Pipeline:
             and requested <= (title | words(chunk["vehicle"]) | WHOLE_JOB_WORDS)
         )
 
+    def context_error(self, vehicle: str | None, job: str | None) -> str | None:
+        """Why this vehicle and job cannot be a request's context, or None when they can."""
+        if vehicle is not None and vehicle not in self.vehicles:
+            return "Vehicle is not a vehicle in the shop's documents."
+        if job is not None and job not in self.documents:
+            return "Job is not a document in the shop's documents."
+        return None
+
     def _source(self, chunk: dict) -> Source:
+        text = claude.document(chunk)["source"]["data"]
+        # The passage is "vehicle | title | heading" then the body; a client maps a Citation's
+        # offsets into the body by subtracting where the body starts.
+        offset = len(text) - len(chunk["body"])
+        if text[offset:] != chunk["body"]:
+            raise ValueError("passage text does not end with its section body")
         return Source(
             chunk_id=chunk["id"],
             document=chunk["doc"],
             section=chunk["section"],
             type=chunk["type"],
-            text=claude.document(chunk)["source"]["data"],
+            text=text,
             synthetic=self.synthetic[chunk["doc"]],
             provenance=None
             if self.synthetic[chunk["doc"]]
             else "Unverified local document",
+            vehicle=chunk["vehicle"],
+            system=chunk.get("system") or "",
+            section_body=chunk["body"],
+            citation_offset=offset,
         )
 
     def ask(
-        self, text: str, *, request_id: str, cancel: threading.Event
+        self,
+        text: str,
+        *,
+        request_id: str,
+        cancel: threading.Event,
+        vehicle: str | None = None,
+        job: str | None = None,
     ) -> AskResponse:
+        """Answer `text`. `vehicle` is the chip (it filters retrieval and binds the gates); `job`
+        is only echoed, never used for retrieval."""
+        problem = self.context_error(vehicle, job)
+        if problem is not None:
+            raise ValueError(problem)
         started = time.monotonic()
         budget = Budget(cancel, self.settings.defaults["budgets_seconds"]["text_total"])
         self.budget = budget
@@ -193,11 +239,16 @@ class Pipeline:
             timings_ms={},
             usage=[],
             severity="high",
+            vehicle=vehicle,
+            job=job,
         )
         selected = []
         reasons = []
         draft_checks = []
         generation_index = None
+        probabilities: dict[str, dict[str, float]] = {}
+        shortlist_size = 0
+        picked = None
 
         def timed(stage, function, ceiling=None):
             t = time.monotonic()
@@ -226,7 +277,9 @@ class Pipeline:
                 response.usage[index] = entry
             return len(response.usage) - 1
 
-        def pick_call(client, request, stage):
+        def pick_call(client, request, stage, label=None, tags=None):
+            """A validated Jev call. Its probabilities go to debug under `label` (default the
+            stage), with passage tags read back as chunk ids."""
             budget.check()
             index = usage(stage, client, None)
             try:
@@ -261,6 +314,16 @@ class Pipeline:
                 usage(stage, client, reply, index)
                 for _ in range(reply.prior_attempts):
                     usage(stage + "_prior_attempt", client, None)
+            # Read only after the validator passed.
+            for name, answer in reply.answers.items():
+                if "probabilities" in answer:
+                    found = {
+                        (tags or {}).get(k, k) if name == "passage" else k: float(v)
+                        for k, v in answer["probabilities"].items()
+                    }
+                else:
+                    found = {"noul": float(answer["noul"])}
+                probabilities[f"{label or stage}.{name}"] = found
             budget.check()
             return reply.answers
 
@@ -284,10 +347,19 @@ class Pipeline:
 
         try:
             budget.check()
+            # A vehicle said in the question that is not the chip refuses before retrieval, so an
+            # empty chip-filtered shortlist cannot hide the conflict.
+            if gates.vehicle_conflict(text, self.chunks, vehicle):
+                reasons.append("context_mismatch")
+                return response
             with closing(sqlite3.connect(self.paths.index)) as conn:
                 candidates = retrieve.shortlist(
-                    conn, text, k=self.settings.defaults["retrieval"]["top_k"]
+                    conn,
+                    text,
+                    k=self.settings.defaults["retrieval"]["top_k"],
+                    vehicle=vehicle,
                 )
+            shortlist_size = len(candidates)
             if not candidates:
                 return response
             if self.clients is not None:
@@ -297,7 +369,7 @@ class Pipeline:
             request, tags = jev.build_ask(
                 text, candidates, self.pick_prompt, shape="state", model=jc.model
             )
-            answers = pick_call(jc, request, "pick")
+            answers = pick_call(jc, request, "pick", tags=tags)
             response.type = answers["type"]["choice"]
             response.severity = jev.severity_of(answers)
             chosen = answers["passage"]["choice"]
@@ -311,10 +383,17 @@ class Pipeline:
                 return response
             chunk = next(c for c in candidates if c["id"] == tags[chosen])
             selected = [chunk["id"]]
+            picked = chunk["id"]
             # Applicability runs before hazard or whole-job quotation and before generation.
-            gate = gates.check(text, chunk, self.chunks, self.gate_vocab)
+            gate = gates.check(
+                text, chunk, self.chunks, self.gate_vocab, vehicle=vehicle
+            )
             if not gate.ok:
                 reasons.append(gate.reason)
+                # Ambiguity with candidates offers a chooser; a vetoed ambiguity has none and
+                # stays a plain NONE.
+                if gate.reason == "ambiguous_job":
+                    response.candidates = [Candidate(**c) for c in gate.candidates]
                 return response
             document = [c for c in self.chunks if c["doc"] == chunk["doc"]]
             warnings = [c["body"] for c in document if c["type"] == "hazard"]
@@ -407,6 +486,7 @@ class Pipeline:
                     evidence,
                     asked.parts,
                     modifiers=asked.literal,
+                    anchors=asked.anchors if "time" in asked.kinds else (),
                 ):
                     failure.append("number_not_bound")
                 if not failure:
@@ -428,7 +508,12 @@ class Pipeline:
                         "state": {"question": text, "claims": claims},
                         "questions": questions,
                     }
-                    verified = pick_call(jc, verification, "verify")
+                    verified = pick_call(
+                        jc,
+                        verification,
+                        "verify",
+                        label="verify" if attempt == 0 else f"verify_{attempt + 1}",
+                    )
                     nonresponsive = (
                         verified["responsive"]["noul"]
                         < self.settings.defaults["thresholds"]["responsive"]
@@ -519,6 +604,7 @@ class Pipeline:
             response.sources = []
             response.citations = []
             response.warnings = []
+            response.candidates = []
             response.error = ErrorDetail(
                 code="internal_error", message="Backend pipeline failed."
             )
@@ -531,6 +617,8 @@ class Pipeline:
                 stopped = cancel.is_set() or time.monotonic() >= budget.deadline
                 if response.verdict == "ERROR" or stopped:
                     response.severity = "high"  # fail closed on any error path
+                    response.candidates = []
+                    response.board = None
                 if stopped:
                     response.verdict = "ERROR"
                     response.answer = ""
@@ -565,4 +653,18 @@ class Pipeline:
                         "prompt_hash": self.prompt_hash,
                         "corpus_hash": self.corpus_hash,
                     },
+                )
+                response.debug = DebugInfo.from_costs(
+                    costs=[
+                        StageCost(stage=u.stage, cost_usd=u.cost_usd)
+                        for u in response.usage
+                    ],
+                    probabilities=probabilities,
+                    shortlist_size=shortlist_size,
+                    pick=picked,
+                    reasons=list(reasons),
+                    timings_ms=dict(response.timings_ms),
+                    prompt_hash=self.prompt_hash,
+                    config_hash=self.settings.config_hash,
+                    corpus_hash=self.corpus_hash,
                 )

@@ -527,6 +527,41 @@ class NumberBoundTests(unittest.TestCase):
         )
         self.assertEqual(checks._clauses(sentence, 7), [(7, 7 + len(sentence))])
 
+    def test_step_duration_answer_cannot_bind_the_job_duration(self):
+        # A question that says what it times ("drain") takes a duration only from a clause that
+        # says it too: the overview's whole-job minutes never answer it, here or at the gate.
+        overview = (
+            "Tarn sedan | Engine oil and filter change | Overview\n"
+            "An engine oil and filter change on the Tarn sedan takes about 30 minutes."
+        )
+        step = (
+            "Tarn sedan | Engine oil and filter change | 2. Drain\n"
+            "Let the oil drain for 10 minutes."
+        )
+        for source, text, anchors, ok in (
+            (overview, "The oil change takes about 30 minutes.", set(), True),
+            (overview, "The oil change takes about 30 minutes.", {"drain"}, False),
+            (overview, "Let the oil drain for 30 minutes.", {"drain"}, False),
+            (step, "Let the oil drain for 10 minutes.", {"drain"}, True),
+            (step, "Let the oil drain for 10 minutes.", set(), True),
+        ):
+            with self.subTest(text=text, anchors=anchors, source=source[-20:]):
+                start = source.index("\n") + 1
+                content, sources = broad(text, source=source)
+                content[0]["citations"][0].update(
+                    start_char_index=start, cited_text=source[start:]
+                )
+                self.assertEqual(check_answer(content, sources), [])
+                self.assertEqual(
+                    checks.number_bound(content, sources, {"oil"}, anchors=anchors),
+                    ok,
+                )
+        # A torque is no duration: the anchors do not touch it.
+        content, sources = broad("Tighten the rear caliper bracket bolts to 58 ft-lb.")
+        self.assertTrue(
+            checks.number_bound(content, sources, self.PARTS, anchors={"drain"})
+        )
+
     def test_right_value_beside_its_part_passes(self):
         content, sources = broad("Tighten the rear caliper bracket bolts to 58 ft-lb.")
         self.assertTrue(checks.number_bound(content, sources, self.PARTS))

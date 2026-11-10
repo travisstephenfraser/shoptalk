@@ -53,6 +53,58 @@ class LiveBoundaryOfflineTests(unittest.TestCase):
             },
         )
 
+    def requests_logged(self):
+        logs = self.pipeline.paths.logs
+        if not logs.exists():
+            return 0
+        with closing(sqlite3.connect(logs)) as conn:
+            return conn.execute("select count(*) from requests").fetchone()[0]
+
+    def test_unknown_vehicle_and_job_rejected(self):
+        for context in (
+            {"vehicle": "Zephyr van"},
+            {"vehicle": "all vehicles"},
+            {"vehicle": "TARN SEDAN"},
+            {"job": "no-such-document"},
+            {"vehicle": "Tarn sedan", "job": "../corpus/front-brake-pads"},
+        ):
+            with self.subTest(context=context):
+                response = self.client.post(
+                    "/ask",
+                    headers=AUTH,
+                    json={"request_id": str(uuid4()), "text": "rear bracket torque", **context},
+                )
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(response.json()["error"]["code"], "invalid_input")
+                for value in context.values():
+                    self.assertNotIn(value, response.text)
+        self.assertEqual(self.j.calls + self.c.calls, [])
+        self.assertEqual(self.requests_logged(), 0)
+        # A rejected context holds no lease: the next request runs.
+        self.assertFalse(self.services.busy)
+        self.assertEqual(self.ask().status_code, 200)
+
+    def test_context_reaches_the_pipeline_and_is_echoed(self):
+        response = self.client.post(
+            "/ask",
+            headers=AUTH,
+            json={
+                "request_id": str(uuid4()),
+                "text": "rear bracket torque",
+                "vehicle": "Tarn sedan",
+                "job": "rear-brake-pads",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual((body["vehicle"], body["job"]), ("Tarn sedan", "rear-brake-pads"))
+        self.assertIsNotNone(body["debug"])
+        with patch.object(self.pipeline, "ask", wraps=self.pipeline.ask) as ask:
+            self.ask()
+        self.assertEqual(
+            (ask.call_args.kwargs["vehicle"], ask.call_args.kwargs["job"]), (None, None)
+        )
+
     def test_real_status_typed_none_and_configuration_fail_honestly(self):
         health = self.client.get("/healthz", headers=AUTH).json()
         self.assertTrue(health["index_ready"])
