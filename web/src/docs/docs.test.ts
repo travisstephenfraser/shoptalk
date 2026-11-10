@@ -127,6 +127,7 @@ describe("system list", () => {
     expect(api.posts).toHaveBeenCalledWith(expect.objectContaining({ system: "Brakes" }));
     const heading = screen.getByText("On the board · Brakes");
     expect(heading.closest(".board-block")).toBeTruthy();
+    expect(within(heading.closest(".board-block")!).getByText("Simulated roles")).toBeTruthy();
     expect(within(heading.closest(".board-block")!).getByText("Do we flush brake fluid on every pad job?")).toBeTruthy();
     await fireEvent.click(screen.getByText("Do we flush brake fluid on every pad job?"));
     expect(h.onOpenBoard).toHaveBeenCalledWith(POST.id);

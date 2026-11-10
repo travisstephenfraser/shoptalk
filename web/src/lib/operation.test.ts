@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
 import { AudioError, AudioRecorder, type RecorderDeps } from "./audio";
-import { HOLD_MS, Operation, isScripted, scriptKey, scriptLine, type OperationDeps, type OperationState } from "./operation";
+import { HOLD_MS, Operation, scriptKey, scriptLine, type OperationDeps, type OperationState } from "./operation";
 
 const KEY_CASES = import.meta.glob("../../../tests/fixtures/script-key-cases.json", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 import type { AskRequest, AskResponse, CancelResponse, WebTranscriptionResponse } from "./types";
@@ -450,9 +450,9 @@ describe("session mode", () => {
     s.transcribes[0].d.resolve(heard("What is the lug nut torque?"));
     await flush();
     expect(s.asks[0].req.text).toBe("what is the lug nut torque");
-    expect(isScripted("What's the torque on the rear caliper bracket bolts.", script)).toBe(true);
-    expect(isScripted("What's the lug nut torque?", script)).toBe(true);
-    expect(isScripted("what is the lug nut torque on the larch", script)).toBe(false);
+    expect(scriptLine("What's the torque on the rear caliper bracket bolts.", script)).not.toBeNull();
+    expect(scriptLine("What's the lug nut torque?", script)).not.toBeNull();
+    expect(scriptLine("what is the lug nut torque on the larch", script)).toBeNull();
   });
 
   it("a server not_in_script refusal shows the scripted-line prompt", async () => {

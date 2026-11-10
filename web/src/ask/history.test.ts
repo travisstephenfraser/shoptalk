@@ -32,7 +32,7 @@ describe("history", () => {
   it("history_keeps_saved_context: the scope each question was asked in, newest first", () => {
     const session = createSession(null);
     session.setVehicle("Tarn sedan");
-    session.addHistory(q("front caliper bolts", "Tarn sedan", "front-brake-pads"), { ...PASS, answer: "79 ft-lb. Front caliper bracket bolts." });
+    session.addHistory(q("front caliper bolts", "Tarn sedan", "front-brake-pads"), { ...PASS, answer: "Front caliper bracket bolts take 79 ft-lb." });
     session.setVehicle("Larch pickup"); // the session moves on
     session.addHistory(q("larch oil drain plug", "Larch pickup"), { ...PASS, request_id: "r2", answer: "Tighten the plug to 20 ft-lb.", sources: [] });
     const { container } = render(HistoryList, { props: { entries: session.get().history } });
@@ -50,7 +50,7 @@ describe("history", () => {
   });
 
   it("only PASS and RERUN_PASS may show a number; every other verdict gets its label", () => {
-    const lead = "79 ft-lb. Tighten the front caliper bracket bolts, 2 of them.";
+    const lead = "Tighten the front caliper bracket bolts to 79 ft-lb, 2 of them.";
     const row = (r: Partial<AskResponse>) => {
       const session = createSession(null);
       session.addHistory(q("x", "Tarn sedan"), { ...PASS, answer: lead, ...r });
@@ -66,8 +66,11 @@ describe("history", () => {
     expect(row({ verdict: "QUOTED", type: "step", answer: "Do 2 of the 3 bolts first." })).toBe("Steps");
     expect(row({ verdict: "NONE", answer: "" })).toBe("Not in docs");
     expect(row({ verdict: "ERROR" })).toBe("Didn't finish");
-    // PASS with no leading value does not scan the prose for one
-    expect(row({ verdict: "PASS", answer: "Tighten the bolts to 79 ft-lb." })).toBe("Answered");
+    // two distinct values, or a count that is not a unit, give no number
+    expect(row({ verdict: "PASS", answer: "Tighten to 79 ft-lb, then 90 ft-lb." })).toBe("Answered");
+    expect(row({ verdict: "PASS", answer: "Tighten the 2 bolts evenly." })).toBe("Answered");
+    // FAIL and QUOTED never read a value, even with one in the text
+    expect(row({ verdict: "FAIL", answer: "Tighten to 79 ft-lb." })).toBe("Unconfirmed");
   });
 
   it("synthetic values carry the Invented test value label", () => {

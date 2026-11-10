@@ -42,7 +42,7 @@ const BOARD_TEXT = [...thread.answers.map((a) => a.text), fx<{ text: string }>("
 describe("PASS / RERUN_PASS", () => {
   it("shows the hero number and unit, the response's context vehicle, the synthetic label and warnings on yellow stripes", () => {
     for (const verdict of ["PASS", "RERUN_PASS"] as const) {
-      const { el } = show(answer({ verdict, answer: "79 ft-lb. Front caliper bracket bolts; slide pins are 25 ft-lb." }));
+      const { el } = show(answer({ verdict, answer: "Tighten the front caliper bracket bolts to 79 ft-lb, 2 of them." }));
       const hero = el.querySelector(".st-hero")!;
       expect(text(hero.querySelector(".st-hero-number")!).replace(/\s+/g, " ").trim()).toBe("79 ft-lb");
       expect(hero.querySelector(".st-hero-number span")!.textContent!.trim()).toBe("ft-lb");
@@ -58,10 +58,28 @@ describe("PASS / RERUN_PASS", () => {
     }
   });
 
-  it("no hero number when the answer does not lead with a number and unit", () => {
+  it("the hero is the single checked value of the fixture answer, wherever it sits in the text", () => {
     const { el } = show(answer({}));
-    expect(el.querySelector(".st-hero-number")).toBeNull();
+    expect(pass.answer).toMatch(/^Tighten the front caliper bracket bolts to 79 ft-lb/);
+    expect(text(el.querySelector(".st-hero-number")!).replace(/\s+/g, " ").trim()).toBe("79 ft-lb");
     expect(text(el.querySelector(".st-hero-line")!)).toBe(pass.answer);
+  });
+
+  it("no hero with two distinct values, or with a count that is not a unit", () => {
+    for (const a of ["Tighten to 79 ft-lb, then to 90 ft-lb.", "Tighten the 2 bolts evenly."]) {
+      const { el } = show(answer({ answer: a }));
+      expect(el.querySelector(".st-hero-number")).toBeNull();
+      expect(text(el.querySelector(".st-hero-line")!)).toBe(a);
+      cleanup();
+    }
+  });
+
+  it("FAIL and QUOTED never show a hero, even when the text holds one value", () => {
+    for (const verdict of ["FAIL", "QUOTED"] as const) {
+      const { el } = show(answer({ verdict, answer: "Tighten the bolts to 79 ft-lb." }));
+      expect(el.querySelector(".st-hero-number")).toBeNull();
+      cleanup();
+    }
   });
 
   it("the source link opens the passage", async () => {

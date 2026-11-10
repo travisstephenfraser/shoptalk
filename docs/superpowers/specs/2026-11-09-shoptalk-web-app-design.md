@@ -64,7 +64,7 @@ Milestones 3 to 5 (pick tuning on dev, planted-defect verifier eval, one frozen 
 
 ## The screens
 
-All of these are in the approved mockups. Text below is what the builder can't read off the pictures. **Where this document and the mockups disagree, this document wins.** Known deviations: no number on chooser tiles; no "tidied" question; no severity or "Already checked" on the confirm screen; no screen that shows a board answer inside Ask (the mockup's "next time someone asks, low severity" screen is not built); the Posted screen's high-severity line reads "High severity · ask the simulated lead to review"; a demo label stays visible on board and note views.
+All of these are in the approved mockups. Text below is what the builder can't read off the pictures. **Where this document and the mockups disagree, this document wins.** Known deviations: no number on chooser tiles; no "tidied" question; no severity or "Already checked" on the confirm screen; no screen that shows a board answer inside Ask (the mockup's "next time someone asks, low severity" screen is not built); the Posted screen's high-severity line reads "High severity · ask the simulated lead to review"; a demo label stays visible on board and note views; the answer hero shows the single checked value of a PASS answer (exactly one distinct number and unit anywhere in the text, otherwise no hero), not only a value the answer leads with; the answer-card buttons are 46px per the plan.
 
 ### Ask
 

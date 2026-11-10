@@ -49,6 +49,7 @@
   {#if posts.length}
     <section class="board-block" aria-label="On the board">
       <h3 class="lbl">On the board · {system}</h3>
+      <span class="st-status is-board">Simulated roles</span>
       <div class="cards">
         {#each posts as p (p.id)}
           <BoardCard post={p} now={Date.now()} onOpen={onOpenBoard} />

@@ -30,6 +30,9 @@ uv run --locked python -m app.web --mode team \
 # open http://127.0.0.1:5057/
 ```
 
+If `data/web/board.sqlite3` exists from a run before this build, delete it first: the unique note
+constraint added since does not migrate an existing board file.
+
 - **Team mode** (`--mode team`, the default) accepts the team's own free text in Ask, board posts
   and replies.
 - **Session mode** (`--mode session`) is for outside participants. Ask, board posts and board
@@ -254,10 +257,17 @@ gates, whatever the live model picks (found while building the testing app):
   word outside the job's title to be a whole-job word, and "changing" is not one (`change` is), so
   whenever Jev types it a task it ends NONE `whole_job_context_mismatch` (checked against
   `rear-brake-pads#1` with and without the Tarn chip). No catalog line reaches QUOTED steps, so
-  session mode cannot show that state.
+  session mode cannot show that state. A reachable option exists: "walk me through the rear brake
+  pad replacement" (with the Tarn chip) reaches QUOTED steps through the real gates (see `STATES`
+  in `tests/test_testing_app.py`), so adding it to the catalog fixes this half.
 - `q-fail-crush-washer`, "why is the crush washer replaced": both oil-change documents have the
   section, so Patrick's veto refuses it as `ambiguous_job` with no candidates, even with the Tarn
   chip: a plain NONE, never FAIL.
+
+FAIL is model-dependent (it needs the live model to pick a passage the checker then rejects), so
+no catalog line has a deterministic path to it. Equally important, the chooser can dead-end: with
+no chip the worker sees the vehicle tiles, picks one, the re-ask meets a vetoed ambiguity, and the
+answer is a plain NONE.
 
 Either the lines change or the rules do; that is a decision for Travis (and Patrick, for the gate).
 

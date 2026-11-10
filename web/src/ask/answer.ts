@@ -23,11 +23,27 @@ export function answerState(o: Shown): AnswerState {
   return "pass";
 }
 
-/** The value an answer leads with ("79 ft-lb. ..."), or null when it does not lead with a number
- * and a unit. The digits and unit are kept exactly as written. */
-export function heroValue(answer: string): { number: string; unit: string } | null {
-  const m = /^\s*(\d+(?:[.,]\d+)*(?:\s?(?:-|–|to)\s?\d+(?:[.,]\d+)*)?)\s?([A-Za-z°%µ][A-Za-z0-9°%µ·/-]*)/.exec(answer);
-  return m ? { number: m[1], unit: m[2] } : null;
+/** Unit tokens that make "79 ft-lb" a value and "2 bolts" not one. */
+export const HERO_UNITS = [
+  "ft-lb", "ft-lbs", "ft lb", "lb-ft", "N·m", "Nm", "in-lb", "mm", "cm", "in", "inch", "inches",
+  "quarts", "qt", "liters", "litres", "l", "ml", "gallons", "psi", "bar", "kPa", "V", "volts", "A", "amps",
+  "°F", "°C", "minutes", "min", "hours", "hr", "seconds", "sec",
+] as const;
+
+const NUM = String.raw`\d+(?:[.,]\d+)*`;
+const UNIT_ALT = [...HERO_UNITS].sort((x, y) => y.length - x.length).map((u) => u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+const PAIR = new RegExp(String.raw`(?<![\d.,])(${NUM}(?:\s?(?:-|–|to)\s?${NUM})?)\s?(${UNIT_ALT})(?![A-Za-z0-9])`, "g");
+
+/** The one checked value of a PASS or RERUN_PASS answer, or null. The answer must carry exactly one
+ * distinct number+unit pair anywhere in its text; two or more values, a non-unit word ("2 bolts"),
+ * or any other verdict gives no hero. The digits and unit are kept exactly as written. */
+export function heroValue(r: { verdict: string; answer: string }): { number: string; unit: string } | null {
+  if (r.verdict !== "PASS" && r.verdict !== "RERUN_PASS") return null;
+  const seen = new Map<string, { number: string; unit: string }>();
+  for (const m of r.answer.matchAll(PAIR)) {
+    seen.set(`${m[1].replace(/\s+/g, "")}|${m[2].toLowerCase().replace(/\s/g, "-")}`, { number: m[1], unit: m[2] });
+  }
+  return seen.size === 1 ? [...seen.values()][0] : null;
 }
 
 /** The document title from a source's header line ("Tarn sedan | Front brake pad replacement | 5. ..."). */

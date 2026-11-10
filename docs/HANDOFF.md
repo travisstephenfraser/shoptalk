@@ -60,7 +60,8 @@ In rough order. Owner in brackets.
    - **Travis's screenshot comparison:** Playwright saves every screen to
      `web/test-results/screens/<viewport>/` (ignored by git; regenerate with
      `pnpm --dir web build && pnpm --dir web e2e`). Compare them with the mockups in
-     `~/Developer/UID/shoptalk-codex-review/mockups/workbench.html` and `board.html`.
+     `workbench.html` and `board.html` in `~/Developer/UID/shoptalk-codex-review/mockups/`
+     (also at https://shoptalk-mockups.vercel.app).
    - **The paid smoke** (plan Step 4, needs Travis's go-ahead): only the nine enumerated
      `evals/first_signal.jsonl` asks in `web-app.md`, with the command there; record verdicts and
      the actual spend in `web-app.md`.
@@ -145,4 +146,4 @@ grep -n '"status"' prompts/session-catalog-v1.json                          # pe
 | Desktop contract (protocol 2 note at the top) | `docs/poc-contract.md` |
 | Milestone 1 and 2 background | `README.md`, `docs/historical-readme.md`, `docs/design.md` |
 | Build ledger with every ruling (not in Git) | `.superpowers/sdd/2026-11-09-shoptalk-web-app/progress.md` |
-| Codex review packages and mockups | `~/Developer/UID/shoptalk-codex-review/` |
+| Codex review packages and mockups | `~/Developer/UID/shoptalk-codex-review/` (mockups in `mockups/`, also at https://shoptalk-mockups.vercel.app) |

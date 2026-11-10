@@ -3,27 +3,33 @@
   // scratchpad of torques for the job, and keeps the scope the question was asked in. A result that
   // didn't finish is its own plain row, never a number.
   import type { HistoryEntry } from "../lib/session";
-  import { documentTitle, heroValue } from "./answer";
+  import { answerState, documentTitle, heroValue } from "./answer";
 
   let { entries, onOpenBoard }: { entries: HistoryEntry[]; onOpenBoard?: (postId: number) => void } = $props();
 
   type Result = { tone: "error" | "number" | "plain"; text: string; synthetic: boolean };
 
-  // The verdict decides the row; only a confirmed answer (PASS, RERUN_PASS) may lead with a number,
-  // by the same rule as the answer screen's hero. FAIL and QUOTED text is never read for a value.
+  // The answer screen's own state decides the row (answerState), so the two cannot drift; only a
+  // "pass" state may lead with a number, by the same single-value rule as the hero (heroValue).
   function result(e: HistoryEntry): Result {
     const r = e.response;
-    if (r.verdict === "ERROR" || r.cancelled) return { tone: "error", text: "Didn't finish", synthetic: false };
     const synthetic = r.sources.some((s) => s.synthetic);
-    switch (r.verdict) {
-      case "NONE":
+    switch (answerState({ kind: "answer", question: e.question, response: r })) {
+      case "error":
+        return { tone: "error", text: "Didn't finish", synthetic: false };
+      case "none":
+      case "none_board":
         return { tone: "plain", text: "Not in docs", synthetic: false };
-      case "FAIL":
+      case "chooser":
+        return { tone: "plain", text: "Needed a choice", synthetic: false };
+      case "fail":
         return { tone: "plain", text: "Unconfirmed", synthetic };
-      case "QUOTED":
-        return { tone: "plain", text: r.type === "hazard" || r.sources.some((s) => s.type === "hazard") ? "Safety rule" : "Steps", synthetic };
+      case "quoted_hazard":
+        return { tone: "plain", text: "Safety rule", synthetic };
+      case "quoted_steps":
+        return { tone: "plain", text: "Steps", synthetic };
       default: {
-        const hero = heroValue(r.answer);
+        const hero = heroValue(r);
         return hero ? { tone: "number", text: `${hero.number} ${hero.unit}`, synthetic } : { tone: "plain", text: "Answered", synthetic };
       }
     }

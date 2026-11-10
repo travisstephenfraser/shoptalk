@@ -1606,4 +1606,8 @@ class BoardPointerTests(unittest.TestCase):
                 result = self.ask(vehicle="Tarn sedan")
             self.assertEqual(result.verdict, "NONE")
             self.assertIsNone(result.board)
+            self.assertIn("board_unavailable", result.debug.reasons)
         self.assertEqual(len(self.logged()), 3)
+
+    def test_a_working_board_adds_no_unavailable_reason(self):
+        self.assertNotIn("board_unavailable", self.ask().debug.reasons)

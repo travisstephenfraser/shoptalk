@@ -190,7 +190,7 @@ class Pipeline:
             return "Job is not a document in the shop's documents."
         return None
 
-    def _board_pointer(self, text, vehicle, job):
+    def _board_pointer(self, text, vehicle, job, reasons=None):
         """A metadata-only hint at an identical or related board thread; it may go stale.
 
         The request has no system field, so the system is the job document's (as a post's is when
@@ -205,6 +205,8 @@ class Pipeline:
             identical = found is not None
             found = found or self.board.related(text, vehicle)
         except Exception:  # noqa: BLE001 - a hint never breaks the answer
+            if reasons is not None:
+                reasons.append("board_unavailable")
             return None
         if found is None:
             return None
@@ -652,7 +654,7 @@ class Pipeline:
                 and "context_mismatch" not in reasons
                 and not cancel.is_set()
             ):
-                pointer = self._board_pointer(text, vehicle, job)
+                pointer = self._board_pointer(text, vehicle, job, reasons)
             # Shared with service cancellation: once this lock is held, final
             # result and the one metadata row commit before cancel can acknowledge.
             with self.finalization_lock:

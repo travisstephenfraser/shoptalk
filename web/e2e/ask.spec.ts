@@ -13,11 +13,9 @@ import {
 type Check = (page: Page) => Promise<void>;
 
 const definitive: Check = async (page) => {
-  // The hero number shows only when the answer leads with its value (answer.ts heroValue); the
-  // scripted answers, like the fixture's, lead with the verb, so it is checked only when present.
-  if (await page.locator(".st-hero-number").count()) {
-    expect(await style(page, ".st-hero-number", "color")).toBe(await token(page, "--signal-text"));
-  }
+  // A PASS answer with one checked value shows it as the hero (answer.ts heroValue).
+  await expect(page.locator(".st-hero-number")).toBeVisible();
+  expect(await style(page, ".st-hero-number", "color")).toBe(await token(page, "--signal-text"));
   expect(await style(page, ".st-hero-line", "color")).toBe(await token(page, "--ink"));
   expect(await style(page, ".answer .st-source u", "color")).toBe(await token(page, "--link"));
   await expect(page.locator(".st-status")).toHaveCount(0);

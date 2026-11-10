@@ -35,7 +35,7 @@
   const sources = $derived(response?.sources ?? []);
   const first: Source | null = $derived(sources[0] ?? null);
   const synthetic = $derived(sources.some((s) => s.synthetic));
-  const hero = $derived(response ? heroValue(response.answer) : null);
+  const hero = $derived(response ? heroValue(response) : null);
   // The scope the request ran with (the response echoes it) and the cited source's own vehicle.
   const scope = $derived(response ? (response.vehicle ?? null) : question.context.vehicle);
   const sourceVehicle = $derived(

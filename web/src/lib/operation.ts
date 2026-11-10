@@ -110,9 +110,6 @@ export function scriptLine(text: string, lines: readonly string[]): string | nul
   const key = scriptKey(text);
   return key === "" ? null : (lines.find((l) => scriptKey(l) === key) ?? null);
 }
-export function isScripted(text: string, lines: readonly string[]): boolean {
-  return scriptLine(text, lines) !== null;
-}
 
 const IDLE: OperationState = {
   phase: "idle", generation: 0, asking: null, outcome: null, retry: null, busy: false, latched: false, level: 0,
