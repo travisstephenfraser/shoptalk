@@ -1,4 +1,4 @@
-// The app shell's API surface: everything Ask and the board call. Docs (Task 13) adds its routes.
+// The app shell's API surface: everything Ask, the board and Docs call.
 
 import type { Api } from "./lib/api";
 
@@ -8,7 +8,8 @@ export type BoardApi = Pick<
   | "mode" | "script" | "docs" | "roster" | "signin" | "signout" | "createPost" | "posts" | "post" | "answer" | "vote" | "approve"
   | "addNote" | "removeNote" | "transcribe" | "cancel"
 >;
-export type ShellApi = AskApi & BoardApi;
+export type DocsApi = Pick<Api, "docs" | "doc" | "search" | "posts">;
+export type ShellApi = AskApi & BoardApi & DocsApi;
 
 export type Tab = "ask" | "board" | "docs";
 

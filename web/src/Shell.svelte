@@ -6,6 +6,9 @@
   import AskScreen from "./ask/AskScreen.svelte";
   import VehicleChip from "./ask/VehicleChip.svelte";
   import Board from "./board/Board.svelte";
+  import DebugDrawer from "./ask/DebugDrawer.svelte";
+  import Docs from "./docs/Docs.svelte";
+  import { contentWords, type DocsView, type Highlight } from "./docs/docs";
   import { readSeen, unseenCount, type BoardView, type Draft } from "./board/board";
   import { ApiError } from "./lib/api";
   import type { OperationRecorder, SavedQuestion } from "./lib/operation";
@@ -47,6 +50,8 @@
   $effect.pre(() => session.subscribe((v) => (s = v)));
   let tab = $state<Tab>("ask");
   let view = $state<BoardView>({ kind: "feed" });
+  let docsView = $state<DocsView>({ kind: "home" });
+  let debugOpen = $state(false);
   let returnTab: Tab = "ask";
   let vehicles = $state<string[]>([]);
   let myPosts = $state<Post[]>([]);
@@ -102,11 +107,13 @@
   });
   onDestroy(() => {
     clearInterval(timer);
+    clearTimeout(pressTimer);
     document.removeEventListener("visibilitychange", onVisibility);
   });
 
   function select(t: Tab) {
     if (t === "board" && tab === "board") view = { kind: "feed" };
+    if (t === "docs" && tab === "docs") docsView = { kind: "home" };
     tab = t;
   }
 
@@ -118,6 +125,33 @@
     returnTab = tab;
     tab = "board";
   }
+  // Ask hand-offs into Docs: a source link opens that passage with its citation marked; Browse docs
+  // opens search with the missed question's content words, for the vehicle it was asked in.
+  function openPassage(chunkId: string, highlight?: Highlight) {
+    docsView = { kind: "passage", doc: chunkId.split("#")[0], chunk: chunkId, highlight };
+    tab = "docs";
+  }
+  function browseDocs(q: SavedQuestion) {
+    docsView = { kind: "search", q: contentWords(q.text), vehicle: q.context.vehicle };
+    tab = "docs";
+  }
+  function draftFromDocs(draft: Draft) {
+    view = { kind: "confirm", draft };
+    returnTab = "docs";
+    tab = "board";
+  }
+
+  // Long-press the wordmark for 600 ms to open the team's debug drawer.
+  const LONG_PRESS_MS = 600;
+  let pressTimer: ReturnType<typeof setTimeout> | undefined;
+  function pressStart() {
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => (debugOpen = true), LONG_PRESS_MS);
+  }
+  function pressEnd() {
+    clearTimeout(pressTimer);
+  }
+  const lastResponse = $derived(s.history[0]?.response ?? null);
   function openBoard(postId: number) {
     view = { kind: "thread", id: postId };
     tab = "board";
@@ -137,7 +171,14 @@
 
 <div class="app">
   <header class="head">
-    <span class="wordmark">ShopTalk</span>
+    <span
+      class="wordmark"
+      role="presentation"
+      onpointerdown={pressStart}
+      onpointerup={pressEnd}
+      onpointerleave={pressEnd}
+      onpointercancel={pressEnd}
+      oncontextmenu={(e) => e.preventDefault()}>ShopTalk</span>
     <div class="right">
       {#if s.employee}
         <button type="button" class="switch" title="Signed in as {s.employee.name}" onclick={switchPerson}>Switch person</button>
@@ -163,6 +204,8 @@
       {uuid}
       onPostToBoard={postToBoard}
       onOpenBoard={openBoard}
+      onOpenPassage={openPassage}
+      onBrowseDocs={browseDocs}
     />
   </div>
   {#if tab === "board"}
@@ -192,15 +235,26 @@
     </main>
   {:else if tab === "docs"}
     <main class="screen pad">
-      <p class="soon">Docs: browsing the shop's documents by system arrives in the next build.</p>
+      <Docs
+        {api}
+        {session}
+        view={docsView}
+        onView={(v) => (docsView = v)}
+        onGoAsk={() => (tab = "ask")}
+        onPostToBoard={draftFromDocs}
+        onOpenBoard={openBoard}
+      />
     </main>
+  {/if}
+  {#if debugOpen}
+    <DebugDrawer response={lastResponse} onClose={() => (debugOpen = false)} />
   {/if}
 </div>
 
 <style>
   .app { display: flex; flex-direction: column; min-height: 100dvh; max-width: 480px; margin: 0 auto; background: var(--ground); }
   .head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-4) var(--space-2); }
-  .wordmark { font: 800 15px/1 var(--font-sans); color: var(--ink); user-select: none; }
+  .wordmark { font: 800 15px/1 var(--font-sans); color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
   .right { display: flex; align-items: center; gap: var(--space-2); }
   .switch { background: none; border: 0; padding: 0 4px; min-height: var(--size-touch); font: 600 11px/1.2 var(--font-sans); color: var(--ink-muted); cursor: pointer; }
   .st-tabs { margin: 0 var(--space-3); }
@@ -210,5 +264,4 @@
   .screen { flex: 1; display: flex; flex-direction: column; }
   .screen[hidden] { display: none; }
   .pad { padding: var(--space-3) var(--space-4) 0; }
-  .soon { margin: 0; font: 400 13px/1.4 var(--font-sans); color: var(--ink-faint); }
 </style>

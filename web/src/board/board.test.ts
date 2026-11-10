@@ -12,7 +12,7 @@ import { SEEN_KEY, markSeen, noteTargets, readSeen, sortAnswers, unseenCount } f
 import { ApiError } from "../lib/api";
 import { createSession, EMPLOYEE_KEY } from "../lib/session";
 import type {
-  Answer, ApproveResponse, AskRequest, AskResponse, DocSummary, Employee, Note, NoteRequest, Post, PostRequest, RosterResponse,
+  Answer, ApproveResponse, AskRequest, AskResponse, DocDetail, DocSummary, SearchResponse, Employee, Note, NoteRequest, Post, PostRequest, RosterResponse,
   ScriptResponse, Thread,
   WebTranscriptionResponse,
 } from "../lib/types";
@@ -87,6 +87,8 @@ function fakeApi(o: { mode?: "team" | "session"; thread?: Thread; posts?: Post[]
     vehicles: vi.fn(async () => fx<{ vehicles: string[] }>("vehicles")),
     vocabulary: vi.fn(async () => fx<{ parts: string[] }>("vocabulary")),
     docs: vi.fn(async () => ({ documents: DOCS })),
+    doc: vi.fn(async (_id: string) => fx<DocDetail>("doc")),
+    search: vi.fn(async (_q: string, _v?: string) => fx<SearchResponse>("search")),
     signin: vi.fn(async (id: string) => {
       if (id === JORDAN.id) return JORDAN;
       if (id === DANA.id) return DANA;

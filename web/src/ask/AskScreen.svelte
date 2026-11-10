@@ -3,8 +3,10 @@
   import type { Api } from "../lib/api";
   import { Operation, type InputMode, type OperationRecorder, type SavedQuestion } from "../lib/operation";
   import type { Session } from "../lib/session";
+  import type { Highlight } from "../docs/docs";
   import type { AskResponse, Mode } from "../lib/types";
   import AnswerView from "./AnswerView.svelte";
+  import HistoryList from "./HistoryList.svelte";
   import InputModeSwitch from "./InputModeSwitch.svelte";
   import PushToTalk from "./PushToTalk.svelte";
   import TooLoud from "./TooLoud.svelte";
@@ -34,7 +36,8 @@
     onPostToBoard?: (q: SavedQuestion, response: AskResponse) => void;
     onBrowseDocs?: (q: SavedQuestion) => void;
     onOpenBoard?: (postId: number) => void;
-    onOpenPassage?: (chunkId: string) => void;
+    /** A source link or candidate: the chunk, and the citations to mark when the answer carries them. */
+    onOpenPassage?: (chunkId: string, highlight?: Highlight) => void;
   } = $props();
 
   // The session object is fixed for the screen's lifetime; its state is followed by subscription.
@@ -45,6 +48,7 @@
   let parts = $state<string[]>([]);
   let lines = $state<string[]>([]);
   let draft = $state("");
+  let showHistory = $state(false);
 
   const ANSWERED = new Set(["PASS", "RERUN_PASS", "QUOTED"]);
   const op = new Operation({
@@ -121,6 +125,14 @@
     session.setMode(m);
   }
 
+  // A source link opens the passage with this answer's citations, so the cited span can be marked.
+  function openPassage(chunkId: string) {
+    const r = o.outcome?.kind === "answer" ? o.outcome.response : null;
+    const src = r?.sources.find((x) => x.chunk_id === chunkId);
+    const cites = r?.citations.filter((c) => c.source_id === chunkId) ?? [];
+    onOpenPassage?.(chunkId, src && cites.length ? { offset: src.citation_offset, citations: cites } : undefined);
+  }
+
   function send() {
     op.ask(draft);
     if (op.get().phase === "asking") draft = "";
@@ -155,12 +167,21 @@
 </script>
 
 <div class="ask">
-  {#if pilot}
-    <p class="pilot">{pilot === "session" ? "Pilot session · scripted" : "Team mode"}</p>
-  {/if}
+  <div class="top">
+    {#if pilot}
+      <p class="pilot">{pilot === "session" ? "Pilot session · scripted" : "Team mode"}</p>
+    {/if}
+    {#if s.history.length > 0}
+      <button type="button" class="hist" aria-pressed={showHistory} onclick={() => (showHistory = !showHistory)}>
+        {showHistory ? "Back to Ask" : `History · ${s.history.length}`}
+      </button>
+    {/if}
+  </div>
 
   <main class="body" aria-live="polite">
-    {#if loadFailed}
+    {#if showHistory}
+      <HistoryList entries={s.history} {onOpenBoard} />
+    {:else if loadFailed}
       <TooLoud tone="outage" title="Couldn't reach ShopTalk on this computer." body="Check that it's running, then try again." onRetry={load} />
     {:else if o.phase === "requesting"}
       <p class="prompt">Opening the microphone…</p>
@@ -179,7 +200,7 @@
         onAskAgain={() => op.retry()}
         onReask={reask}
         onChooseLine={() => setMode("type")}
-        {onOpenPassage}
+        onOpenPassage={openPassage}
         {onPostToBoard}
         {onBrowseDocs}
         {onOpenBoard}
@@ -253,6 +274,8 @@
 
 <style>
   .ask { display: flex; flex-direction: column; flex: 1; background: var(--ground); }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding-right: var(--space-4); }
+  .hist { margin-left: auto; background: none; border: 0; padding: 0 4px; min-height: var(--size-touch); font: 600 11px/1.2 var(--font-sans); color: var(--link); cursor: pointer; }
   .pilot { margin: 0; padding: var(--space-2) var(--space-4) 0; font: 700 10px/1.3 var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); }
   .body { flex: 1; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); overflow-y: auto; }
   .body p { margin: 0; }

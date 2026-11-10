@@ -1,0 +1,160 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
+import { tick } from "svelte";
+import HistoryList from "./HistoryList.svelte";
+import DebugDrawer from "./DebugDrawer.svelte";
+import Shell from "../Shell.svelte";
+import { createSession } from "../lib/session";
+import type { SavedQuestion } from "../lib/operation";
+import type { ShellApi } from "../shell";
+import type { AskResponse, DebugInfo } from "../lib/types";
+
+const FIXTURES = import.meta.glob("../../../tests/fixtures/web/*.json", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const fx = <T>(name: string): T => JSON.parse(FIXTURES[`../../../tests/fixtures/web/${name}.json`]);
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+async function flush() {
+  for (let i = 0; i < 12; i++) {
+    await Promise.resolve();
+    await tick();
+  }
+}
+const text = (el: Element | null) => el?.textContent ?? "";
+
+const PASS = fx<AskResponse>("ask-pass");
+const q = (t: string, vehicle: string | null, job: string | null = null): SavedQuestion => ({ text: t, context: { vehicle, job, mode: "type" } });
+
+describe("history", () => {
+  it("history_keeps_saved_context: the scope each question was asked in, newest first", () => {
+    const session = createSession(null);
+    session.setVehicle("Tarn sedan");
+    session.addHistory(q("front caliper bolts", "Tarn sedan", "front-brake-pads"), PASS);
+    session.setVehicle("Larch pickup"); // the session moves on
+    session.addHistory(q("larch oil drain plug", "Larch pickup"), { ...PASS, request_id: "r2", answer: "Tighten the plug to 20 ft-lb.", sources: [] });
+    const { container } = render(HistoryList, { props: { entries: session.get().history } });
+    const rows = [...container.querySelectorAll(".st-history")];
+    expect(rows.length).toBe(2);
+    expect(text(rows[0])).toContain("larch oil drain plug");
+    expect(text(rows[0])).toContain("Larch pickup");
+    expect(text(rows[1])).toContain("front caliper bolts");
+    expect(text(rows[1])).toContain("Tarn sedan");
+    expect(text(rows[1])).not.toContain("Larch pickup");
+    expect(text(rows[1])).toContain("Front brake pad replacement"); // the job it was asked about
+    // each row leads with the number
+    expect(text(rows[1].querySelector(".st-history-a"))).toContain("79");
+    expect(text(rows[1].querySelector(".st-history-a"))).toContain("ft-lb");
+  });
+
+  it("synthetic values carry the Invented test value label", () => {
+    const session = createSession(null);
+    session.addHistory(q("front caliper bolts", "Tarn sedan"), PASS);
+    const { container } = render(HistoryList, { props: { entries: session.get().history } });
+    expect(text(container)).toContain("Invented test value");
+  });
+
+  it("Open on board for an entry that was posted; none for one that was not", async () => {
+    const session = createSession(null);
+    session.addHistory(q("a", "Tarn sedan"), { ...PASS, request_id: "r-a" });
+    session.addHistory(q("b", "Tarn sedan"), { ...PASS, request_id: "r-b" });
+    session.markPosted("r-a", { post_id: 7, severity: "high", status: "open", identical: true });
+    const onOpenBoard = vi.fn();
+    const { container } = render(HistoryList, { props: { entries: session.get().history, onOpenBoard } });
+    const rows = [...container.querySelectorAll(".st-history")];
+    expect(screen.getAllByText("Open on board").length).toBe(1);
+    expect(rows[1].textContent).toContain("Open on board");
+    await fireEvent.click(screen.getByText("Open on board"));
+    expect(onOpenBoard).toHaveBeenCalledWith(7);
+  });
+
+  it("an error result is its own row style, not a number", () => {
+    const session = createSession(null);
+    session.addHistory(q("front caliper bolts", "Tarn sedan"), {
+      ...PASS, verdict: "ERROR", answer: "", sources: [], citations: [], error: { code: "internal_error", message: "x" },
+    });
+    session.addHistory(q("cancelled one", "Tarn sedan"), { ...PASS, request_id: "r3", cancelled: true, answer: "", sources: [] });
+    const { container } = render(HistoryList, { props: { entries: session.get().history } });
+    const rows = [...container.querySelectorAll(".st-history")];
+    for (const row of rows) {
+      expect(text(row.querySelector(".st-history-a"))).toBe("Didn't finish");
+      expect(row.classList.contains("is-error")).toBe(true);
+    }
+    expect(text(container)).not.toContain("Invented test value");
+  });
+
+  it("is empty-state safe", () => {
+    const { container } = render(HistoryList, { props: { entries: [] } });
+    expect(text(container)).toContain("No questions yet");
+  });
+});
+
+describe("debug drawer", () => {
+  const DEBUG = PASS.debug as DebugInfo;
+
+  it("shows verdict, severity, pick, probabilities, shortlist, timings, costs and hashes", () => {
+    const { container } = render(DebugDrawer, { props: { response: { ...PASS, severity: "medium" }, onClose: () => {} } });
+    const t = text(container);
+    expect(t).toContain("PASS");
+    expect(t).toContain("medium");
+    expect(t).toContain("front-brake-pads#6");
+    expect(t).toContain("pick.type");
+    expect(t).toContain("12"); // shortlist
+    expect(t).toContain("generate");
+    expect(t).toContain("$0.0040");
+    expect(t).toContain(DEBUG.prompt_hash);
+    expect(t).toContain(DEBUG.config_hash);
+    expect(t).toContain(DEBUG.corpus_hash);
+  });
+
+  it("debug_unknown_cost: unknown is not $0", () => {
+    const debug: DebugInfo = {
+      ...DEBUG,
+      costs: [{ stage: "pick", cost_usd: 0 }, { stage: "generate", cost_usd: null }],
+      total_cost_usd: null,
+    };
+    const { container } = render(DebugDrawer, { props: { response: { ...PASS, debug }, onClose: () => {} } });
+    const rows = [...container.querySelectorAll(".cost")];
+    const byStage = (s: string) => text(rows.find((r) => text(r).includes(s))!);
+    expect(byStage("pick")).toContain("$0.0000");
+    expect(byStage("pick")).not.toContain("unknown");
+    expect(byStage("generate")).toContain("unknown");
+    expect(byStage("generate")).not.toContain("$");
+    expect(byStage("total")).toContain("unknown");
+  });
+
+  it("says so when the answer carries no debug data, and closes", async () => {
+    const onClose = vi.fn();
+    const { container } = render(DebugDrawer, { props: { response: { ...PASS, debug: null }, onClose } });
+    expect(text(container)).toContain("No debug data");
+    await fireEvent.click(screen.getByText("Close"));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("opens on a 600 ms long-press of the wordmark, not on a short one", async () => {
+    vi.useFakeTimers();
+    const session = createSession(null);
+    const api = {
+      mode: vi.fn(async () => ({ mode: "team" as const })), vehicles: vi.fn(async () => ({ vehicles: [] })),
+      vocabulary: vi.fn(async () => ({ parts: [] })), script: vi.fn(async () => fx("script")),
+      docs: vi.fn(async () => ({ documents: [] })), posts: vi.fn(async () => ({ posts: [] })),
+      signin: vi.fn(), signout: vi.fn(), ask: vi.fn(), transcribe: vi.fn(), cancel: vi.fn(),
+    };
+    const recorder = { start: vi.fn(async () => {}), stop: vi.fn(async () => new Blob()), discard: vi.fn() };
+    render(Shell, { props: { api: api as unknown as ShellApi, recorder, session, pollMs: 1e9 } });
+    await vi.advanceTimersByTimeAsync(0);
+    const mark = screen.getByText("ShopTalk");
+    await fireEvent.pointerDown(mark);
+    await vi.advanceTimersByTimeAsync(300);
+    await fireEvent.pointerUp(mark);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(screen.queryByRole("dialog", { name: "Debug" })).toBeNull();
+    await fireEvent.pointerDown(mark);
+    await vi.advanceTimersByTimeAsync(599);
+    expect(screen.queryByRole("dialog", { name: "Debug" })).toBeNull();
+    await vi.advanceTimersByTimeAsync(2);
+    expect(screen.getByRole("dialog", { name: "Debug" })).toBeTruthy();
+  });
+});
