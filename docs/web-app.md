@@ -82,8 +82,8 @@ one envelope: `{"error": {"code", "message", "detail"?}}`.
 | `POST /api/cancel` | `CancelResponse` | |
 | `GET /api/roster` | `{"roster": [Employee]}` | the fictional roster, both modes, for the sign-in list |
 | `POST /api/signin` | `Employee` | 401 for an ID not on the roster |
-| `POST /api/board/posts` | `Post` | severity is the server's (one Jev severity call on the exact text); idempotent per author and key; 409 `busy` while an ask or transcription runs |
-| `POST /api/board/tips` | `Post` | team mode only (session mode: 422 `not_in_script`); `{text, vehicle?, job?, system?, idempotency_key}`. Makes **no provider call**: the post is stored `kind = "tip"`, `severity = "high"`, `severity_classified = false`, with the author's own text as its first answer, in one transaction. Idempotent per author and key; the same key with a different kind, text or scope is 409 `invalid_input` |
+| `POST /api/board/posts` | `Post` | severity is the server's (one Jev severity call on the exact text); idempotent per author and key; the same key with a different kind, text or scope is 409 `invalid_input` "This draft key was used for another draft."; 409 `busy` while an ask or transcription runs |
+| `POST /api/board/tips` | `Post` | team mode only (session mode: 422 `not_in_script`); `{text, vehicle?, job?, system?, idempotency_key}`. Makes **no provider call**: the post is stored `kind = "tip"`, `severity = "high"`, `severity_classified = false`, with the author's own text as its first answer, in one transaction. Idempotent per author and key; the same key with a different kind, text or scope is 409 `invalid_input` "This draft key was used for another draft." |
 | `GET /api/board/posts?status=&author_id=&vehicle=&system=` | `PostsResponse` | status: open (no answers), answered (answers, none approved), approved |
 | `GET /api/board/posts/{id}` | `Thread` | the post, its answers (approved first), its approval and its notes |
 | `POST /api/board/posts/{id}/answers` | `Answer` | |
