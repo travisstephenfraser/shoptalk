@@ -13,7 +13,7 @@ import { ApiError, createApi } from "../lib/api";
 import { createSession, EMPLOYEE_KEY } from "../lib/session";
 import type {
   Answer, ApproveResponse, AskRequest, AskResponse, DocDetail, DocSummary, SearchResponse, Employee, Note, NoteRequest, Post, PostRequest, RosterResponse,
-  ScriptResponse, Thread,
+  ScriptResponse, Thread, TipRequest,
   WebTranscriptionResponse,
 } from "../lib/types";
 
@@ -64,6 +64,7 @@ const DOCS = fx<{ documents: DocSummary[] }>("docs").documents;
 const SCRIPT = fx<ScriptResponse>("script");
 const THREAD = fx<Thread>("thread");
 const POST = fx<Post>("post");
+const TIP = fx<Post>("tip");
 const NOTE = fx<Note>("note");
 const NOW = Date.parse("2026-11-10T05:15:00+00:00");
 const ROSTER = fx<RosterResponse>("roster");
@@ -82,6 +83,7 @@ const heard = (t: string): WebTranscriptionResponse => ({ request_id: "t", heard
 
 function fakeApi(o: { mode?: "team" | "session"; thread?: Thread; posts?: Post[] } = {}) {
   const creates: { req: PostRequest; d: Deferred<Post> }[] = [];
+  const tips: { req: TipRequest; d: Deferred<Post> }[] = [];
   const transcribes: Deferred<WebTranscriptionResponse>[] = [];
   const asks: { req: AskRequest; d: Deferred<AskResponse> }[] = [];
   let thread = o.thread ?? THREAD;
@@ -106,6 +108,11 @@ function fakeApi(o: { mode?: "team" | "session"; thread?: Thread; posts?: Post[]
       creates.push({ req, d });
       return d.promise;
     }),
+    createTip: vi.fn((req: TipRequest) => {
+      const d = deferred<Post>();
+      tips.push({ req, d });
+      return d.promise;
+    }),
     posts: vi.fn(async () => ({ posts: o.posts ?? [POST] })),
     contacts: vi.fn(async () => ({ contacts: [], synthetic: true as const })),
     post: vi.fn(async (_id: number) => thread),
@@ -126,7 +133,7 @@ function fakeApi(o: { mode?: "team" | "session"; thread?: Thread; posts?: Post[]
       return d.promise;
     }),
   };
-  return { api, creates, transcribes, asks, setThread: (t: Thread) => (thread = t) };
+  return { api, creates, tips, transcribes, asks, setThread: (t: Thread) => (thread = t) };
 }
 type Fake = ReturnType<typeof fakeApi>;
 
@@ -629,7 +636,7 @@ describe("thread", () => {
     const storage = memStorage();
     const t = threadView(fakeApi(), { storage });
     await flush();
-    expect(readSeen(storage)).toEqual({ "1": THREAD.latest_answer_at });
+    expect(readSeen(storage)).toEqual({ "1": THREAD.latest_reply_at });
     expect(t.onSeen).toHaveBeenCalled();
     cleanup();
     const other = memStorage();
@@ -844,10 +851,10 @@ describe("sign-in", () => {
 describe("badge", () => {
   it("badge_counts_unseen_answers", () => {
     const posts = [
-      p({ id: 1, latest_answer_at: "2026-11-10T05:10:00+00:00" }), // seen at 05:05, newer since: counts
-      p({ id: 2, latest_answer_at: "2026-11-10T05:05:00+00:00" }), // seen exactly: no
-      p({ id: 3, latest_answer_at: "2026-11-10T05:01:00+00:00" }), // never viewed: counts
-      p({ id: 4, latest_answer_at: null, answer_count: 0 }), // no answers: no
+      p({ id: 1, latest_answer_at: "2026-11-10T05:10:00+00:00", latest_reply_at: "2026-11-10T05:10:00+00:00" }), // seen at 05:05, newer since: counts
+      p({ id: 2, latest_answer_at: "2026-11-10T05:05:00+00:00", latest_reply_at: "2026-11-10T05:05:00+00:00" }), // seen exactly: no
+      p({ id: 3, latest_answer_at: "2026-11-10T05:01:00+00:00", latest_reply_at: "2026-11-10T05:01:00+00:00" }), // never viewed: counts
+      p({ id: 4, latest_answer_at: null, latest_reply_at: null, answer_count: 0 }), // no answers: no
     ];
     const storage = memStorage();
     markSeen(storage, 1, "2026-11-10T05:05:00+00:00");
@@ -1277,13 +1284,13 @@ describe("app shell", () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const storage = memStorage();
     markSeen(storage, 1, "2026-11-10T05:05:00+00:00");
-    const posts = [p({ id: 1, latest_answer_at: "2026-11-10T05:05:00+00:00" })];
-    const f = fakeApi({ posts, thread: { ...THREAD, latest_answer_at: "2026-11-10T05:12:00+00:00" } });
+    const posts = [p({ id: 1, latest_answer_at: "2026-11-10T05:05:00+00:00", latest_reply_at: "2026-11-10T05:05:00+00:00" })];
+    const f = fakeApi({ posts, thread: { ...THREAD, latest_answer_at: "2026-11-10T05:12:00+00:00", latest_reply_at: "2026-11-10T05:12:00+00:00" } });
     const s = shell(f, { storage, signedIn: JORDAN });
     await flush();
     expect(f.api.posts).toHaveBeenCalledWith({ author_id: "4417" });
     expect(s.el.querySelector(".st-badge")).toBeNull();
-    posts[0] = p({ id: 1, latest_answer_at: "2026-11-10T05:12:00+00:00" });
+    posts[0] = p({ id: 1, latest_answer_at: "2026-11-10T05:12:00+00:00", latest_reply_at: "2026-11-10T05:12:00+00:00" });
     const calls = f.api.posts.mock.calls.length;
     vi.advanceTimersByTime(30_000);
     await flush();
@@ -1301,5 +1308,372 @@ describe("app shell", () => {
     await fireEvent.click(screen.getByText(POST.question));
     await flush();
     expect(s.el.querySelector(".st-badge")).toBeNull();
+  });
+});
+
+// --- tips -------------------------------------------------------------------------------
+
+const TIP_HEADING = "Record a tip";
+const TIP_HELPER = "Say what you'd tell a new hire. A lead checks it before it goes in the docs.";
+const TIP_SAVED = "Tip saved · a lead checks it before it goes in the docs";
+const tipField = () => screen.getByRole("textbox", { name: "Tip" }) as HTMLTextAreaElement;
+const saveTip = () => screen.getByRole("button", { name: "Save tip" }) as HTMLButtonElement;
+/** The saved tip as the server returns it: what was sent, as a tip with its author's own answer. */
+const tipEcho = (req: TipRequest, over: Partial<Post> = {}): Post => ({
+  ...TIP, question: req.text, vehicle: req.vehicle ?? null, job: req.job ?? null, ...over,
+});
+
+function tipConfirm(f: Fake, o: { clock?: { t: number }; vehicle?: string | null; job?: string | null } = {}) {
+  let n = 0;
+  const clock = o.clock ?? { t: 0 };
+  const handlers = { onCancel: vi.fn(), onPosted: vi.fn(), onCommitted: vi.fn(), onSignedOut: vi.fn() };
+  const recorder = fakeRecorder();
+  const r = render(ConfirmPost, {
+    props: {
+      api: f.api, recorder, employee: JORDAN, docs: DOCS,
+      draft: { kind: "tip", question: "", vehicle: o.vehicle === undefined ? "Tarn sedan" : o.vehicle, job: o.job === undefined ? "rear-brake-pads" : o.job },
+      pilot: "team", lines: SCRIPT.board_questions,
+      uuid: () => `tip-key-${++n}`, now: () => clock.t, ...handlers,
+    },
+  });
+  return { ...r, ...handlers, clock, recorder, el: r.container };
+}
+
+/** From the signed-in Board feed: Record a tip. */
+async function recordTip() {
+  await fireEvent.click(tab(/Board/));
+  await flush();
+  await fireEvent.click(screen.getByRole("button", { name: "Record a tip" }));
+  await flush();
+}
+
+describe("tips", () => {
+  it("Record a tip from the feed saves a typed tip with the session's scope and no Ask origin", async () => {
+    const f = fakeApi();
+    const s = shell(f, { signedIn: JORDAN });
+    await flush();
+    s.session.setVehicle("Tarn sedan");
+    s.session.setJob("rear-brake-pads", "Tarn sedan");
+    await recordTip();
+    expect(screen.getByRole("heading", { name: TIP_HEADING })).toBeTruthy();
+    expect(text(s.el)).toContain(TIP_HELPER);
+    expect(text(s.el)).not.toMatch(/Post to board|Your question/);
+    expect(tipField().value).toBe("");
+    expect(saveTip().disabled).toBe(true); // empty
+    expect(screen.getByRole("button", { name: "Remove Tarn sedan" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove Rear brake pad replacement" })).toBeTruthy();
+    const row = saveTip().closest(".st-actions")!;
+    expect([...row.querySelectorAll("button")].map((b) => text(b).trim())).toEqual(["Cancel", "Save tip"]);
+    await fireEvent.input(tipField(), { target: { value: "Back the rear slide pins out by hand first." } });
+    await fireEvent.click(saveTip());
+    await flush();
+    expect(f.tips.length).toBe(1);
+    expect(f.tips[0].req).toEqual({
+      text: "Back the rear slide pins out by hand first.", vehicle: "Tarn sedan", job: "rear-brake-pads", idempotency_key: expect.any(String),
+    });
+    expect(f.api.createPost).not.toHaveBeenCalled();
+    expect(f.api.ask).not.toHaveBeenCalled();
+    f.tips[0].d.resolve(tipEcho(f.tips[0].req));
+    await flush();
+    expect(text(s.el)).toContain(TIP_SAVED);
+    expect(text(s.el)).not.toContain("Posted to the board");
+
+    // A job whose document is for every vehicle carries no vehicle; no job keeps the session's vehicle.
+    s.session.setJob("shop-safety", "all vehicles");
+    await fireEvent.click(tab(/Board/));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Record a tip" }));
+    await flush();
+    expect(screen.queryByRole("button", { name: "Remove Tarn sedan" })).toBeNull();
+    await fireEvent.input(tipField(), { target: { value: "Glasses on before the grinder." } });
+    await fireEvent.click(saveTip());
+    await flush();
+    expect(f.tips[1].req).toMatchObject({ vehicle: null, job: "shop-safety" });
+    f.tips[1].d.resolve(tipEcho(f.tips[1].req));
+    await flush();
+    s.session.clearJob();
+    await fireEvent.click(tab(/Board/));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Record a tip" }));
+    await flush();
+    await fireEvent.input(tipField(), { target: { value: "Label the bolts as they come off." } });
+    await fireEvent.click(saveTip());
+    await flush();
+    expect(f.tips[2].req).toMatchObject({ vehicle: "Tarn sedan", job: null });
+  });
+
+  it("a dictated tip lands in the field and nothing is sent until Save tip", async () => {
+    const f = fakeApi();
+    const c = tipConfirm(f);
+    await flush();
+    await hold("Hold to say your tip", c.clock);
+    expect(f.transcribes.length).toBe(1);
+    f.transcribes[0].resolve(heard("crack the bleeder before you push the piston back"));
+    await flush();
+    expect(tipField().value).toBe("crack the bleeder before you push the piston back");
+    expect(f.api.createTip).not.toHaveBeenCalled();
+    expect(f.api.ask).not.toHaveBeenCalled();
+    await fireEvent.click(saveTip());
+    await flush();
+    expect(f.tips[0].req).toMatchObject({ text: "crack the bleeder before you push the piston back", vehicle: "Tarn sedan", job: "rear-brake-pads" });
+  });
+
+  it("a no-speech tip dictation keeps a non-empty field and shows the too-loud prompt", async () => {
+    const f = fakeApi();
+    const c = tipConfirm(f);
+    await flush();
+    await fireEvent.input(tipField(), { target: { value: "Use the long socket on the" } });
+    await hold("Hold to say your tip", c.clock);
+    f.transcribes[0].resolve({ request_id: "t", heard: "", no_speech: true, timings_ms: {} });
+    await flush();
+    expect(tipField().value).toBe("Use the long socket on the");
+    expect(text(c.el)).toContain("It's loud in here.");
+    expect(saveTip().disabled).toBe(false);
+    expect(f.api.createTip).not.toHaveBeenCalled();
+  });
+
+  it("Save tip is disabled while dictating", async () => {
+    const f = fakeApi();
+    const c = tipConfirm(f);
+    await flush();
+    await fireEvent.input(tipField(), { target: { value: "Something typed first" } });
+    const mic = screen.getByRole("button", { name: "Hold to say your tip" });
+    await fireEvent.pointerDown(mic);
+    await flush();
+    expect(saveTip().disabled).toBe(true); // recording
+    c.clock.t += 800;
+    await fireEvent.pointerUp(mic);
+    await fireEvent.lostPointerCapture(mic);
+    await flush();
+    expect(saveTip().disabled).toBe(true); // transcribing
+    await fireEvent.click(saveTip());
+    expect(f.api.createTip).not.toHaveBeenCalled();
+    f.transcribes[0].resolve(heard("Something said instead"));
+    await flush();
+    expect(saveTip().disabled).toBe(false);
+  });
+
+  it("a tip that saves after Switch person never signs the new person out or takes over the view", async () => {
+    const f = fakeApi();
+    const s = shell(f, { signedIn: JORDAN });
+    await flush();
+    await recordTip();
+    await fireEvent.input(tipField(), { target: { value: "Jordan's tip" } });
+    await fireEvent.click(saveTip());
+    await flush();
+    await signInAs(DANA, true);
+    f.tips[0].d.resolve(tipEcho(f.tips[0].req));
+    await flush();
+    expect(s.session.get().employee).toEqual(DANA);
+    expect(text(s.el)).not.toContain(TIP_SAVED);
+    expect(screen.getByRole("group", { name: "Filters" })).toBeTruthy();
+    // Dana's own unsent tip is not touched by Jordan's late save either.
+    await fireEvent.click(screen.getByRole("button", { name: "Record a tip" }));
+    await flush();
+    await fireEvent.input(tipField(), { target: { value: "Dana's tip" } });
+    await fireEvent.click(saveTip());
+    await flush();
+    await signInAs(JORDAN, true);
+    f.tips[1].d.reject(new ApiError("unauthorized", "Sign in as a person on the roster.", 401));
+    await flush();
+    expect(s.session.get().employee).toEqual(JORDAN);
+    expect(screen.getByRole("button", { name: "Switch person" }).getAttribute("title")).toBe("Signed in as Jordan R.");
+    expect(screen.getByRole("group", { name: "Filters" })).toBeTruthy();
+  });
+
+  it("Posted for a tip offers View tip, which opens the thread", async () => {
+    const f = fakeApi({ thread: { ...THREAD, ...TIP, answers: [{ ...THREAD.answers[0], author: TIP.author, text: TIP.question, approved: false }], approval: null, notes: [] } });
+    const s = shell(f, { signedIn: JORDAN });
+    await flush();
+    await recordTip();
+    await fireEvent.input(tipField(), { target: { value: TIP.question } });
+    await fireEvent.click(saveTip());
+    await flush();
+    f.tips[0].d.resolve(TIP);
+    await flush();
+    expect(text(s.el)).toContain(TIP_SAVED);
+    expect(text(s.el)).toContain(TIP.question);
+    expect(text(s.el)).not.toMatch(/Severity|couldn't rate/i); // a tip has no severity call
+    const row = s.el.querySelector(".posted .st-actions")!;
+    expect([...row.querySelectorAll("button")].map((b) => text(b).trim())).toEqual(["View tip", "Back to job"]);
+    await fireEvent.click(screen.getByRole("button", { name: "View tip" }));
+    await flush();
+    expect(f.api.post).toHaveBeenLastCalledWith(TIP.id);
+    expect(screen.getByRole("heading", { name: TIP.question })).toBeTruthy();
+  });
+
+  it("Cancel on a tip returns to the feed", async () => {
+    const f = fakeApi();
+    shell(f, { signedIn: JORDAN });
+    await flush();
+    await recordTip();
+    await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await flush();
+    expect(tab(/Board/).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("group", { name: "Filters" })).toBeTruthy();
+    // From a job's page in Docs too: Cancel lands on the Board feed, not back in Docs.
+    await fireEvent.click(tab(/Docs/));
+    await flush();
+    await fireEvent.click(screen.getByText("Brakes"));
+    await flush();
+    await fireEvent.click(screen.getByText("Rear brake pad replacement"));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Record a tip for this job" }));
+    await flush();
+    expect(tab(/Board/).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("heading", { name: TIP_HEADING })).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "‹ Cancel" }));
+    await flush();
+    expect(tab(/Board/).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("group", { name: "Filters" })).toBeTruthy();
+    expect(f.api.createTip).not.toHaveBeenCalled();
+  });
+
+  it("a typed tip survives a tab change and returns; Cancel and Switch person clear it", async () => {
+    const f = fakeApi();
+    const s = shell(f, { signedIn: JORDAN });
+    await flush();
+    s.session.setVehicle("Tarn sedan");
+    await recordTip();
+    await fireEvent.input(tipField(), { target: { value: "Half a tip about the slide" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Remove Tarn sedan" }));
+    await fireEvent.click(tab(/Ask/));
+    await flush();
+    await fireEvent.click(tab(/Docs/));
+    await flush();
+    await fireEvent.click(tab(/Board/));
+    await flush();
+    expect(tipField().value).toBe("Half a tip about the slide");
+    expect(screen.queryByRole("button", { name: "Remove Tarn sedan" })).toBeNull(); // the removed tag stays removed
+    // Cancel clears it.
+    await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Record a tip" }));
+    await flush();
+    expect(tipField().value).toBe("");
+    // Save clears it.
+    await fireEvent.input(tipField(), { target: { value: "A saved tip" } });
+    await fireEvent.click(saveTip());
+    await flush();
+    f.tips[0].d.resolve(tipEcho(f.tips[0].req));
+    await flush();
+    await fireEvent.click(tab(/Board/));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Record a tip" }));
+    await flush();
+    expect(tipField().value).toBe("");
+    // Switch person clears it.
+    await fireEvent.input(tipField(), { target: { value: "Jordan's unsent tip" } });
+    await signInAs(JORDAN, true);
+    await fireEvent.click(screen.getByRole("button", { name: "Record a tip" }));
+    await flush();
+    expect(tipField().value).toBe("");
+    expect(f.tips.length).toBe(1);
+  });
+
+  it("a tip saved while the Board tab is closed shows as saved on return, so it can't be saved twice", async () => {
+    const f = fakeApi();
+    const s = shell(f, { signedIn: JORDAN });
+    await flush();
+    await recordTip();
+    await fireEvent.input(tipField(), { target: { value: "Saved off screen" } });
+    await fireEvent.click(saveTip());
+    await flush();
+    await fireEvent.click(tab(/Ask/));
+    await flush();
+    f.tips[0].d.resolve(tipEcho(f.tips[0].req));
+    await flush();
+    await fireEvent.click(tab(/Board/));
+    await flush();
+    expect(text(s.el)).toContain(TIP_SAVED);
+    expect(screen.queryByRole("button", { name: "Save tip" })).toBeNull();
+    expect(f.tips.length).toBe(1);
+  });
+
+  it("a tip shows the Tip tag in the feed and thread, and a lead can approve it", async () => {
+    const f = fakeApi({ posts: [TIP, p({ id: 3, question: "Answered one", status: "answered", answer_count: 1 })] });
+    const r = render(BoardFeed, { props: { api: f.api, employee: JORDAN, vehicles: [], systems: [], now: () => NOW, onOpen: vi.fn() } });
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Answered" }));
+    await flush();
+    const cards = [...r.container.querySelectorAll(".st-card")];
+    const tags = (c: Element) => [...c.querySelectorAll(".st-tag")].map((t) => text(t).trim());
+    expect(tags(cards[0])).toEqual(["Tip", "High"]);
+    expect(tags(cards[1])).toEqual(["High"]); // a question has no Tip tag
+    const tipTag = cards[0].querySelector(".st-tag.is-tip")!;
+    expect(tipTag.classList.contains("is-high")).toBe(false); // neutral, not a severity colour
+    cleanup();
+
+    const own: Answer = { ...THREAD.answers[0], id: 21, author: TIP.author, text: TIP.question, approved: false, votes: 0 };
+    const g = fakeApi({ thread: { ...THREAD, ...TIP, answers: [own], approval: null, notes: [] } });
+    const t = threadView(g, { employee: DANA });
+    await flush();
+    expect([...t.el.querySelectorAll(".tags .st-tag")].map((x) => text(x).trim())).toEqual(["Tip", "High"]);
+    expect(t.el.querySelector(".tags .st-tag.is-tip")).toBeTruthy();
+    expect(screen.getAllByText("Simulated roles").length).toBeGreaterThan(0);
+    const card = answersIn(t.el)[0];
+    expect(text(card)).toContain("Jordan R. · Technician");
+    await fireEvent.click(within(card as HTMLElement).getByRole("button", { name: "Approve" }));
+    await flush();
+    expect(g.api.approve).toHaveBeenCalledWith(21);
+  });
+
+  it("a saved tip never marks an Ask answer as posted", async () => {
+    const f = fakeApi();
+    const s = shell(f, { signedIn: JORDAN });
+    await flush();
+    await askMiss(f, 0, "rear wheel bearing nut torque");
+    await recordTip();
+    await fireEvent.input(tipField(), { target: { value: "rear wheel bearing nut torque" } });
+    await fireEvent.click(saveTip());
+    await flush();
+    f.tips[0].d.resolve(tipEcho(f.tips[0].req));
+    await flush();
+    expect(s.session.get().history[0].posted).toBeNull();
+    expect(s.session.get().posted).toEqual({});
+    // Even a post from Ask's Post to board that comes back as a tip sets no pointer.
+    await fireEvent.click(tab(/Ask/));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Post to board" }));
+    await flush();
+    await fireEvent.click(postButton());
+    await flush();
+    f.creates[0].d.resolve({ ...echo(f.creates[0].req), kind: "tip" });
+    await flush();
+    expect(s.session.get().history[0].posted).toBeNull();
+    expect(s.session.get().posted).toEqual({});
+  });
+
+  it("the badge ignores a lone self-answer and lights for a later peer reply", () => {
+    // Saved at 05:04 with the author's own answer, no view in between.
+    const lone = p({ ...TIP, latest_answer_at: "2026-11-10T05:04:00+00:00", latest_reply_at: null });
+    expect(unseenCount([lone], {})).toBe(0);
+    const replied = p({ ...TIP, answer_count: 2, latest_answer_at: "2026-11-10T05:09:00+00:00", latest_reply_at: "2026-11-10T05:09:00+00:00" });
+    expect(unseenCount([replied], {})).toBe(1);
+    // A question I answered myself after a peer's reply I've seen: no new reply, no badge.
+    const storage = memStorage();
+    markSeen(storage, POST.id, "2026-11-10T05:06:00+00:00");
+    const selfLater = p({ id: POST.id, latest_answer_at: "2026-11-10T05:12:00+00:00", latest_reply_at: "2026-11-10T05:06:00+00:00" });
+    expect(unseenCount([selfLater], readSeen(storage))).toBe(0);
+  });
+
+  it("session mode has no Record a tip", async () => {
+    const f = fakeApi({ mode: "session" });
+    const s = shell(f, { signedIn: JORDAN });
+    await flush();
+    await fireEvent.click(tab(/Board/));
+    await flush();
+    expect(screen.getByRole("group", { name: "Filters" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Record a tip" })).toBeNull();
+    await fireEvent.click(tab(/Docs/));
+    await flush();
+    await fireEvent.click(screen.getByText("Brakes"));
+    await flush();
+    await fireEvent.click(screen.getByText("Rear brake pad replacement"));
+    await flush();
+    expect(screen.getByRole("button", { name: "Post to board" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Record a tip for this job" })).toBeNull();
+    expect(text(s.el)).not.toContain("Record a tip");
+    expect(f.api.createTip).not.toHaveBeenCalled();
   });
 });

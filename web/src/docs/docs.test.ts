@@ -65,20 +65,21 @@ function fakeApi(o: { docs?: DocSummary[]; search?: SearchResponse; details?: Re
   };
 }
 
-function mountDocs(o: { view?: DocsView; vehicle?: string | null; api?: ReturnType<typeof fakeApi> } = {}) {
+function mountDocs(o: { view?: DocsView; vehicle?: string | null; api?: ReturnType<typeof fakeApi>; tips?: boolean } = {}) {
   const api = o.api ?? fakeApi();
   const session = createSession(null);
   if (o.vehicle !== null) session.setVehicle(o.vehicle ?? "Tarn sedan");
   let view: DocsView = o.view ?? { kind: "home" };
   const onView = vi.fn((v: DocsView) => {
     view = v;
-    r.rerender({ api, session, view, onView, onGoAsk, onPostToBoard, onOpenBoard });
+    r.rerender({ api, session, view, onView, onGoAsk, onPostToBoard, onOpenBoard, onRecordTip });
   });
   const onGoAsk = vi.fn();
   const onPostToBoard = vi.fn();
   const onOpenBoard = vi.fn();
-  const r = render(Docs, { props: { api, session, view, onView, onGoAsk, onPostToBoard, onOpenBoard } });
-  return { ...r, api, session, onView, onGoAsk, onPostToBoard, onOpenBoard, el: r.container };
+  const onRecordTip = o.tips === false ? undefined : vi.fn();
+  const r = render(Docs, { props: { api, session, view, onView, onGoAsk, onPostToBoard, onOpenBoard, onRecordTip } });
+  return { ...r, api, session, onView, onGoAsk, onPostToBoard, onOpenBoard, onRecordTip, el: r.container };
 }
 
 const tileNames = (el: Element) => [...el.querySelectorAll(".st-tile b")].map(text);
@@ -244,6 +245,37 @@ describe("outline", () => {
     await flush();
     await fireEvent.click(screen.getByText("Post to board"));
     expect(k.onPostToBoard).toHaveBeenCalledWith({ question: "", vehicle: "Larch pickup", job: "shop-safety" });
+  });
+});
+
+describe("record a tip", () => {
+  it("a job outline offers Record a tip for this job with the job and vehicle filter", async () => {
+    const h = mountDocs({ view: { kind: "outline", doc: "front-brake-pads" }, vehicle: "Tarn sedan" });
+    await flush();
+    const tip = screen.getByRole("button", { name: "Record a tip for this job" });
+    // its own single action under the paired Ask about this / Post to board row
+    expect(tip.closest(".st-actions")!.classList.contains("is-single")).toBe(true);
+    await fireEvent.click(tip);
+    expect(h.onRecordTip).toHaveBeenCalledWith({ vehicle: "Tarn sedan", job: "front-brake-pads" });
+    cleanup();
+    // A vehicle-specific job keeps its document's own vehicle, whatever the filter says.
+    const k = mountDocs({ view: { kind: "outline", doc: "front-brake-pads" }, vehicle: "Larch pickup" });
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Record a tip for this job" }));
+    expect(k.onRecordTip).toHaveBeenCalledWith({ vehicle: "Tarn sedan", job: "front-brake-pads" });
+    cleanup();
+    // Not offered when the shell gives no hand-off (session mode, or nobody signed in).
+    mountDocs({ view: { kind: "outline", doc: "front-brake-pads" }, tips: false });
+    await flush();
+    expect(screen.getByRole("button", { name: "Post to board" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Record a tip for this job" })).toBeNull();
+  });
+
+  it("an all-vehicles job's tip carries no vehicle", async () => {
+    const h = mountDocs({ view: { kind: "outline", doc: "shop-safety" }, vehicle: "Larch pickup" });
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Record a tip for this job" }));
+    expect(h.onRecordTip).toHaveBeenCalledWith({ vehicle: null, job: "shop-safety" });
   });
 });
 

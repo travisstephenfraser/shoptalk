@@ -1,7 +1,7 @@
 import type {
   Answer, AnswerRequest, ApproveResponse, AskRequest, AskResponse, CancelResponse, ContactFilter, ContactsResponse, DocDetail, DocFilter,
   DocsResponse, Employee, ErrorCode, HealthResponse, ModeResponse, Note, NoteRemoved, NoteRequest, Post,
-  PostFilter, PostRequest, PostsResponse, RosterResponse, ScriptResponse, SearchResponse, Thread, VehiclesResponse,
+  PostFilter, PostRequest, PostsResponse, RosterResponse, ScriptResponse, SearchResponse, Thread, TipRequest, VehiclesResponse,
   VocabularyResponse, VoteResponse, WebTranscriptionResponse,
 } from "./types";
 
@@ -99,6 +99,8 @@ export function createApi(fetchImpl: typeof fetch = (...a) => fetch(...a), doc: 
       employeeId = null;
     },
     createPost: (b: PostRequest) => post<Post>("/api/board/posts", b),
+    /** A worker's tip (team mode only): stored with its author's own answer; no severity call. */
+    createTip: (b: TipRequest) => post<Post>("/api/board/tips", b),
     posts: (f: PostFilter = {}) => get<PostsResponse>("/api/board/posts", { ...f }),
     post: (postId: number) => get<Thread>(`/api/board/posts/${id(postId)}`),
     answer: (postId: number, text: string) =>

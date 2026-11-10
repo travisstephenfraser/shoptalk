@@ -98,7 +98,7 @@
       stale = false;
       at = clockNow ? clockNow() : Date.now();
       if (t.author.id === employee.id) {
-        markSeen(storage, t.id, t.latest_answer_at);
+        markSeen(storage, t.id, t.latest_reply_at);
         onSeen?.();
       }
     } catch {
@@ -186,7 +186,7 @@
     });
 </script>
 
-<section class="thread" aria-label="Question">
+<section class="thread" aria-label={thread?.kind === "tip" ? "Tip" : "Question"}>
   <div class="thread-head">
     <button type="button" class="back" onclick={onBack}>‹ Board</button>
     <span class="st-status is-board">Simulated roles</span>
@@ -198,6 +198,7 @@
     <h2 class="qd">{thread.question}</h2>
     <p class="who">{thread.author.name} · {roleName(thread.author.role)} · {ago(thread.created_at, at)}</p>
     <div class="tags">
+      {#if thread.kind === "tip"}<span class="st-tag is-tip">Tip</span>{/if}
       <span class="st-tag {severityClass(thread.severity)}">{SEVERITY[thread.severity]}</span>
       {#if thread.vehicle}<span class="ctx">{thread.vehicle}</span>{/if}
       {#if thread.job}<span class="ctx">{docTitle(docs, thread.job)}</span>{/if}
@@ -297,6 +298,7 @@
   .qd { margin: 0; font: 700 16px/1.3 var(--font-sans); color: var(--ink); }
   .who { margin: 0; font: 400 11px/1.3 var(--font-sans); color: var(--ink-faint); }
   .tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .st-tag.is-tip { background: var(--surface-raised); color: var(--ink-muted); }
   .ctx { font: 400 11px/1.2 var(--font-sans); padding: 4px 9px; border-radius: var(--radius-pill); background: var(--surface-raised); color: var(--ink-muted); border: 1px solid var(--line); }
   .stale { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
   .stale p { margin: 0; font: 400 12px/1.4 var(--font-sans); color: var(--ink-muted); }

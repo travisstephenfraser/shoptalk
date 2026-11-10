@@ -13,6 +13,9 @@ export const BUSY = "Busy, try again in a moment.";
 export const OFF_SCRIPT = "That wasn't one of the scripted lines.";
 
 export interface Draft {
+  /** A tip (the worker's own knowledge) instead of a question. A tip carries no Ask origin. */
+  kind?: "tip";
+  /** The question, or a tip's text. */
   question: string;
   vehicle: string | null;
   job: string | null;
@@ -45,25 +48,52 @@ export function readSeen(storage: Storage | null): Record<string, string> {
   }
 }
 
-/** Records that the author has seen the post's answers up to `latestAnswerAt`. */
-export function markSeen(storage: Storage | null, postId: number, latestAnswerAt: string | null) {
-  if (!latestAnswerAt) return;
+/** Records that the author has seen the post's replies up to `latestReplyAt`. */
+export function markSeen(storage: Storage | null, postId: number, latestReplyAt: string | null) {
+  if (!latestReplyAt) return;
   try {
     const seen = readSeen(storage);
-    seen[String(postId)] = latestAnswerAt;
+    seen[String(postId)] = latestReplyAt;
     storage?.setItem(SEEN_KEY, JSON.stringify(seen));
   } catch {
     /* storage blocked: the badge just stays until the next view */
   }
 }
 
-/** My posts with an answer newer than my last view of that post. */
+/** My posts with a reply (an answer by someone else) newer than my last view of that post. A tip's
+ * own answer, or any answer I wrote myself, is not a reply. */
 export function unseenCount(posts: Post[], seen: Record<string, string>): number {
   return posts.filter((p) => {
-    if (!p.latest_answer_at) return false;
+    if (!p.latest_reply_at) return false;
     const last = seen[String(p.id)];
-    return !last || Date.parse(p.latest_answer_at) > Date.parse(last);
+    return !last || Date.parse(p.latest_reply_at) > Date.parse(last);
   }).length;
+}
+
+// --- tips ---------------------------------------------------------------------------------
+
+/** A tip's vehicle: none for a job whose document is for every vehicle (a note on that document
+ * needs no vehicle), the job document's own vehicle for any other job, and the current vehicle when
+ * there is no job. */
+export function tipVehicle(jobVehicle: string | null, current: string | null): string | null {
+  if (jobVehicle === null) return current;
+  return jobVehicle.toLowerCase() === "all vehicles" ? null : jobVehicle;
+}
+
+/** An unsent tip, kept while its composer is off screen (another tab). In memory only; the shell
+ * clears it on Cancel, Save and Switch person. */
+export interface KeptTip {
+  /** The draft this text belongs to (the composer's own draft object). */
+  draft: Draft;
+  text: string;
+  vehicle: string | null;
+  job: string | null;
+  key: string | null;
+  keyFor: string;
+}
+export interface TipKeeper {
+  get(): KeptTip | null;
+  set(kept: KeptTip | null): void;
 }
 
 // --- thread -------------------------------------------------------------------------------

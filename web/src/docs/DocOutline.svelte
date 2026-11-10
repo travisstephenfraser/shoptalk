@@ -1,6 +1,7 @@
 <script lang="ts">
   // A document's outline: every section with its label, the synthetic banner, the board notes in a
-  // block of their own, and two equal actions.
+  // block of their own, and two equal actions. In team mode, signed in, a shop document also offers
+  // Record a tip for this job, on its own row under them.
   import { onMount } from "svelte";
   import type { Api } from "../lib/api";
   import type { DocDetail } from "../lib/types";
@@ -15,6 +16,7 @@
     onOpenSection,
     onAsk,
     onPost,
+    onTip,
   }: {
     api: Pick<Api, "doc">;
     docId: string;
@@ -22,6 +24,8 @@
     onOpenSection: (chunk: string) => void;
     onAsk: (d: DocDetail) => void;
     onPost: (d: DocDetail) => void;
+    /** Absent: no Record a tip (session mode, or nobody signed in). */
+    onTip?: (d: DocDetail) => void;
   } = $props();
 
   let doc = $state<DocDetail | null>(null);
@@ -79,6 +83,11 @@
       <button type="button" class="st-btn is-primary" onclick={() => doc && onAsk(doc)}>Ask about this</button>
       <button type="button" class="st-btn" onclick={() => doc && onPost(doc)}>Post to board</button>
     </div>
+    {#if onTip && doc.synthetic}
+      <div class="st-actions is-single tip">
+        <button type="button" class="st-btn" onclick={() => doc && onTip?.(doc)}>Record a tip for this job</button>
+      </div>
+    {/if}
   {:else}
     <p class="empty">Opening the document…</p>
   {/if}
@@ -101,4 +110,5 @@
   .note .text { font: 400 12px/1.4 var(--font-sans); color: var(--ink-muted); white-space: pre-wrap; }
   .prov { font: 400 10px/1.4 var(--font-sans); color: var(--ink-faint); }
   .st-actions { margin-top: var(--space-3); }
+  .st-actions.tip { margin-top: 0; }
 </style>

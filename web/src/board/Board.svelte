@@ -13,7 +13,7 @@
   import Posted from "./Posted.svelte";
   import SignIn from "./SignIn.svelte";
   import ThreadView from "./ThreadView.svelte";
-  import type { BoardView, Draft } from "./board";
+  import type { BoardView, Draft, TipKeeper } from "./board";
 
   let {
     api,
@@ -30,6 +30,8 @@
     onLeave,
     onBackToJob,
     onSeen,
+    onRecordTip,
+    tipKeeper,
   }: {
     api: BoardApi;
     recorder: OperationRecorder;
@@ -47,6 +49,10 @@
     onLeave: () => void;
     onBackToJob: () => void;
     onSeen: () => void;
+    /** Record a tip from the feed (team mode only; the shell picks the scope). */
+    onRecordTip?: () => void;
+    /** Where an unsent tip waits while the Board tab is closed. */
+    tipKeeper?: TipKeeper;
   } = $props();
 
   let s = $state(untrack(() => session.get()));
@@ -108,10 +114,12 @@
         onCommitted={(post, draft) => onPosted?.(draft, post)}
         onPosted={(post) => onView({ kind: "posted", post })}
         onSignedOut={signedOut}
+        keeper={tipKeeper}
       />
     {/key}
   {:else if view.kind === "posted"}
-    <Posted post={view.post} onViewBoard={() => onView({ kind: "feed" })} {onBackToJob} />
+    {@const post = view.post}
+    <Posted {post} onViewBoard={() => onView({ kind: "feed" })} onViewTip={() => onView({ kind: "thread", id: post.id })} {onBackToJob} />
   {:else if view.kind === "thread"}
     {#key view.id}
       <ThreadView
@@ -132,7 +140,15 @@
       />
     {/key}
   {:else}
-    <BoardFeed {api} employee={s.employee} {vehicles} {systems} now={clock} onOpen={(id) => onView({ kind: "thread", id })} />
+    <BoardFeed
+      {api}
+      employee={s.employee}
+      {vehicles}
+      {systems}
+      now={clock}
+      onOpen={(id) => onView({ kind: "thread", id })}
+      onRecordTip={pilot === "team" ? onRecordTip : undefined}
+    />
   {/if}
 </div>
 

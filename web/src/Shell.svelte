@@ -1,7 +1,8 @@
 <script lang="ts">
   // The app shell: header (wordmark, Switch person, vehicle chip), the Ask/Board/Docs tabs with the
-  // Board badge, and the hand-offs from Ask into the board. Ask stays mounted while hidden so its
-  // answer and any question in flight survive a trip to the board.
+  // Board badge, and the hand-offs from Ask and Docs into the board. Ask stays mounted while hidden so
+  // its answer and any question in flight survive a trip to the board; an unsent tip is kept here
+  // (memory only) while the Board tab is closed.
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import AskScreen from "./ask/AskScreen.svelte";
   import VehicleChip from "./ask/VehicleChip.svelte";
@@ -9,11 +10,11 @@
   import DebugDrawer from "./ask/DebugDrawer.svelte";
   import Docs from "./docs/Docs.svelte";
   import { contentWords, type DocsView, type Highlight } from "./docs/docs";
-  import { readSeen, sameAsAsked, unseenCount, type BoardView, type Draft } from "./board/board";
+  import { readSeen, sameAsAsked, tipVehicle, unseenCount, type BoardView, type Draft, type KeptTip, type TipKeeper } from "./board/board";
   import { ApiError } from "./lib/api";
   import type { OperationRecorder, SavedQuestion } from "./lib/operation";
   import type { Session } from "./lib/session";
-  import type { AskResponse, Post } from "./lib/types";
+  import type { AskResponse, Mode, Post } from "./lib/types";
   import { BADGE_POLL_MS, type ShellApi, type Tab } from "./shell";
 
   function deviceStorage(): Storage | null {
@@ -61,6 +62,11 @@
   let vehicles = $state<string[]>([]);
   let myPosts = $state<Post[]>([]);
   let seenTick = $state(0);
+  let mode = $state<Mode | null>(null);
+  // The unsent tip, kept while its composer is off screen. Not reactive: the composer reads it once
+  // when it mounts. Cleared on Cancel, Save and any change of person.
+  let keptTip: KeptTip | null = null;
+  const tipKeeper: TipKeeper = { get: () => keptTip, set: (k) => (keptTip = k) };
 
   const badge = $derived.by(() => {
     void seenTick;
@@ -102,6 +108,7 @@
     const id = s.employee?.id;
     untrack(() => {
       myPosts = [];
+      keptTip = null; // a tip belongs to the person who started it
       if (id) void refreshBadge();
     });
   });
@@ -112,6 +119,7 @@
   }
   onMount(() => {
     api.vehicles().then((v) => (vehicles = v.vehicles), () => {});
+    api.mode().then((m) => (mode = m.mode), () => {});
     void resume();
     timer = setInterval(() => {
       if (document.visibilityState !== "hidden") void refreshBadge();
@@ -150,6 +158,17 @@
     docsView = { kind: "search", q: contentWords(q.text), vehicle: q.context.vehicle };
     tab = "docs";
   }
+  // Record a tip: a fresh draft with no Ask origin, scoped by the job's document (no vehicle for an
+  // all-vehicles job). Cancel on it returns to the Board feed, wherever it started.
+  function startTip(scope: { vehicle: string | null; job: string | null }) {
+    keptTip = null;
+    view = { kind: "confirm", draft: { kind: "tip", question: "", vehicle: scope.vehicle, job: scope.job } };
+    tab = "board";
+  }
+  function tipFromFeed() {
+    const st = session.get();
+    startTip({ vehicle: tipVehicle(st.job === null ? null : st.jobVehicle, st.vehicle), job: st.job });
+  }
   function draftFromDocs(draft: Draft) {
     view = { kind: "confirm", draft };
     returnTab = "docs";
@@ -175,13 +194,23 @@
     attempt++;
     api.signout();
     session.setEmployee(null);
+    keptTip = null;
     view = { kind: "feed" }; // nothing of the previous person's draft or thread carries over
     tab = "board";
   }
   // The post is the Ask question's own thread only if it is the same question in the same scope;
   // after an edit or a removed tag it is a related thread, and the answer still offers Post to board.
+  // Only a returned question is an Ask pointer: a tip never marks an Ask answer as posted.
   function posted(draft: Draft, post: Post) {
-    if (draft.from) {
+    if (draft.kind === "tip" || post.kind === "tip") {
+      if (draft.kind === "tip") {
+        if (keptTip?.draft === draft) keptTip = null;
+        // Saved while the Board tab was closed: show it saved, so the composer can't save it twice.
+        if (view.kind === "confirm" && view.draft === draft) view = { kind: "posted", post };
+      }
+      return;
+    }
+    if (draft.from && post.kind === "question") {
       session.markPosted(draft.from, { post_id: post.id, severity: post.severity, status: post.status, identical: sameAsAsked(draft, post) });
     }
   }
@@ -245,14 +274,18 @@
         onView={(v) => (view = v)}
         onPosted={posted}
         onLeave={() => {
+          const wasTip = view.kind === "confirm" && view.draft.kind === "tip";
+          if (wasTip) keptTip = null;
           view = { kind: "feed" };
-          tab = returnTab;
+          tab = wasTip ? "board" : returnTab;
         }}
         onBackToJob={() => {
           view = { kind: "feed" };
           tab = "ask";
         }}
         onSeen={() => seenTick++}
+        onRecordTip={tipFromFeed}
+        {tipKeeper}
       />
     </main>
   {:else if tab === "docs"}
@@ -265,6 +298,7 @@
         onGoAsk={() => (tab = "ask")}
         onPostToBoard={draftFromDocs}
         onOpenBoard={openBoard}
+        onRecordTip={mode === "team" && s.employee ? startTip : undefined}
       />
     </main>
   {/if}

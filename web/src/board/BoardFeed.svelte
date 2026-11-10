@@ -13,6 +13,7 @@
     systems,
     now,
     onOpen,
+    onRecordTip,
   }: {
     api: Pick<Api, "posts">;
     employee: Employee;
@@ -20,6 +21,8 @@
     systems: string[];
     now?: () => number;
     onOpen: (id: number) => void;
+    /** Team mode: Record a tip opens the tip composer. Absent, the button is not shown. */
+    onRecordTip?: () => void;
   } = $props();
 
   let status = $state<"open" | "answered" | null>("open");
@@ -68,6 +71,11 @@
 
 <section class="feed" aria-label="Board">
   <span class="st-status is-board sim">Simulated roles</span>
+  {#if onRecordTip}
+    <div class="st-actions is-single">
+      <button type="button" class="st-btn" onclick={onRecordTip}>Record a tip</button>
+    </div>
+  {/if}
   <div class="st-chips" role="group" aria-label="Filters">
     <button type="button" class="st-chip" class:is-on={status === "open"} aria-pressed={status === "open"} onclick={() => (status = toggle(status, "open"))}>Open</button>
     <button type="button" class="st-chip" class:is-on={mine} aria-pressed={mine} onclick={() => (mine = !mine)}>Mine</button>

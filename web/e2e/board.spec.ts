@@ -1,6 +1,7 @@
 // The board in both modes over the seeded board (app/testing_app.py seed): sign-in, the feed and its
 // filters, a Lead OK thread with its note, the high-severity notice, posting from a NONE, answering,
-// and the lead's approve. Board text is coworkers' notes: it is never styled as document guidance.
+// and the lead's approve; in team mode, a tip recorded from a job's page through to its note in Docs.
+// Board text is coworkers' notes: it is never styled as document guidance.
 
 import { expect, test } from "@playwright/test";
 import {
@@ -156,6 +157,98 @@ for (const mode of ["team", "session"] as Mode[]) {
     });
   });
 }
+
+test("record a tip from a job's page, a lead approves it, and it shows as a note in Docs", async ({ page }, info) => {
+  const tip = `Back the rear slide pins out by hand first; they strip if you rush them (${info.project.name} ${Date.now()}).`;
+  await open(page, "team");
+  await signIn(page, JORDAN);
+  // From the rear brake pads outline, with the Docs filter on the Tarn sedan.
+  await page.getByRole("tab", { name: "Docs" }).click();
+  await page.getByRole("group", { name: "Vehicle" }).getByRole("button", { name: TARN }).click();
+  await page.locator(".st-tile").filter({ hasText: "Brakes" }).click();
+  await page.getByRole("button", { name: /Rear brake pad replacement/ }).first().click();
+  await expect(page.getByRole("heading", { name: "Rear brake pad replacement" })).toBeVisible();
+  await page.getByRole("button", { name: "Record a tip for this job" }).click();
+
+  await expect(page.getByRole("heading", { name: "Record a tip" })).toBeVisible();
+  await expect(page.getByText("Say what you'd tell a new hire. A lead checks it before it goes in the docs.")).toBeVisible();
+  await expect(page.getByRole("button", { name: `Remove ${TARN}` })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Rear brake pad replacement" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save tip" })).toBeDisabled();
+  await page.getByRole("textbox", { name: "Tip" }).fill(tip);
+  await expectButtonGeometry(page);
+  await expectClean(page);
+  await expectNoRed(page);
+  await shot(page, info, "team-board-tip-confirm");
+  await page.getByRole("button", { name: "Save tip" }).click();
+
+  await expect(page.getByRole("heading", { name: "Tip saved · a lead checks it before it goes in the docs" })).toBeVisible();
+  await expectButtonGeometry(page);
+  await expectClean(page);
+  await shot(page, info, "team-board-tip-saved");
+  await page.getByRole("button", { name: "View tip" }).click();
+  await expect(page.getByRole("heading", { name: tip })).toBeVisible();
+  await expect(page.locator(".thread .tags .st-tag.is-tip")).toHaveText("Tip");
+  await expect(page.locator(".thread .thread-head .st-status.is-board")).toHaveText("Simulated roles");
+  await expect(page.locator(".st-answer", { hasText: "Jordan R. · Technician" })).toContainText(tip);
+  await expect(page.locator(".thread .st-panel.is-signal, .thread .st-hero-number, .thread .st-status.is-safety")).toHaveCount(0);
+  await expectTags(page);
+  await expectButtonGeometry(page);
+  await expectClean(page);
+  await expectNoRed(page);
+  await shot(page, info, "team-board-thread-tip");
+
+  // The lead finds it under Answered, approves its answer and adds it to the rear brake pads document.
+  await page.getByRole("button", { name: "Switch person" }).click();
+  await signIn(page, DANA);
+  await page.getByRole("button", { name: "Answered", exact: true }).click();
+  const card = page.locator(".st-card", { hasText: tip });
+  await expect(card.locator(".st-tag.is-tip")).toHaveText("Tip");
+  await expectTags(page);
+  await expectClean(page);
+  await card.click();
+  const answer = page.locator(".st-answer", { hasText: tip });
+  await answer.getByRole("button", { name: "Approve" }).click();
+  await expect(answer).toHaveClass(/is-lead/);
+  await answer.getByRole("button", { name: "Add note to document" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add note to document" });
+  await expect(dialog.getByRole("radio")).toHaveCount(1);
+  await expect(dialog.getByRole("radio", { name: /Rear brake pad replacement/ })).toBeChecked();
+  const scope = dialog.locator(".scope");
+  await expect(scope).toContainText(`Vehicle${TARN}`);
+  await expect(scope).toContainText("SystemBrakes");
+  await expect(scope).toContainText("JobRear brake pad replacement");
+  await dialog.getByRole("checkbox", { name: "I confirm this vehicle, system and job" }).check();
+  await dialog.getByRole("button", { name: "Add note" }).click();
+  await expect(answer.locator(".note")).toContainText("Added to Rear brake pad replacement in Docs. Ask never uses it.");
+
+  // The note in Docs: its own block, the tip's text, its provenance and the Ask line.
+  await page.getByRole("tab", { name: "Docs" }).click();
+  await expect(page.getByRole("heading", { name: "Rear brake pad replacement" })).toBeVisible();
+  const block = page.getByRole("region", { name: "Added from the board" });
+  const note = block.locator(".note", { hasText: tip });
+  await expect(note.locator(".text")).toHaveText(tip);
+  await expect(note.locator(".prov")).toContainText("Answer by Jordan R., Technician · approved by Dana M., Lead · added by Dana M.");
+  await expect(block).toContainText("Not part of the document. Ask never uses it.");
+  await expect(block.locator(".st-status.is-board")).toHaveText("Simulated roles");
+  await expect(block.locator(".st-panel, .st-type")).toHaveCount(0);
+  await expect(page.locator(".toc")).not.toContainText(tip);
+  await expectButtonGeometry(page);
+  await expectClean(page);
+  await expectNoRed(page);
+  await shot(page, info, "team-docs-outline-tip-note");
+});
+
+test("session mode offers no Record a tip", async ({ page }) => {
+  await open(page, "session");
+  await signIn(page, JORDAN);
+  await expect(page.getByRole("button", { name: "Record a tip" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Docs" }).click();
+  await page.locator(".st-tile").filter({ hasText: "Brakes" }).click();
+  await page.getByRole("button", { name: /Rear brake pad replacement/ }).first().click();
+  await expect(page.getByRole("button", { name: "Post to board" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record a tip for this job" })).toHaveCount(0);
+});
 
 test("Ask's identical pointer opens that thread after sign-in", async ({ page }) => {
   await open(page, "team");

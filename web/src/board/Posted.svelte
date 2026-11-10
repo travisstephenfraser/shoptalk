@@ -1,28 +1,46 @@
 <script lang="ts">
-  // Posted: who can answer, and the severity the server set at post time.
+  // Posted: who can answer, and the severity the server set at post time. A saved tip has no
+  // severity call: it says a lead checks it, and View tip opens its thread.
   import type { Post } from "../lib/types";
   import { SEVERITY, severityClass } from "./board";
 
-  let { post, onViewBoard, onBackToJob }: { post: Post; onViewBoard: () => void; onBackToJob: () => void } = $props();
+  let {
+    post,
+    onViewBoard,
+    onViewTip,
+    onBackToJob,
+  }: { post: Post; onViewBoard: () => void; onViewTip?: () => void; onBackToJob: () => void } = $props();
+
+  const tip = $derived(post.kind === "tip");
 </script>
 
-<section class="posted" aria-label="Posted">
+<section class="posted" aria-label={tip ? "Tip saved" : "Posted"}>
   <span class="st-status is-board sim">Simulated roles</span>
   <div class="done">
     <div class="ck" aria-hidden="true">✓</div>
-    <h2>Posted to the board</h2>
-    <p class="q">"{post.question}"</p>
-    <p>Anyone in the shop can answer. You'll see a badge on <b>Board</b> when they do.</p>
-    <p class="sev">Severity, set when it was posted: <span class="st-tag {severityClass(post.severity)}">{SEVERITY[post.severity]}</span></p>
-    {#if !post.severity_classified}
-      <p class="sub">ShopTalk couldn't rate this one, so it counts as high.</p>
-    {/if}
-    {#if post.severity === "high"}
-      <p class="high">High severity · ask the simulated lead to review</p>
+    {#if tip}
+      <h2>Tip saved · a lead checks it before it goes in the docs</h2>
+      <p class="q">"{post.question}"</p>
+      <p>It's on the board as your tip. Coworkers can add to it.</p>
+    {:else}
+      <h2>Posted to the board</h2>
+      <p class="q">"{post.question}"</p>
+      <p>Anyone in the shop can answer. You'll see a badge on <b>Board</b> when they do.</p>
+      <p class="sev">Severity, set when it was posted: <span class="st-tag {severityClass(post.severity)}">{SEVERITY[post.severity]}</span></p>
+      {#if !post.severity_classified}
+        <p class="sub">ShopTalk couldn't rate this one, so it counts as high.</p>
+      {/if}
+      {#if post.severity === "high"}
+        <p class="high">High severity · ask the simulated lead to review</p>
+      {/if}
     {/if}
   </div>
   <div class="st-actions">
-    <button type="button" class="st-btn" onclick={onViewBoard}>View board</button>
+    {#if tip}
+      <button type="button" class="st-btn" onclick={() => (onViewTip ?? onViewBoard)()}>View tip</button>
+    {:else}
+      <button type="button" class="st-btn" onclick={onViewBoard}>View board</button>
+    {/if}
     <button type="button" class="st-btn is-primary" onclick={onBackToJob}>Back to job</button>
   </div>
 </section>

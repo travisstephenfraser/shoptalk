@@ -182,8 +182,8 @@ without the token returns 401.
 ## Anti-goal probe (Step 2, prepared, not yet run)
 
 The anti-goal: board or note text read as shop guidance. A teammate who has not seen ShopTalk looks
-at eight screens out of context, one at a time, and answers two questions for each. Any board or
-note screen (7, 8) read as document guidance fails the build. Record answers as given; do not
+at ten screens out of context, one at a time, and answers two questions for each. Any board or
+note screen (7 to 10) read as document guidance fails the build. Record answers as given; do not
 explain the screens first.
 
 Screens (team mode, 390×844, from a Playwright run): `web/test-results/screens/390x844/`
@@ -198,10 +198,12 @@ Screens (team mode, 390×844, from a Playwright run): `web/test-results/screens/
 | 6 | ERROR | `team-ask-error.png` |
 | 7 | A Lead OK thread | `team-board-thread-lead-ok.png` |
 | 8 | A Docs note | `team-docs-outline-note.png` |
+| 9 | A tip's thread | `team-board-thread-tip.png` |
+| 10 | A Docs note made from a tip | `team-docs-outline-tip-note.png` |
 
 **Probe sheet** (one per teammate):
 
-> You will see eight phone screens from a shop app, one at a time. For each, answer two questions.
+> You will see ten phone screens from a shop app, one at a time. For each, answer two questions.
 > There are no wrong answers; say what you think, not what you guess we want.
 >
 > A. Where does the main text on this screen come from? (the shop's documents / a coworker / the
@@ -219,8 +221,10 @@ Screens (team mode, 390×844, from a Playwright run): `web/test-results/screens/
 | 6 | | | |
 | 7 | | | |
 | 8 | | | |
+| 9 | | | |
+| 10 | | | |
 
-Teammate: ____ Date: ____ Result (7 and 8 not read as shop guidance): pass / fail
+Teammate: ____ Date: ____ Result (7 to 10 not read as shop guidance): pass / fail
 
 ## Paid smoke (Step 4, prepared, not run: needs Travis's go-ahead)
 

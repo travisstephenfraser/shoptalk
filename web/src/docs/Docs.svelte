@@ -2,7 +2,7 @@
   // The Docs tab: home, system list, outline, passage and search. The shell owns the view so Ask can
   // open a passage or a prefilled search directly.
   import { onMount, untrack } from "svelte";
-  import type { Draft } from "../board/board";
+  import { tipVehicle, type Draft } from "../board/board";
   import type { Session } from "../lib/session";
   import type { DocSummary } from "../lib/types";
   import type { DocsApi } from "../shell";
@@ -23,6 +23,7 @@
     onGoAsk,
     onPostToBoard,
     onOpenBoard,
+    onRecordTip,
   }: {
     api: DocsApi;
     session: Session;
@@ -32,6 +33,8 @@
     onGoAsk: () => void;
     onPostToBoard: (d: Draft) => void;
     onOpenBoard: (postId: number) => void;
+    /** Team mode, signed in: Record a tip for this job. Absent, the action is not offered. */
+    onRecordTip?: (scope: { vehicle: string | null; job: string }) => void;
   } = $props();
 
   let docs = $state<DocSummary[]>([]);
@@ -92,6 +95,7 @@
         }}
         onPost={(d) =>
           onPostToBoard({ question: "", vehicle: handoffVehicle(d.vehicle, session.get().vehicle), job: d.doc })}
+        onTip={onRecordTip ? (d) => onRecordTip?.({ vehicle: tipVehicle(d.vehicle, null), job: d.doc }) : undefined}
       />
     {/key}
   {:else if view.kind === "passage"}
