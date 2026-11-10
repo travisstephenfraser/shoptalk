@@ -32,6 +32,8 @@ from pydantic import SecretStr
 
 from app import catalog as catalog_module
 from app import claude
+from app import contacts as contacts_module
+from app import db
 from app import roster as roster_module
 from app.board import SqliteBoardStore
 from app.config import load_settings
@@ -318,6 +320,9 @@ def build(
         board,
         people,
         catalog_module.load(),
+        contacts_module.load(
+            systems=set(db.SYSTEMS), vehicles=set(services.vehicles())
+        ),
         mode,
         Path(static),
         port,

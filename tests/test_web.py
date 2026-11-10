@@ -13,7 +13,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from app import catalog, roster, web
+from app import catalog, contacts, db, roster, web
 from app.board import SqliteBoardStore
 from app.config import load_settings
 from app.pipeline import Pipeline
@@ -168,6 +168,9 @@ class WebHarness(unittest.TestCase):
         )
         self.roster = roster.load(EXAMPLE_ROSTER)
         self.catalog = catalog.load()
+        self.contacts = contacts.load(
+            systems=set(db.SYSTEMS), vehicles=set(self.pipeline.vehicles)
+        )
         REPLY = self.catalog.board_replies[0].text
         self.app = self.make_app(self.mode)
         self.client = TestClient(self.app, base_url=BASE)
@@ -180,6 +183,7 @@ class WebHarness(unittest.TestCase):
             self.store,
             self.roster,
             self.catalog,
+            self.contacts,
             mode,
             self.static,
             PORT,
@@ -887,6 +891,81 @@ class RouteTests(WebHarness):
         self.fixture("ask-candidates", self.ask(BRACKET).json())
         bad = self.ask(BRACKET, vehicle="Zephyr van")
         self.assertEqual(bad.status_code, 422)
+
+    def test_contacts_filter_by_vehicle_and_system(self):
+        shop = [
+            "ridgeline-parts",
+            "harbor-tow",
+            "keystone-tool-repair",
+            "clearwater-waste",
+            "shop-safety-line",
+        ]
+        tarn, larch = "northgate-brake-machine", "larch-truck-parts"
+
+        def ids(**params):
+            response = self.get("/api/contacts", params=params)
+            self.assertEqual(response.status_code, 200, params)
+            self.assertIs(response.json()["synthetic"], True)
+            return [c["id"] for c in response.json()["contacts"]]
+
+        everything = self.get("/api/contacts")
+        self.fixture("contacts", everything.json())
+        self.assertEqual(ids(), shop + [tarn, larch])
+        self.assertEqual(ids(vehicle="Tarn sedan"), shop + [tarn])
+        self.assertEqual(ids(vehicle="Larch pickup"), shop + [larch])
+        self.assertEqual(
+            ids(system="Brakes"), ["ridgeline-parts", "harbor-tow", tarn, larch]
+        )
+        self.assertEqual(
+            ids(system="Brakes", vehicle="Larch pickup"),
+            ["ridgeline-parts", "harbor-tow", larch],
+        )
+        for params in ({"vehicle": "Zephyr van"}, {"system": "Plumbing"}):
+            response = self.get("/api/contacts", params=params)
+            self.assertEqual(response.status_code, 422, params)
+            self.assertEqual(response.json()["error"]["code"], "invalid_input")
+
+    def test_contacts_never_reach_ask(self):
+        sentinel = "CONTACTSENTINEL Parts"
+        path = self.root / "sentinel-contacts.json"
+        path.write_text(
+            json.dumps(
+                {
+                    "version": "contacts-v1",
+                    "note": "SYNTHETIC. Invented.",
+                    "contacts": [
+                        {
+                            "id": "sentinel",
+                            "name": sentinel,
+                            "kind": "Parts supplier",
+                            "phone": "555-0150",
+                            "hours": "7-5",
+                            "systems": ["Brakes"],
+                            "vehicle": "all vehicles",
+                            "owner": "Dana M.",
+                            "note": "Invented.",
+                        }
+                    ],
+                }
+            )
+        )
+        self.contacts = contacts.load(
+            path, systems=set(db.SYSTEMS), vehicles=set(self.pipeline.vehicles)
+        )
+        self.client = TestClient(self.make_app("team"), base_url=BASE)
+        self.addCleanup(self.client.close)
+        self.assertIn(sentinel, self.get("/api/contacts").text)
+        response = self.ask(BRACKET, vehicle="Tarn sedan")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["verdict"], "PASS")
+        self.assertTrue(self.j.calls)
+        self.assertEqual(len(self.c.calls), 1)
+        for seen in (
+            json.dumps(self.j.calls, default=str),
+            json.dumps(self.c.calls, default=str),
+            self.log_bytes().decode("utf-8", "replace"),
+        ):
+            self.assertNotIn(sentinel, seen)
 
     def test_post_severity_set_server_side(self):
         sent = self.new_post(severity="low")

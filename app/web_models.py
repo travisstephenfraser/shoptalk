@@ -87,6 +87,23 @@ class VehiclesResponse(WireModel):
     vehicles: list[str]
 
 
+class Contact(WireModel):
+    id: str
+    name: str
+    kind: str
+    phone: str
+    hours: str
+    systems: list[str]
+    vehicle: str
+    owner: str
+    note: str
+
+
+class ContactsResponse(WireModel):
+    contacts: list[Contact]
+    synthetic: Literal[True]
+
+
 class VocabularyResponse(WireModel):
     parts: list[str]
 
@@ -256,6 +273,7 @@ RESPONSES: dict[str, type[WireModel]] = {
     "health": HealthResponse,
     "mode": ModeResponse,
     "vehicles": VehiclesResponse,
+    "contacts": ContactsResponse,
     "vocabulary": VocabularyResponse,
     "script": ScriptResponse,
     "ask-pass": AskResponse,

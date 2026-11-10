@@ -40,6 +40,7 @@ const KEYS: Record<string, string[]> = {
   health: ["protocol_version", "index_ready", "providers", "voice", "operations"],
   mode: ["mode"],
   vehicles: ["vehicles"],
+  contacts: ["contacts", "synthetic"],
   vocabulary: ["parts"],
   script: ["questions", "board_questions", "board_replies"],
   transcribe: ["request_id", "heard", "no_speech", "timings_ms"],

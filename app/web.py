@@ -25,7 +25,7 @@ import secrets
 import stat
 import sys
 import threading
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
@@ -40,6 +40,7 @@ from starlette.exceptions import HTTPException
 from starlette.types import Scope
 
 from app import catalog as catalog_module
+from app import contacts as contacts_module
 from app import db
 from app import roster as roster_module
 from app.board import SqliteBoardStore
@@ -62,6 +63,8 @@ from app.web_models import (
     AnswerRequest,
     Approval,
     ApproveResponse,
+    Contact,
+    ContactsResponse,
     DocDetail,
     DocsResponse,
     DocSummary,
@@ -166,6 +169,7 @@ def create_web_app(
     board: SqliteBoardStore,
     roster: list,
     catalog: catalog_module.Catalog,
+    contacts: tuple[contacts_module.Contact, ...],
     mode: str,
     static_dir: Path,
     port: int,
@@ -331,6 +335,20 @@ def create_web_app(
     @app.get("/api/vehicles", response_model=VehiclesResponse)
     async def list_vehicles():
         return VehiclesResponse(vehicles=sorted(vehicles))
+
+    @app.get("/api/contacts", response_model=ContactsResponse)
+    async def list_contacts(vehicle: str | None = None, system: str | None = None):
+        context(vehicle, system)
+        rows = [
+            c
+            for c in contacts
+            if (vehicle is None or c.vehicle in (vehicle, contacts_module.ALL_VEHICLES))
+            and (system is None or system in c.systems)
+        ]
+        return ContactsResponse(
+            contacts=[Contact(**{**asdict(c), "systems": list(c.systems)}) for c in rows],
+            synthetic=True,
+        )
 
     @app.get("/api/vocabulary", response_model=VocabularyResponse)
     async def vocabulary():
@@ -700,8 +718,19 @@ def launch(args: argparse.Namespace, environ) -> Built:
     )
     pipeline = Pipeline(settings, args.data_dir, board=board)
     services = RealServices(settings, args.data_dir, args.model_path, pipeline=pipeline)
+    contacts = contacts_module.load(
+        systems=set(db.SYSTEMS), vehicles=set(services.vehicles())
+    )
     app = create_web_app(
-        settings, services, board, people, catalog, args.mode, args.static, args.port
+        settings,
+        services,
+        board,
+        people,
+        catalog,
+        contacts,
+        args.mode,
+        args.static,
+        args.port,
     )
     return Built(app, services, board, settings, catalog, args.mode, args.port)
 
