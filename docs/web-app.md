@@ -31,7 +31,8 @@ uv run --locked python -m app.web --mode team \
 ```
 
 If `data/web/board.sqlite3` exists from a run before this build, delete it first: the unique note
-constraint added since does not migrate an existing board file.
+constraint added since does not migrate an existing board file. (The `kind` column for tips is the
+exception: it is added to an existing board on open.)
 
 - **Team mode** (`--mode team`, the default) accepts the team's own free text in Ask, board posts
   and replies.
@@ -44,7 +45,8 @@ constraint added since does not migrate an existing board file.
   board and the transcript; input holding a character outside the transcription rules (another
   script, a symbol, markup) matches nothing (`app/catalog.py`).
   Session mode keeps its own board, `session-board.sqlite3` in the data directory, so it never
-  reads or republishes team posts, replies or notes.
+  reads or republishes team posts, replies or notes. The test app's session mode opens that same
+  separate board file, not the team board.
 - `--model-path ABS` points at a local Whisper model file for voice; without it voice reports
   unavailable and typing still works. `--port` defaults to 5057.
 - The launcher clears inherited provider variables (`ANTHROPIC_*`, `OPENROUTER_*`, `TYPESAFE_*`
@@ -68,18 +70,20 @@ one envelope: `{"error": {"code", "message", "detail"?}}`.
 | `GET /assets/{name}` | a built asset | Host check only; nothing outside `web/dist/assets` |
 | `GET /api/health` | `HealthResponse` | providers configured or not, voice status |
 | `GET /api/mode` | `{"mode": "team" \| "session"}` | |
-| `GET /api/script` | `ScriptResponse` | session mode only (404 in team mode): the catalog's questions, board questions and board replies, so the front end can offer them as choices |
+| `GET /api/script` | `ScriptResponse` | session mode only (404 in team mode): the catalog's questions, board questions and board replies, so the front end can offer them as choices; each line carries `id`, `text` and `variants` (approved re-say forms the device maps to `text`) |
 | `GET /api/vehicles` | `{"vehicles": [...]}` | the corpus vehicles (never "all vehicles") |
 | `GET /api/vocabulary` | `{"parts": [...]}` | part names for typing suggestions |
 | `GET /api/docs?vehicle=&system=` | `DocsResponse` | document summaries |
 | `GET /api/docs/{doc}` | `DocDetail` | sections plus the board notes on this document |
-| `GET /api/search?q=&vehicle=` | `SearchResponse` | results, or related sections when none match all terms |
+| `GET /api/search?q=&vehicle=` | `SearchResponse` | results, or related sections when none match all terms; `searched_for` lists each crew word used (`term`, `means`), query order, once each, and is `[]` when none applied. Crew words widen Docs search only, never Ask |
+| `GET /api/contacts?system=&vehicle=` | `ContactsResponse` | the synthetic contacts (`synthetic: true`), optionally filtered by system and vehicle (a vehicle also keeps `all vehicles` rows); 422 for an unknown system or vehicle. Docs only: contacts never reach Ask, the gates or a model |
 | `POST /api/ask` | `AskResponse` (protocol 2) | `{request_id, text, vehicle?, job?}`; 503 `configuration_required` before any provider call when keys are missing; session mode: 422 `not_in_script` for an off-script line |
 | `POST /api/transcribe` | `WebTranscriptionResponse` | multipart WAV; no speech is a 200 with `no_speech: true`; session mode drops an off-script transcript (422) |
 | `POST /api/cancel` | `CancelResponse` | |
 | `GET /api/roster` | `{"roster": [Employee]}` | the fictional roster, both modes, for the sign-in list |
 | `POST /api/signin` | `Employee` | 401 for an ID not on the roster |
 | `POST /api/board/posts` | `Post` | severity is the server's (one Jev severity call on the exact text); idempotent per author and key; 409 `busy` while an ask or transcription runs |
+| `POST /api/board/tips` | `Post` | team mode only (session mode: 422 `not_in_script`); `{text, vehicle?, job?, system?, idempotency_key}`. Makes **no provider call**: the post is stored `kind = "tip"`, `severity = "high"`, `severity_classified = false`, with the author's own text as its first answer, in one transaction. Idempotent per author and key; the same key with a different kind, text or scope is 409 `invalid_input` |
 | `GET /api/board/posts?status=&author_id=&vehicle=&system=` | `PostsResponse` | status: open (no answers), answered (answers, none approved), approved |
 | `GET /api/board/posts/{id}` | `Thread` | the post, its answers (approved first), its approval and its notes |
 | `POST /api/board/posts/{id}/answers` | `Answer` | |
@@ -87,6 +91,8 @@ one envelope: `{"error": {"code", "message", "detail"?}}`.
 | `POST /api/board/answers/{id}/approve` | `ApproveResponse` | leads only (403 otherwise) |
 | `POST /api/board/answers/{id}/note` | `Note` | leads only; `{target_doc, confirmed_scope}`; only the approved answer, only on the shop's own synthetic documents that fit the post's vehicle, system and job |
 | `DELETE /api/board/notes/{id}` | `NoteRemoved` | leads only |
+
+`Post` carries `kind` (`"question"` or `"tip"`) and `latest_reply_at`: the newest answer written by someone other than the post's author, or null. The Board badge counts replies from `latest_reply_at`, so a tip's own first answer never lights it. Ask's identical and related pointers consider questions only.
 
 `Note` carries `post_id` and `answer_id` (so a thread can show and remove its notes after a
 reload), `target_doc`, `text`, `author`, `approver`, `publisher`, `published_at` and
