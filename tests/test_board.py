@@ -48,7 +48,7 @@ class LifecycleTests(Base):
         a = self.store.add_answer(p["id"], CHRIS, "Thirty.")
         listed = self.store.list_posts()
         self.assertEqual((listed[0]["answer_count"], listed[0]["approved"]), (1, False))
-        self.assertEqual(len(self.store.list_posts(status="open")), 1)
+        self.assertEqual(len(self.store.list_posts(status="answered")), 1)
         self.store.approve(a["id"], DANA)
         self.assertEqual(len(self.store.list_posts(status="approved")), 1)
         self.assertEqual(self.store.list_posts(author_id="x"), [])
@@ -87,6 +87,30 @@ class LifecycleTests(Base):
         n = self.store.add_note(a["id"], DANA, "brake-fluid-flush", TARN_BRAKES, DOCS)
         with self.assertRaises(PermissionError):
             self.store.remove_note(n["note_id"], JORDAN)
+
+    def test_status_filter_and_field(self):
+        o = self.post(key="o")
+        an = self.post(key="an")
+        ap = self.post(key="ap")
+        self.store.add_answer(an["id"], CHRIS, "x")
+        a = self.store.add_answer(ap["id"], CHRIS, "y")
+        self.store.approve(a["id"], DANA)
+        for status, post in (("open", o), ("answered", an), ("approved", ap)):
+            got = self.store.list_posts(status=status)
+            self.assertEqual([p["id"] for p in got], [post["id"]])
+            self.assertEqual(got[0]["status"], status)
+        self.assertEqual(o["status"], "open")
+        self.assertEqual(len(self.store.list_posts()), 3)
+        with self.assertRaises(ValueError):
+            self.store.list_posts(status="bogus")
+        for text, want in (("a", "open"), ("b", "answered"), ("c", "approved")):
+            q = self.post(text + " lift binder shelf", vehicle=None, system=None, key=text)
+            if want != "open":
+                x = self.store.add_answer(q["id"], CHRIS, "z")
+            if want == "approved":
+                self.store.approve(x["id"], DANA)
+            self.assertEqual(self.store.identical(text + " lift binder shelf", None, None, None)["status"], want)
+            self.assertEqual(self.store.related("lift binder shelf " + text, None)["status"], want)
 
     def test_vote_once(self):
         p = self.post()
@@ -150,6 +174,26 @@ class NoteTests(Base):
         p2, a2 = self.approved(key="k9")
         n2 = self.store.add_note(a2["id"], DANA, "brake-fluid-flush", TARN_BRAKES, DOCS)
         self.assertGreater(n2["note_id"], n["note_id"])
+
+    def test_note_after_reapproval_snapshots_new_approver(self):
+        p, a = self.approved()
+        lee = Employee("9", "Lee", "lead", "Bay 1")
+        self.store.approve(a["id"], lee)
+        n = self.store.add_note(a["id"], DANA, "brake-fluid-flush", TARN_BRAKES, DOCS)
+        self.assertEqual(n["approver"]["id"], "9")
+        self.assertEqual(self.store.notes_for("brake-fluid-flush")[0]["approver"]["id"], "9")
+
+    def test_double_submit_returns_existing_note(self):
+        p, a = self.approved()
+        n1 = self.store.add_note(a["id"], DANA, "brake-fluid-flush", TARN_BRAKES, DOCS)
+        n2 = self.store.add_note(a["id"], DANA, "brake-fluid-flush", TARN_BRAKES, DOCS)
+        self.assertEqual(n1, n2)
+        self.assertEqual(len(self.store.notes_for("brake-fluid-flush")), 1)
+
+    def test_severities_derive_from_schema(self):
+        from typing import get_args
+        from app import board, schemas
+        self.assertEqual(board.SEVERITIES, get_args(schemas.Severity))
 
     def test_note_scope_must_be_confirmed(self):
         p, a = self.approved(vehicle=None, system=None)

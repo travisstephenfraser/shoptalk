@@ -7,14 +7,16 @@ No vendor or network call happens here; every write is one transaction.
 
 import re
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import get_args
 
 from app.retrieve import ALIASES, terms
-from app.schemas import Severity  # noqa: F401  (the allowed severities)
+from app.schemas import Severity
 
-SEVERITIES = ("high", "medium", "low")
+SEVERITIES = get_args(Severity)
+STATUSES = ("open", "answered", "approved")
 OSHA_DOC = "osha-brake-clutch-asbestos"
 
 SCHEMA = """
@@ -49,7 +51,8 @@ create table if not exists notes (
     text text not null,
     author_id text not null, author_name text not null,
     approver_id text not null, approver_name text not null, approved_at text not null,
-    publisher_id text not null, publisher_name text not null, published_at text not null
+    publisher_id text not null, publisher_name text not null, published_at text not null,
+    unique (answer_id, target_doc)
 );
 """
 
@@ -70,6 +73,11 @@ def _groups(question):
         if word in set(terms(word)):
             out[word] = {word, *ALIASES.get(word, ())}
     return out
+
+
+def status_of(answer_count, approved):
+    """The one place a post's status is decided."""
+    return "approved" if approved else ("answered" if answer_count else "open")
 
 
 def _person(emp):
@@ -93,6 +101,22 @@ class SqliteBoardStore:
         conn.execute("pragma foreign_keys = on")
         return conn
 
+    @contextmanager
+    def _write(self):
+        """One connection, one write lock held from the checks to the writes, one commit."""
+        conn = self._connect()
+        conn.isolation_level = None
+        try:
+            conn.execute("begin immediate")
+            try:
+                yield conn
+            except BaseException:
+                conn.execute("rollback")
+                raise
+            conn.execute("commit")
+        finally:
+            conn.close()
+
     # posts -------------------------------------------------------------------------------
     @staticmethod
     def _post(row, conn):
@@ -114,6 +138,7 @@ class SqliteBoardStore:
             "created_at": row["created_at"],
             "answer_count": count,
             "approved": approved is not None,
+            "status": status_of(count, approved is not None),
         }
 
     def create_post(self, author, question, severity, severity_classified, vehicle, job,
@@ -137,8 +162,8 @@ class SqliteBoardStore:
             return self._post(row, conn)
 
     def list_posts(self, *, status=None, author_id=None, vehicle=None, system=None):
-        if status not in (None, "open", "approved"):
-            raise ValueError("status is open or approved")
+        if status is not None and status not in STATUSES:
+            raise ValueError("status is open, answered or approved")
         where, args = [], []
         for col, val in (("author_id", author_id), ("vehicle", vehicle), ("system", system)):
             if val is not None:
@@ -153,7 +178,7 @@ class SqliteBoardStore:
             ).fetchall()
             posts = [self._post(r, conn) for r in rows]
         if status is not None:
-            posts = [p for p in posts if p["approved"] == (status == "approved")]
+            posts = [p for p in posts if p["status"] == status]
         return posts
 
     def get_post(self, post_id):
@@ -219,7 +244,7 @@ class SqliteBoardStore:
 
     def approve(self, answer_id, lead):
         _require_lead(lead)
-        with closing(self._connect()) as conn, conn:
+        with self._write() as conn:
             row = conn.execute("select post_id from answers where id = ?", (answer_id,)).fetchone()
             if row is None:
                 raise KeyError(answer_id)
@@ -241,7 +266,7 @@ class SqliteBoardStore:
         if target_doc == OSHA_DOC or not doc.get("synthetic"):
             raise ValueError("notes go only on the shop's own synthetic documents")
         scope = confirmed_scope or {}
-        with closing(self._connect()) as conn, conn:
+        with self._write() as conn:
             ans = conn.execute("select * from answers where id = ?", (answer_id,)).fetchone()
             if ans is None:
                 raise KeyError(answer_id)
@@ -265,6 +290,12 @@ class SqliteBoardStore:
                     raise ValueError("a post with a job may only be noted on that job's document")
             elif scope.get("job") not in (None, target_doc):
                 raise ValueError("confirmed job does not match the target document")
+            existing = conn.execute(
+                "select * from notes where answer_id = ? and target_doc = ?",
+                (answer_id, target_doc),
+            ).fetchone()
+            if existing is not None:
+                return self._note(existing)
             at = _now()
             cur = conn.execute(
                 "insert into notes (post_id, answer_id, target_doc, text, author_id, author_name,"
@@ -296,25 +327,26 @@ class SqliteBoardStore:
             rows = conn.execute(
                 "select * from notes where target_doc = ? order by note_id", (doc,)
             ).fetchall()
-        return [
-            {
-                "note_id": r["note_id"],
-                "target_doc": r["target_doc"],
-                "text": r["text"],
-                "author": {"id": r["author_id"], "name": r["author_name"]},
-                "approver": {"id": r["approver_id"], "name": r["approver_name"]},
-                "publisher": {"id": r["publisher_id"], "name": r["publisher_name"]},
-                "published_at": r["published_at"],
-                "simulated": True,
-            }
-            for r in rows
-        ]
+        return [self._note(r) for r in rows]
+
+    @staticmethod
+    def _note(r):
+        return {
+            "note_id": r["note_id"],
+            "target_doc": r["target_doc"],
+            "text": r["text"],
+            "author": {"id": r["author_id"], "name": r["author_name"]},
+            "approver": {"id": r["approver_id"], "name": r["approver_name"]},
+            "publisher": {"id": r["publisher_id"], "name": r["publisher_name"]},
+            "published_at": r["published_at"],
+            "simulated": True,
+        }
 
     # pointers (metadata only) --------------------------------------------------------------
     def _pointer(self, conn, row):
         post = self._post(row, conn)
         return {k: post[k] for k in ("id", "vehicle", "job", "system", "severity",
-                                      "answer_count", "approved", "created_at")}
+                                      "answer_count", "approved", "status", "created_at")}
 
     def identical(self, question, vehicle, job, system):
         with closing(self._connect()) as conn:
