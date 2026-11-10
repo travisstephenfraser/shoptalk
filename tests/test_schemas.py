@@ -4,7 +4,17 @@ from uuid import uuid4
 
 from pydantic import ValidationError
 
-from app.schemas import AskRequest, AskResponse, Bootstrap, ReadyEvent, UsageEntry
+from app.schemas import (
+    AskRequest,
+    AskResponse,
+    Bootstrap,
+    BoardPointer,
+    DebugInfo,
+    ReadyEvent,
+    Source,
+    StageCost,
+    UsageEntry,
+)
 
 
 class WireSchemasTests(unittest.TestCase):
@@ -57,29 +67,104 @@ class WireSchemasTests(unittest.TestCase):
     def test_bootstrap_token_and_overrides_are_private_and_strict(self):
         token = "b" * 64
         bootstrap = Bootstrap(
-            protocol_version=1, token=token, overrides={"TYPESAFE_API_KEY": "secret"}
+            protocol_version=2, token=token, overrides={"TYPESAFE_API_KEY": "secret"}
         )
         self.assertNotIn(token, repr(bootstrap))
         self.assertNotIn("secret", repr(bootstrap))
         for change in (
             {"token": "short"},
-            {"protocol_version": 2},
+            {"protocol_version": 1},
             {"protocol_version": True},
             {"arbitrary": "x"},
             {"overrides": {"URL": "https://evil"}},
         ):
             with self.assertRaises(ValidationError):
                 Bootstrap.model_validate(
-                    {"protocol_version": 1, "token": token, **change}
+                    {"protocol_version": 2, "token": token, **change}
                 )
 
+    def test_ready_event_v2(self):
+        self.assertEqual(ReadyEvent(port=12345).protocol_version, 2)
+
+    def test_bootstrap_v2_valid_token_accepted(self):
+        bootstrap = Bootstrap.model_validate({"protocol_version": 2, "token": "a" * 64})
+        self.assertEqual(bootstrap.protocol_version, 2)
+
+    def test_bootstrap_rejects_old_and_malformed_versions(self):
+        for version in (1, 2.0, True, "2"):
+            with self.assertRaises(ValidationError, msg=repr(version)):
+                Bootstrap.model_validate(
+                    {"protocol_version": version, "token": "a" * 64}
+                )
+
+    def test_ask_fields_and_defaults(self):
+        rid = str(uuid4())
+        request = AskRequest(request_id=rid, text="hi")
+        self.assertIsNone(request.vehicle)
+        self.assertIsNone(request.job)
+        request = AskRequest(request_id=rid, text="hi", vehicle="v", job="j")
+        self.assertEqual((request.vehicle, request.job), ("v", "j"))
+        source = Source(
+            chunk_id="a#1", document="a", section="s", type="step", text="t",
+            synthetic=True,
+        )
+        self.assertEqual(
+            (source.vehicle, source.system, source.section_body, source.citation_offset),
+            ("", "", "", 0),
+        )
+        response = AskResponse(
+            request_id=rid, heard="h", type=None, verdict="NONE", answer="",
+            warnings=[], sources=[], citations=[], timings_ms={}, usage=[],
+        )
+        self.assertIsNone(response.severity)
+        self.assertIsNone(response.vehicle)
+        self.assertIsNone(response.job)
+        self.assertEqual(response.candidates, [])
+        self.assertIsNone(response.board)
+        self.assertIsNone(response.debug)
+        with self.assertRaises(ValidationError):
+            AskResponse.model_validate(
+                {**response.model_dump(), "severity": "critical"}
+            )
+
+    def test_board_pointer_is_metadata_only(self):
+        self.assertEqual(
+            list(BoardPointer.model_fields),
+            ["post_id", "severity", "status", "identical"],
+        )
+        ok = {"post_id": 3, "severity": "high", "status": "open", "identical": False}
+        BoardPointer.model_validate(ok)
+        for extra in ("question", "answer", "note"):
+            with self.assertRaises(ValidationError):
+                BoardPointer.model_validate({**ok, extra: "text"})
+
+    def test_debug_total_cost_unknown_when_any_stage_unknown(self):
+        base = dict(
+            probabilities={"q": {"a": 0.5}}, shortlist_size=3, pick=None,
+            reasons=[], timings_ms={}, prompt_hash="p", config_hash="c",
+            corpus_hash="k",
+        )
+        known = DebugInfo.from_costs(
+            costs=[StageCost(stage="a", cost_usd=0.01), StageCost(stage="b", cost_usd=0.0)],
+            **base,
+        )
+        self.assertAlmostEqual(known.total_cost_usd, 0.01)
+        unknown = DebugInfo.from_costs(
+            costs=[StageCost(stage="a", cost_usd=0.01), StageCost(stage="b", cost_usd=None)],
+            **base,
+        )
+        self.assertIsNone(unknown.total_cost_usd)
+        with self.assertRaises(ValidationError):
+            DebugInfo(
+                costs=[StageCost(stage="b", cost_usd=None)], total_cost_usd=0.0, **base
+            )
+
     def test_ready_event_requires_exact_protocol_and_real_port(self):
-        self.assertEqual(ReadyEvent(port=12345).protocol_version, 1)
         for change in (
             {"port": 0},
             {"port": 65536},
             {"port": True},
-            {"protocol_version": 2},
+            {"protocol_version": 1},
             {"protocol_version": True},
             {"event": "other"},
         ):

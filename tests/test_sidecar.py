@@ -93,11 +93,11 @@ class SidecarLifecycleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             # A cwd .env must never affect packaged/session configuration.
             (Path(d) / ".env").write_text("TYPESAFE_API_KEY=must-not-be-loaded\n")
-            process = self.launch(d, {"protocol_version": 1, "token": TOKEN})
+            process = self.launch(d, {"protocol_version": 2, "token": TOKEN})
             ready = json.loads(ready_line(process))
             self.assertEqual(set(ready), {"event", "protocol_version", "port"})
             self.assertEqual(ready["event"], "ready")
-            self.assertEqual(ready["protocol_version"], 1)
+            self.assertEqual(ready["protocol_version"], 2)
             self.assertTrue(0 < ready["port"] <= 65535)
             url = f"http://127.0.0.1:{ready['port']}/healthz"
             with self.assertRaises(urllib.error.HTTPError) as error:
@@ -121,7 +121,7 @@ class SidecarLifecycleTests(unittest.TestCase):
 
     def test_bad_bootstrap_is_generic_and_never_leaks_secret(self):
         with tempfile.TemporaryDirectory() as d:
-            process = self.launch(d, {"protocol_version": 2, "token": "fake-secret"})
+            process = self.launch(d, {"protocol_version": 1, "token": "fake-secret"})
             self.assertNotEqual(process.wait(timeout=8), 0)
             self.assertEqual(process.stdout.read(), "")
             stderr = process.stderr.read()
@@ -139,7 +139,7 @@ class SidecarLifecycleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             process = self.launch(
                 d,
-                {"protocol_version": 1, "token": TOKEN},
+                {"protocol_version": 2, "token": TOKEN},
                 ("--dotenv", str(Path(d) / "private-secret-path")),
             )
             # Before the fix startup remains live. Close its parent pipe so this

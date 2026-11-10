@@ -140,13 +140,13 @@ def create_app(settings: Settings, services: Services) -> FastAPI:
         return error_response(
             exc.status_code,
             "invalid_input",
-            "Route or method does not match protocol v1.",
+            "Route or method does not match protocol v2.",
         )
 
     @app.exception_handler(RequestValidationError)
     async def invalid_input(_request: Request, _exc: RequestValidationError):
         return error_response(
-            422, "invalid_input", "Request does not match protocol v1."
+            422, "invalid_input", "Request does not match protocol v2."
         )
 
     async def invoke(function, *args, **kwargs):

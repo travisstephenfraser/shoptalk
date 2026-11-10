@@ -106,7 +106,7 @@ def main() -> None:
         ).model_copy(update={"session_token": bootstrap.token})
     except Exception:  # noqa: BLE001 - never echo secret-bearing bootstrap/config errors
         print(
-            "Backend bootstrap/configuration invalid; restart with protocol v1 settings.",
+            "Backend bootstrap/configuration invalid; restart with protocol v2 settings.",
             file=sys.stderr,
         )
         raise SystemExit(2) from None

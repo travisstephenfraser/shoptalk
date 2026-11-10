@@ -139,7 +139,7 @@ class ServerFoundationTests(unittest.TestCase):
         response = self.client.get("/healthz", headers=AUTH)
         self.assertEqual(response.status_code, 200)
         body = response.json()
-        self.assertEqual(body["protocol_version"], 1)
+        self.assertEqual(body["protocol_version"], 2)
         self.assertFalse(body["index_ready"])
         self.assertFalse(body["voice"]["available"])
         self.assertFalse(body["operations"]["ask"])
