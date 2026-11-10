@@ -359,6 +359,27 @@ describe("search", () => {
     expect(h.onView).toHaveBeenCalledWith(expect.objectContaining({ kind: "passage", chunk: SEARCH.results[0].chunk_id, doc: SEARCH.results[0].doc }));
   });
 
+  it("search says what a crew word was searched as", async () => {
+    const api = fakeApi({
+      search: { ...SEARCH, searched_for: [{ term: "juice", means: ["fluid"] }, { term: "rotor", means: ["disc", "disk"] }] },
+    });
+    mountDocs({ view: { kind: "search", q: "brake juice rotor", vehicle: null }, api });
+    await flush();
+    const lines = [...document.querySelectorAll(".searched-for")].map((e) => text(e));
+    expect(lines).toEqual(['Searched for "juice" as: fluid', 'Searched for "rotor" as: disc, disk']);
+    const first = document.querySelector(".hit")!;
+    expect(document.querySelector(".searched-for")!.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("no line when nothing was expanded", async () => {
+    const api = fakeApi({ search: { ...SEARCH, searched_for: [] } });
+    mountDocs({ view: { kind: "search", q: "torque", vehicle: null }, api });
+    await flush();
+    expect(document.querySelector(".hit")).toBeTruthy();
+    expect(document.querySelector(".searched-for")).toBeNull();
+    expect(screen.queryByText(/Searched for/)).toBeNull();
+  });
+
   it("nothing at all says so plainly", async () => {
     const api = fakeApi({ search: { results: [], related: [], nothing_matched: true, searched_for: [] } });
     mountDocs({ view: { kind: "search", q: "zzz", vehicle: null }, api });

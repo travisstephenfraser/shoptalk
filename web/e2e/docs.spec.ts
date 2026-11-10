@@ -80,5 +80,17 @@ for (const mode of ["team", "session"] as Mode[]) {
       await expectNoRed(page);
       await shot(page, info, `${mode}-docs-search`);
     });
+
+    test("search says what a crew word was searched as", async ({ page }, info) => {
+      await open(page, mode);
+      await page.getByRole("tab", { name: "Docs" }).click();
+      await page.getByRole("searchbox", { name: "Search the documents" }).fill("brake juice");
+      await page.getByRole("searchbox", { name: "Search the documents" }).press("Enter");
+      await expect(page.locator(".search .searched-for")).toHaveText('Searched for "juice" as: fluid');
+      await expect(page.locator(".search .hit").filter({ hasText: /brake fluid flush/i }).first()).toBeVisible();
+      await expectClean(page);
+      await expectNoRed(page);
+      await shot(page, info, `${mode}-docs-search-crew-word`);
+    });
   });
 }

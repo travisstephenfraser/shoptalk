@@ -76,6 +76,9 @@
   {#if failed}
     <TooLoud tone="outage" title="Couldn't search the documents." body="Check that ShopTalk is running, then try again." onRetry={() => load(q, vehicle)} />
   {:else if result}
+    {#each result.searched_for as w (w.term)}
+      <p class="searched-for">Searched for "{w.term}" as: {w.means.join(", ")}</p>
+    {/each}
     {#if result.results.length === 0}
       <p class="none">No section matches all search terms</p>
       {#if result.related.length}
@@ -99,6 +102,7 @@
   button.st-chip { cursor: pointer; font-family: inherit; }
   .none { margin: 0; font: 700 13px/1.4 var(--font-sans); color: var(--ink); }
   .none.quiet { font-weight: 400; color: var(--ink-faint); }
+  .searched-for { margin: 0; font: 400 12px/1.4 var(--font-sans); color: var(--ink-muted); }
   .lbl { margin: var(--space-2) 0 0; font: 800 10px/1.2 var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); }
   .hit { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; text-align: left; font: inherit; cursor: pointer; padding: 10px 12px; box-sizing: border-box; width: 100%; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--line); }
   .hit .t { font: 700 13px/1.25 var(--font-sans); color: var(--ink); }
