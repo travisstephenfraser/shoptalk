@@ -3,13 +3,13 @@
   // removable vehicle and job tags, and who is posting. No severity, no search claim and no anonymous
   // option: the server sets severity at post time. Each draft revision gets its own idempotency key,
   // so a retry of the same draft can't post twice and an edited draft is a new post.
-  import { onDestroy, untrack } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import { ApiError, type Api } from "../lib/api";
   import { scriptLine, type OperationRecorder } from "../lib/operation";
   import type { DocSummary, Employee, Mode, Post } from "../lib/types";
   import TooLoud from "../ask/TooLoud.svelte";
   import MicButton from "./MicButton.svelte";
-  import { BUSY, OFF_SCRIPT, boardVoice, docTitle, roleName, voiceNotice, type Draft } from "./board";
+  import { BUSY, OFF_SCRIPT, boardVoice, docTitle, hiddenStopsRecording, roleName, voiceNotice, type Draft } from "./board";
 
   let {
     api,
@@ -72,7 +72,10 @@
   });
   let o = $state(op.get());
   const unsubscribe = op.subscribe((v) => (o = v));
+  const onVisibility = () => hiddenStopsRecording(op);
+  onMount(() => document.addEventListener("visibilitychange", onVisibility));
   onDestroy(() => {
+    document.removeEventListener("visibilitychange", onVisibility);
     unsubscribe();
     op.dispose();
   });

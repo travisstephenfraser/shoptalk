@@ -144,6 +144,14 @@ export function boardVoice(d: BoardVoiceDeps): Operation {
   });
 }
 
+/** The page went hidden (another browser tab, a locked screen): abandon a recording in progress, as
+ * Ask does. A clip already being transcribed keeps going. */
+export function hiddenStopsRecording(op: Operation, doc: Document = document) {
+  if (doc.visibilityState !== "hidden") return;
+  const p = op.get().phase;
+  if (p === "requesting" || p === "recording") op.cancel(false);
+}
+
 /** What a voice outcome on the board says, or null when there is nothing to say. */
 export function voiceNotice(o: Outcome | null): { tone: "loud" | "outage" | "plain"; title: string; body: string } | null {
   if (!o) return null;

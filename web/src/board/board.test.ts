@@ -70,7 +70,11 @@ const ROSTER = fx<RosterResponse>("roster");
 const BUSY_LINE = "Busy, try again in a moment.";
 
 const fakeRecorder = () => ({
-  start: vi.fn(async () => {}),
+  /** Each start's 30 s limit callback, so a test can fire it. */
+  limits: [] as (() => void)[],
+  start: vi.fn(async function (this: { limits: (() => void)[] }, onLimit: () => void) {
+    this.limits.push(onLimit);
+  }),
   stop: vi.fn(async () => new Blob(["RIFF"], { type: "audio/wav" })),
   discard: vi.fn(),
 });
@@ -142,15 +146,16 @@ function confirm(f: Fake, o: { pilot?: "team" | "session"; question?: string; cl
   let n = 0;
   const clock = o.clock ?? { t: 0 };
   const handlers = { onCancel: vi.fn(), onPosted: vi.fn(), onSignedOut: vi.fn() };
+  const recorder = fakeRecorder();
   const r = render(ConfirmPost, {
     props: {
-      api: f.api, recorder: fakeRecorder(), employee: JORDAN, docs: DOCS,
+      api: f.api, recorder, employee: JORDAN, docs: DOCS,
       draft: { question: o.question ?? "rear wheel bearing nut torque", vehicle: "Tarn sedan", job: "front-brake-pads" },
       pilot: o.pilot ?? "team", lines: SCRIPT.board_questions.map((l) => l.text),
       uuid: () => `key-${++n}`, now: () => clock.t, ...handlers,
     },
   });
-  return { ...r, ...handlers, clock, el: r.container };
+  return { ...r, ...handlers, clock, recorder, el: r.container };
 }
 const question = () => screen.getByRole("textbox", { name: "Your question" }) as HTMLTextAreaElement;
 const postButton = () => screen.getByRole("button", { name: "Post" }) as HTMLButtonElement;
@@ -272,6 +277,79 @@ describe("confirm", () => {
   });
 });
 
+// --- board voice interruptions ---------------------------------------------------------------
+
+/** The page goes hidden (another browser tab), as AskScreen's own test does. */
+async function hidePage() {
+  const vis = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  document.dispatchEvent(new Event("visibilitychange"));
+  await flush();
+  vis.mockRestore();
+}
+
+describe("board voice interruptions", () => {
+  const voiced = [
+    ["Confirm's Re-say", (f: Fake) => confirm(f), "Hold to re-say"],
+    ["the thread composer", (f: Fake) => threadView(f), "Hold to say your answer"],
+  ] as const;
+
+  for (const [where, mount, mic] of voiced) {
+    it(`${where}: a tap-latched recording is cancelled when the page is hidden; nothing is transcribed`, async () => {
+      const f = fakeApi();
+      const v = mount(f);
+      await flush();
+      const button = screen.getByRole("button", { name: mic });
+      await fireEvent.pointerDown(button);
+      await flush();
+      v.clock.t += 100; // a tap: the mic stays open until the next press
+      await fireEvent.pointerUp(button);
+      await fireEvent.lostPointerCapture(button);
+      await flush();
+      expect(v.recorder.start).toHaveBeenCalledTimes(1);
+      expect(v.recorder.discard).not.toHaveBeenCalled();
+      await hidePage();
+      expect(v.recorder.discard).toHaveBeenCalled();
+      v.recorder.limits[0](); // the 30 s limit would have sent the clip
+      await flush();
+      expect(v.recorder.stop).not.toHaveBeenCalled();
+      expect(f.api.transcribe).not.toHaveBeenCalled();
+    });
+
+    it(`${where}: holding Space and moving focus away cancels the hold; nothing is transcribed`, async () => {
+      const f = fakeApi();
+      const v = mount(f);
+      await flush();
+      const button = screen.getByRole("button", { name: mic });
+      await fireEvent.keyDown(button, { key: " " });
+      await flush();
+      v.clock.t += 800;
+      await fireEvent.blur(button);
+      await flush();
+      expect(v.recorder.discard).toHaveBeenCalled();
+      await fireEvent.keyUp(document.body, { key: " " });
+      v.recorder.limits[0]();
+      await flush();
+      expect(v.recorder.stop).not.toHaveBeenCalled();
+      expect(f.api.transcribe).not.toHaveBeenCalled();
+    });
+  }
+
+  it("a keyboard tap that latched the board mic keeps recording when focus moves", async () => {
+    const f = fakeApi();
+    const v = confirm(f);
+    await flush();
+    const button = screen.getByRole("button", { name: "Hold to re-say" });
+    await fireEvent.keyDown(button, { key: " " });
+    await flush();
+    v.clock.t += 100;
+    await fireEvent.keyUp(button, { key: " " });
+    await fireEvent.blur(button);
+    await flush();
+    expect(v.recorder.discard).not.toHaveBeenCalled();
+    expect(text(button).trim()).toBe("Stop");
+  });
+});
+
 // --- posted -----------------------------------------------------------------------------
 
 describe("posted", () => {
@@ -374,14 +452,15 @@ describe("feed", () => {
 function threadView(f: Fake, o: { employee?: Employee; pilot?: "team" | "session"; storage?: Storage; clock?: { t: number } } = {}) {
   const clock = o.clock ?? { t: 0 };
   const handlers = { onBack: vi.fn(), onSeen: vi.fn(), onSignedOut: vi.fn() };
+  const recorder = fakeRecorder();
   const r = render(ThreadView, {
     props: {
-      api: f.api, recorder: fakeRecorder(), employee: o.employee ?? JORDAN, postId: 1, docs: DOCS,
+      api: f.api, recorder, employee: o.employee ?? JORDAN, postId: 1, docs: DOCS,
       pilot: o.pilot ?? "team", lines: SCRIPT.board_replies.map((l) => l.text),
       storage: o.storage ?? memStorage(), now: () => clock.t, clockNow: () => NOW, uuid: () => crypto.randomUUID(), ...handlers,
     },
   });
-  return { ...r, ...handlers, clock, el: r.container };
+  return { ...r, ...handlers, clock, recorder, el: r.container };
 }
 const answersIn = (el: Element) => [...el.querySelectorAll("article.st-answer")];
 const NO_NOTES: Thread = { ...THREAD, notes: [] };

@@ -9,7 +9,7 @@
   import AnswerCard from "./AnswerCard.svelte";
   import MicButton from "./MicButton.svelte";
   import NoteDialog from "./NoteDialog.svelte";
-  import { BUSY, OFF_SCRIPT, SEVERITY, ago, boardVoice, docTitle, markSeen, roleName, severityClass, sortAnswers, voiceNotice } from "./board";
+  import { BUSY, OFF_SCRIPT, SEVERITY, ago, boardVoice, docTitle, hiddenStopsRecording, markSeen, roleName, severityClass, sortAnswers, voiceNotice } from "./board";
 
   type ThreadApi = Pick<Api, "post" | "answer" | "vote" | "approve" | "addNote" | "removeNote" | "transcribe" | "cancel">;
 
@@ -101,8 +101,13 @@
       else failed = true;
     }
   }
-  onMount(() => void load());
+  const onVisibility = () => hiddenStopsRecording(op);
+  onMount(() => {
+    void load();
+    document.addEventListener("visibilitychange", onVisibility);
+  });
   onDestroy(() => {
+    document.removeEventListener("visibilitychange", onVisibility);
     unsubscribe();
     op.dispose();
   });

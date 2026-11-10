@@ -29,6 +29,9 @@
   const working = $derived(phase === "stopping" || phase === "transcribing" || phase === "asking");
   const shown = $derived(live ? (latched ? "Stop" : "Release") : phase === "requesting" ? "…" : working ? "…" : word);
   const isKey = (e: KeyboardEvent) => e.key === " " || e.key === "Enter";
+  // A keyboard hold in progress. If focus leaves mid-hold, the key-up lands elsewhere, so the hold is
+  // cancelled on blur; a tap-latched recording (key already up) is deliberate and keeps going.
+  let keyHeld = false;
 </script>
 
 <button
@@ -53,12 +56,20 @@
   onkeydown={(e) => {
     if (!isKey(e)) return;
     e.preventDefault();
-    if (!e.repeat) onPress();
+    if (e.repeat) return;
+    keyHeld = true;
+    onPress();
   }}
   onkeyup={(e) => {
     if (!isKey(e)) return;
     e.preventDefault();
+    keyHeld = false;
     onRelease();
+  }}
+  onblur={() => {
+    if (!keyHeld) return;
+    keyHeld = false;
+    onCancel();
   }}
   oncontextmenu={(e) => e.preventDefault()}
 >
