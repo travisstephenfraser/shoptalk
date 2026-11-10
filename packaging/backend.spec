@@ -64,7 +64,7 @@ a = Analysis(
         "uvicorn.protocols.http.h11_impl",
         "uvicorn.lifespan.on",
     ],
-    excludes=["tkinter", "matplotlib", "httpx", "evals", "tests"],
+    excludes=["tkinter", "matplotlib", "httpx", "evals", "tests", "app.testing_app"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)

@@ -37,7 +37,7 @@
   }
 </script>
 
-<div class="history" aria-label="Session history">
+<div class="history" role="region" aria-label="Session history">
   {#if entries.length === 0}
     <p class="empty">No questions yet in this session.</p>
   {/if}

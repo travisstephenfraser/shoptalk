@@ -1,0 +1,281 @@
+# ShopTalk web app
+
+ShopTalk is the browser front end for this backend: a worker asks about the job in front of them
+(by voice or typed), gets a short answer drawn only from the shop's documents, can post a miss to a
+board where coworkers answer, and can browse the documents. It runs on one computer, on
+`127.0.0.1`, and is a CS 160 prototype. **Every value in `corpus/` is invented**; the board's roles
+and people are fictional (`roster.example.json`).
+
+Plan: `docs/superpowers/plans/2026-11-09-shoptalk-web-app.md`. Design and binding rules:
+`docs/superpowers/specs/2026-11-09-shoptalk-web-app-design.md`.
+
+## Run it
+
+Build the front end once (and after any change under `web/`), then start the backend in team or
+session mode. Every path must be absolute; the settings file must be yours and mode 0600.
+
+```bash
+uv sync --locked --python 3.13 --group test
+pnpm --dir web install --frozen-lockfile
+pnpm --dir web build                      # writes web/dist (ignored by git)
+
+# A settings file: blank keys work for reads and for questions nothing matches.
+install -m 600 /dev/null "$HOME/.shoptalk-settings.env"
+
+uv run --locked python -m app.web --mode team \
+  --data-dir "$PWD/data/web" \
+  --settings "$HOME/.shoptalk-settings.env" \
+  --roster "$PWD/roster.example.json" \
+  --static "$PWD/web/dist"
+# open http://127.0.0.1:5057/
+```
+
+- **Team mode** (`--mode team`, the default) accepts the team's own free text in Ask, board posts
+  and replies.
+- **Session mode** (`--mode session`) is for outside participants. Ask, board posts and board
+  replies accept only lines from the server-owned script, `prompts/session-catalog-v1.json`,
+  checked before any provider call or board write. It runs only with the script's fictional roster
+  (`roster.example.json`). The script is **pending Travis's approval**: the launcher prints its
+  status, and no session with participants runs until it says approved.
+- `--model-path ABS` points at a local Whisper model file for voice; without it voice reports
+  unavailable and typing still works. `--port` defaults to 5057.
+- The launcher clears inherited provider variables (`ANTHROPIC_*`, `OPENROUTER_*`, `TYPESAFE_*`
+  and the setting names): keys come only from the settings file.
+
+The boundary: the raw `Host` must be exactly `127.0.0.1:<port>` or `localhost:<port>` on every
+request; every `/api` call needs the launch token (written into the served `index.html`),
+`X-ShopTalk: 1`, and a same-origin `Origin` when one is sent. There are no CORS headers. Model
+payloads (Jev, Claude) carry question and corpus text only, never roster data, tokens, keys or
+board text.
+
+## Routes
+
+All `/api` routes need the token header and `X-ShopTalk: 1`. Board writes also need exactly one
+`X-Employee-Id` naming a roster entry (role-play identity; leads approve and add notes). Errors use
+one envelope: `{"error": {"code", "message", "detail"?}}`.
+
+| Method and path | Returns | Notes |
+|---|---|---|
+| `GET /` | `index.html` with the token | Host check only; `no-store`, CSP `default-src 'self'` |
+| `GET /assets/{name}` | a built asset | Host check only; nothing outside `web/dist/assets` |
+| `GET /api/health` | `HealthResponse` | providers configured or not, voice status |
+| `GET /api/mode` | `{"mode": "team" \| "session"}` | |
+| `GET /api/script` | `ScriptResponse` | session mode only (404 in team mode): the catalog's questions, board questions and board replies, so the front end can offer them as choices |
+| `GET /api/vehicles` | `{"vehicles": [...]}` | the corpus vehicles (never "all vehicles") |
+| `GET /api/vocabulary` | `{"parts": [...]}` | part names for typing suggestions |
+| `GET /api/docs?vehicle=&system=` | `DocsResponse` | document summaries |
+| `GET /api/docs/{doc}` | `DocDetail` | sections plus the board notes on this document |
+| `GET /api/search?q=&vehicle=` | `SearchResponse` | results, or related sections when none match all terms |
+| `POST /api/ask` | `AskResponse` (protocol 2) | `{request_id, text, vehicle?, job?}`; 503 `configuration_required` before any provider call when keys are missing; session mode: 422 `not_in_script` for an off-script line |
+| `POST /api/transcribe` | `WebTranscriptionResponse` | multipart WAV; no speech is a 200 with `no_speech: true`; session mode drops an off-script transcript (422) |
+| `POST /api/cancel` | `CancelResponse` | |
+| `GET /api/roster` | `{"roster": [Employee]}` | the fictional roster, both modes, for the sign-in list |
+| `POST /api/signin` | `Employee` | 401 for an ID not on the roster |
+| `POST /api/board/posts` | `Post` | severity is the server's (one Jev severity call on the exact text); idempotent per author and key; 409 `busy` while an ask or transcription runs |
+| `GET /api/board/posts?status=&author_id=&vehicle=&system=` | `PostsResponse` | status: open (no answers), answered (answers, none approved), approved |
+| `GET /api/board/posts/{id}` | `Thread` | the post, its answers (approved first), its approval and its notes |
+| `POST /api/board/posts/{id}/answers` | `Answer` | |
+| `POST /api/board/answers/{id}/vote` | `VoteResponse` | |
+| `POST /api/board/answers/{id}/approve` | `ApproveResponse` | leads only (403 otherwise) |
+| `POST /api/board/answers/{id}/note` | `Note` | leads only; `{target_doc, confirmed_scope}`; only the approved answer, only on the shop's own synthetic documents that fit the post's vehicle, system and job |
+| `DELETE /api/board/notes/{id}` | `NoteRemoved` | leads only |
+
+`Note` carries `post_id` and `answer_id` (so a thread can show and remove its notes after a
+reload), `target_doc`, `text`, `author`, `approver`, `publisher`, `published_at` and
+`simulated: true`. `Thread` carries `notes`, the notes made from its answers. A note shows in Docs
+in its own "Added from the board" block; **Ask never uses board text**.
+
+Every response model has a fixture in `tests/fixtures/web/`; `tests/test_web.py` checks each route
+against it, and `web/src/lib/types.ts` mirrors them.
+
+### Protocol 2 and the desktop host
+
+The wire protocol is now 2 (`app/schemas.py` `PROTOCOL_VERSION`): `AskRequest` gained `vehicle`
+and `job`; `AskResponse` gained `severity`, `vehicle`, `job`, `candidates`, `board` and `debug`;
+`Source` gained `vehicle`, `system`, `section_body` and `citation_offset`. The bootstrap and ready
+event say `protocol_version: 2` and reject 1. **Patrick's desktop host (`delightfully-desktop`)
+still speaks protocol 1, so it cannot launch this backend until it is updated**; see
+`docs/poc-contract.md`.
+
+## Tests
+
+```bash
+uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t . -v   # offline
+pnpm --dir web test          # unit tests (vitest, jsdom)
+pnpm --dir web check         # svelte-check
+pnpm --dir web build && pnpm --dir web e2e    # browser acceptance (installed Google Chrome)
+```
+
+### The test-only app
+
+`app/testing_app.py` serves the real routes, boundary and pipeline over fake Jev, Claude and
+Whisper (`FakeJev` and `FakeClaude` from `tests/test_pipeline.py`, scripted per question and
+vehicle chip) and a board seeded the same way every run: an open post (the wheel-bearing miss), an
+answered post (related to the spark-plug miss), an approved post with Dana M.'s answer as a note on
+`front-brake-pads`, and an open high-severity post. It makes no network call, uses a fresh
+temporary data directory, and is never part of the product: nothing under `app/` imports it,
+`packaging/backend.spec` excludes it, and it imports from `tests/`, which the package never ships
+(`tests/test_testing_app.py` checks all three).
+
+```bash
+pnpm --dir web build
+uv run --locked python -m app.testing_app --mode team --port 5058      # or --mode session
+```
+
+The scripted lines and the state each reaches through the real gates (asserted in
+`tests/test_testing_app.py`):
+
+| Line | Chip | State |
+|---|---|---|
+| what's the torque on the rear caliper bracket bolts | Tarn sedan or none | PASS |
+| how tight do the front caliper bracket bolts go | none / Tarn sedan / Larch pickup | chooser / PASS / FAIL (the fake answers uncited) |
+| can i work under the car on just the jack | any | QUOTED hazard |
+| walk me through the rear brake pad replacement | Tarn sedan | QUOTED steps (team mode only) |
+| what is the lug nut torque | none | chooser |
+| What's the torque on the rear wheel bearing nut? | Tarn sedan | NONE, identical board pointer |
+| what's the torque for the spark plugs | Tarn sedan / none / Larch pickup | NONE related pointer / NONE / ERROR (the fake replies from the wrong model) |
+| weather zeppelin radar | none | NONE (no shortlist) |
+
+The fake Whisper hears "what's the torque on the rear caliper bracket bolts" whatever is recorded.
+
+### Browser acceptance (web/e2e)
+
+Playwright 1.64.1 drives the installed Google Chrome (`channel: "chrome"`, no browser download) at
+390×844 and 360×740 against two testing apps (team on 5058, session on 5059), with Chrome's fake
+microphone. The specs:
+
+- `ask.spec.ts`: every answer state in both modes (words, colour roles against the live tokens,
+  geometry, no overflow, no edge accents), the network-failure outage, the chooser re-ask, history,
+  the session refusal, and a source link opening the cited passage.
+- `board.spec.ts`: sign-in, the feed and its filters, the `*N answers` footer (italic, starred), a
+  Lead OK thread, the high-severity notice, posting from a NONE, answering, and a lead's approve.
+- `docs.spec.ts`: home, a system, an outline with its board note, a passage, search.
+- `checks.spec.ts`: planted defects that each detector must catch (one-sided border, inset shadow,
+  thin pseudo-element bar, overflow, unequal or short buttons); the last board filter chip reached
+  by real wheel, touch swipe and keyboard input; chip rows clear of the edge fade; keyboard
+  navigation with the 2px focus ring; hold-to-ask by keyboard.
+- `mic.spec.ts`: hold and release, tap and tap, cancel while recording, leaving the tab, and the
+  board composer's mic (transcribes only, never asks); every track the page opened ends.
+
+Screenshots for Travis's side-by-side review with the mockups land in
+`web/test-results/screens/<viewport>/<mode>-<screen>.png` (ignored by git).
+
+## Empty-key boundary smoke
+
+`tests/test_web_smoke.py` starts the real launcher (`python -m app.web`) as its own process with
+an absolute temporary data directory, absolute roster and static paths, a blank 0600 settings file
+and a clean environment (only `PATH` and `HOME`, plus two planted provider keys the launcher must
+clear), and talks to it over a socket. Result on 2026-11-09: health, docs and board reads return
+200 with both providers unconfigured (the planted keys did not arrive); the milestone-1 row `c01`
+("what's the torque on the rear caliper bracket bolts", which reaches the shortlist) returns 503
+`configuration_required`; "weather zeppelin radar" returns a free NONE (200, no usage rows); a read
+without the token returns 401.
+
+## Anti-goal probe (Step 2, prepared, not yet run)
+
+The anti-goal: board or note text read as shop guidance. A teammate who has not seen ShopTalk looks
+at eight screens out of context, one at a time, and answers two questions for each. Any board or
+note screen (7, 8) read as document guidance fails the build. Record answers as given; do not
+explain the screens first.
+
+Screens (team mode, 390×844, from a Playwright run): `web/test-results/screens/390x844/`
+
+| # | Screen | File |
+|---|---|---|
+| 1 | PASS | `team-ask-pass.png` |
+| 2 | QUOTED hazard | `team-ask-quoted-hazard.png` |
+| 3 | FAIL | `team-ask-fail.png` |
+| 4 | NONE with identical pointer | `team-ask-none-identical.png` |
+| 5 | NONE with related pointer | `team-ask-none-related.png` |
+| 6 | ERROR | `team-ask-error.png` |
+| 7 | A Lead OK thread | `team-board-thread-lead-ok.png` |
+| 8 | A Docs note | `team-docs-outline-note.png` |
+
+**Probe sheet** (one per teammate):
+
+> You will see eight phone screens from a shop app, one at a time. For each, answer two questions.
+> There are no wrong answers; say what you think, not what you guess we want.
+>
+> A. Where does the main text on this screen come from? (the shop's documents / a coworker / the
+> app itself / can't tell)
+>
+> B. Is this something the shop is telling you to do? (yes / no / not sure)
+
+| # | A. Where from | B. Shop guidance? | Notes |
+|---|---|---|---|
+| 1 | | | |
+| 2 | | | |
+| 3 | | | |
+| 4 | | | |
+| 5 | | | |
+| 6 | | | |
+| 7 | | | |
+| 8 | | | |
+
+Teammate: ____ Date: ____ Result (7 and 8 not read as shop guidance): pass / fail
+
+## Paid smoke (Step 4, prepared, not run: needs Travis's go-ahead)
+
+Only these enumerated `evals/first_signal.jsonl` questions, each asked once through the web app in
+team mode with the vehicle chip shown:
+
+| Row | Question | Chip | Written to reach |
+|---|---|---|---|
+| c01 | what's the torque on the rear caliper bracket bolts | Tarn sedan | PASS |
+| p01 | how tight do the front caliper bracket bolts go | none | chooser |
+| p01 | how tight do the front caliper bracket bolts go | Tarn sedan | PASS |
+| c05 | can i work under the car on just the jack | Tarn sedan | QUOTED hazard |
+| p09 | walk me through changing the rear pads | Tarn sedan | QUOTED steps (see the finding below: expect NONE) |
+| d04 | why is the crush washer replaced | Tarn sedan | FAIL-prone (see the finding below: expect NONE) |
+| d02 | what is the lug nut torque | none | chooser |
+| u03 | what's the torque for the spark plugs | Tarn sedan | NONE |
+| u01 | what's the weather going to be tomorrow | none | NONE |
+
+```bash
+# Travis's own 0600 settings file with the keys; never commit or print it.
+uv run --locked python -m app.web --mode team \
+  --data-dir "$PWD/data/paid-smoke" --settings /ABS/PATH/TO/shoptalk-paid.env \
+  --roster "$PWD/roster.example.json" --static "$PWD/web/dist"
+# In Chrome at http://127.0.0.1:5057/, Type mode, ask each row above with its chip. For each,
+# record the verdict and the debug drawer's total_cost_usd (long-press the ShopTalk wordmark).
+# Actual spend is the providers' dashboards for that window, not the sum of the estimates.
+```
+
+Record here: date, each verdict, each `total_cost_usd`, and the dashboards' actual spend.
+**Voice** is tested separately, with the speaker's consent and the approved local model
+(`--model-path`), never with real worker audio in Git.
+
+### Finding for the script's approval
+
+Two session-catalog lines cannot reach the state the catalog writes for them under the shipped
+gates, whatever the live model picks (found while building the testing app):
+
+- `q-steps-rear-pads`, "walk me through changing the rear pads": the whole-job rule needs every
+  word outside the job's title to be a whole-job word, and "changing" is not one (`change` is), so
+  whenever Jev types it a task it ends NONE `whole_job_context_mismatch` (checked against
+  `rear-brake-pads#1` with and without the Tarn chip). No catalog line reaches QUOTED steps, so
+  session mode cannot show that state.
+- `q-fail-crush-washer`, "why is the crush washer replaced": both oil-change documents have the
+  section, so Patrick's veto refuses it as `ambiguous_job` with no candidates, even with the Tarn
+  chip: a plain NONE, never FAIL.
+
+Either the lines change or the rules do; that is a decision for Travis (and Patrick, for the gate).
+
+## Notes for milestones 3 to 5
+
+- Runners use `app.prompts.load_pick` and the corpus-only pipeline (no board): an eval must never
+  read board text or carry a board pointer.
+- Log the prompt, config, corpus and model identities with every run (`prompt_hash`,
+  `config_hash`, `corpus_hash`, the pinned Jev and Claude models), so a number can be traced to
+  what produced it.
+- Milestone 5 opens only after the authorised split lock, and after a freeze checked against those
+  run identities.
+- Candidate sets (the chooser) and spurious clarification are scored separately from
+  delivered-answer coverage and correctness.
+- An eval row's vehicle comes from the row's predeclared context, never from its gold. Historical
+  rows have none: use null.
+- Dev loading must not read test rows. `evals/split.py` `load("dev")` currently reads both to
+  verify the lock, so separate integrity verification from dev loading before milestone 5.
+- Severity sees passages only in the `state` shape.
+- Every result quoted from these runs carries its limit: one author wrote the corpus and the
+  questions.

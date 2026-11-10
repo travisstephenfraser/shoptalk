@@ -255,13 +255,13 @@
           <button class="st-btn is-primary send" type="submit" aria-label="Send" disabled={!ready || !idle}>→</button>
         </form>
         {#if pilot === "session"}
-          <div class="lines" aria-label="Scripted lines">
+          <div class="lines" role="group" aria-label="Scripted lines">
             {#each lines as line (line)}
               <button type="button" class="st-chip" class:is-on={draft === line} onclick={() => (draft = line)}>{line}</button>
             {/each}
           </div>
         {:else if suggestions.length}
-          <div class="st-chips" aria-label="Part names">
+          <div class="st-chips" role="group" aria-label="Part names">
             {#each suggestions as part (part)}
               <button type="button" class="st-chip" onclick={() => complete(part)}>{part}</button>
             {/each}

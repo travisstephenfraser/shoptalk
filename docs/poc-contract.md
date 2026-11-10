@@ -1,5 +1,16 @@
 # Desktop/backend contract — protocol 1 (wire shapes frozen)
 
+> **Protocol 2 on the `web-app` branch (2026-11-09).** The backend now speaks protocol 2
+> (`app/schemas.py` `PROTOCOL_VERSION = 2`): the bootstrap and the ready event carry
+> `protocol_version: 2`, and a bootstrap with 1 (or 2.0, true, "2") is rejected. `AskRequest`
+> gains optional `vehicle` and `job`; `AskResponse` gains `severity`, `vehicle`, `job`,
+> `candidates`, `board` (a metadata-only pointer: `post_id`, `severity`, `status`, `identical`)
+> and `debug`; `Source` gains `vehicle`, `system`, `section_body` and `citation_offset`. The
+> stdin sidecar (`python -m app`) is otherwise unchanged. **The desktop host
+> (`delightfully-desktop`) still sends protocol 1, so it cannot launch this backend until it
+> bumps its bootstrap to 2 and accepts the new response fields.** The rest of this document
+> describes protocol 1 as frozen; the web mode is described in `web-app.md`.
+
 `app/schemas.py` is authoritative and unchanged from the foundation freeze.
 This is the cold desktop worker's integration guide. Tasks 1–6 backend services
 are now implemented; no runtime fake/demo fallback exists. Offline tests cover

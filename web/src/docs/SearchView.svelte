@@ -68,7 +68,7 @@
     <input class="st-input is-search" type="search" aria-label="Search the documents" autocomplete="off" bind:value={draft} />
   </form>
   {#if vehicle}
-    <div class="st-chips" aria-label="Vehicle">
+    <div class="st-chips" role="group" aria-label="Vehicle">
       <span class="st-chip is-on">{vehicle}</span>
       <button type="button" class="st-chip" onclick={() => onSearch(q, null)}>All vehicles</button>
     </div>

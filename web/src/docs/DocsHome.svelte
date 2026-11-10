@@ -35,7 +35,7 @@
   >
     <input class="st-input is-search" type="search" aria-label="Search the documents" placeholder={docs.length ? `Search ${docs.length} documents…` : "Search the documents…"} autocomplete="off" bind:value={q} />
   </form>
-  <div class="st-chips" aria-label="Vehicle">
+  <div class="st-chips" role="group" aria-label="Vehicle">
     {#each chips as [v, label] (label)}
       <button type="button" class="st-chip" class:is-on={filter === v} aria-pressed={filter === v} onclick={() => onFilter(v)}>{label}</button>
     {/each}

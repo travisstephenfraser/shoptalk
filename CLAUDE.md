@@ -12,20 +12,22 @@ It is a spike, not input to the team's idea selection. The remote is the private
 
 ## State
 
-Milestone 1 (first signal) ran on 2026-10-08, and Travis chose to continue on 2026-10-09. Milestone 2 (corpus and question sets) is being built on the branch `milestone-2` from the task breakdown in `docs/superpowers/plans/2026-10-09-milestone-2-corpus-and-question-sets.md`. As of 2026-10-11 the corpus (131 passages), the 175-row question pool, the anchor rows and the checks are built and committed. The split is not locked: Task 8 waits on Travis for a word that picks 20 labels to check, then a second word that locks the split. Tasks 9 (his anchor check), 10 (his recordings) and 11 (the write-up) follow. The progress ledger, with every ruling made along the way, is `.superpowers/sdd/2026-10-09-milestone-2-corpus-and-question-sets/progress.md` (ignored by git). `README.md` still describes milestone 2 as planned; Task 11 rewrites it. The build order is in `docs/design.md`. That run's rows and printed summary are in `docs/results/`, and `README.md` carries the numbers with their limits; when a number changes, change it in both.
+Milestone 1 (first signal) ran on 2026-10-08. Milestone 2 (131-passage corpus, 175-row question pool, anchor rows and checks) is merged into this branch; its split is **not locked** (the lock waits on Travis's two words, then his anchor check, recordings and write-up). As of 2026-11-09 the web-app plan is built through Task 14: the backend speaks protocol 2, the ShopTalk front end lives in `web/` (Svelte 5 + Vite), `python -m app.web` serves it in team or session mode, and `app/testing_app.py` plus `web/e2e/` give a browser acceptance over fake providers. What is still open (custodian tests, gate-flip review, the parked gate items, the script's approval, the Codex review, the human probe, the paid smoke and the voice test) is listed in `docs/HANDOFF.md`. `docs/web-app.md` is the web app's guide. Milestone-1 numbers are in `docs/results/` and `docs/historical-readme.md` carries them with their limits; when a number changes, change it in both.
 
 ## Commands
 
 ```bash
 uv sync --locked --python 3.13 --group test
 uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t . -v   # offline, builder-visible suite
-# python -m evals.first_signal is PAID; do not run without separate approval.
+SHOPTALK_CUSTODIAN=1 uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t . -v   # Travis only (reads the pool)
+pnpm --dir web test && pnpm --dir web check                       # front-end unit tests and type check
+pnpm --dir web build && pnpm --dir web e2e                        # browser acceptance, installed Chrome, fake providers
+# python -m evals.first_signal is PAID (about 2 cents of Jev and Claude); do not run without separate approval.
 ```
 
 The venv is managed by uv (CPython 3.13). Dependencies are pinned in `uv.lock`; FastAPI and Uvicorn replace the unused Flask placeholder. Models and builds stay outside Git. See `docs/verification.md` for the full packaging commands. The README (`docs/historical-readme.md` for the older one) and `docs/backend-guide.md` hold the technical detail.
 
 ## Rules that are easy to break
-
 
 - **Every value in `corpus/` is invented.** Each file says so at the top. Never present a torque or thickness from it as real.
 - **Tests come first**, and the suite must pass with warnings as errors before a paid run.
@@ -38,4 +40,6 @@ The venv is managed by uv (CPython 3.13). Dependencies are pinned in `uv.lock`; 
 - **Eval results carry their limits.** One author wrote the corpus and the questions, so say so wherever a number is quoted.
 - **Protect the unlocked split.** Implementers do not open `evals/pool.jsonl`, do not run `evals.m2_check`, and run the builder-visible suite, which skips the pool-reading structure tests in `tests/test_sets.py` (they need `SHOPTALK_CUSTODIAN=1`). Travis runs those as custodian and reports pass/fail only.
 - **Never read or print `.env`, credentials, held-out questions or real worker audio.** No paid or vendor calls without separate approval.
+- **`app/testing_app.py` is test-only.** Nothing under `app/` imports it and `packaging/backend.spec` excludes it; keep it that way.
+- **Board text never reaches Ask or a model payload.** Notes show in Docs only, in their own block.
 - **Never push** without Travis asking; fetch right before any push.
