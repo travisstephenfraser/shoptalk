@@ -134,3 +134,142 @@ class RealCorpus(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+SYSTEMS_PATH = ROOT / "prompts" / "systems-v1.json"
+SYNTHETIC_MARKER = "SYNTHETIC TEST DOCUMENT"
+
+
+def _map(**changes):
+    data = json.loads(SYSTEMS_PATH.read_text())
+    data.update(changes)
+    return data
+
+
+class SystemsMap(unittest.TestCase):
+    def load(self, text):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "systems.json"
+            path.write_text(text)
+            return db.load_systems(path, ROOT / "corpus")
+
+    def test_systems_map_covers_corpus(self):
+        systems = db.load_systems(SYSTEMS_PATH)
+        stems = {p.stem for p in (ROOT / "corpus").glob("*.md")}
+        self.assertEqual(set(systems), stems)
+        self.assertEqual(len(systems), 16)
+        self.assertEqual(systems["brake-fluid-flush"], "Brakes")
+        self.assertEqual(systems["shop-waste"], "Shop safety")
+
+    def test_invalid_maps_rejected(self):
+        good = _map()
+        docs = good["documents"]
+        raw = SYSTEMS_PATH.read_text()
+        cases = {
+            "duplicate key": raw.replace(
+                '"oil-change": "Fluids & filters",',
+                '"oil-change": "Fluids & filters", "oil-change": "Brakes",',
+            ),
+            "unknown version": json.dumps(_map(version="systems-v2")),
+            "unknown system": json.dumps(
+                _map(documents={**docs, "oil-change": "Exhaust"})
+            ),
+            "missing stem": json.dumps(
+                _map(documents={k: v for k, v in docs.items() if k != "oil-change"})
+            ),
+            "extra stem": json.dumps(_map(documents={**docs, "ghost": "Brakes"})),
+        }
+        self.assertNotEqual(cases["duplicate key"], raw)
+        for name, text in cases.items():
+            with self.subTest(name), self.assertRaises(ValueError):
+                self.load(text)
+
+    def test_ingest_without_map_still_works(self):
+        with tempfile.TemporaryDirectory() as d:
+            corpus = Path(d) / "corpus"
+            corpus.mkdir()
+            (corpus / "front-brake-pads.md").write_text(DOC)
+            path = Path(d) / "x.db"
+            counts = db.ingest(corpus, path)
+            self.assertEqual(counts, {"task": 1, "step": 1, "hazard": 1})
+            with closing(sqlite3.connect(path)) as conn:
+                self.assertEqual(
+                    conn.execute("select distinct system from chunks").fetchall(),
+                    [("",)],
+                )
+
+    def test_ingest_with_map_requires_known_system_for_every_document(self):
+        with tempfile.TemporaryDirectory() as d:
+            corpus = Path(d) / "corpus"
+            corpus.mkdir()
+            (corpus / "front-brake-pads.md").write_text(DOC)
+            with self.assertRaises(ValueError):
+                db.ingest(corpus, Path(d) / "x.db", systems={})
+            with self.assertRaises(ValueError):
+                db.ingest(
+                    corpus, Path(d) / "x.db", systems={"front-brake-pads": "Nope"}
+                )
+
+    def test_synthetic_comes_from_the_marker_outside_chunk_bodies(self):
+        for stem in ("osha-brake-clutch-asbestos", "oil-change"):
+            text = (ROOT / "corpus" / f"{stem}.md").read_text()
+            chunks = db.parse_doc(text, stem)
+            self.assertEqual(chunks[0]["synthetic"], stem == "oil-change")
+            self.assertFalse(any(SYNTHETIC_MARKER in c["body"] for c in chunks))
+        banner = DOC.replace("SYNTHETIC banner", SYNTHETIC_MARKER)
+        self.assertTrue(db.parse_doc(banner, "x")[0]["synthetic"])
+        self.assertFalse(db.parse_doc(DOC, "x")[0]["synthetic"])
+
+
+class ListDocuments(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.temp.cleanup)
+        cls.path = Path(cls.temp.name) / "index.db"
+        db.ingest(ROOT / "corpus", cls.path, systems=db.load_systems(SYSTEMS_PATH))
+
+    def docs(self, **kw):
+        with closing(sqlite3.connect(self.path)) as conn:
+            return db.list_documents(conn, **kw)
+
+    def test_list_documents_tarn_brakes(self):
+        docs = self.docs(vehicle="Tarn sedan", system="Brakes")
+        self.assertEqual(
+            [d["doc"] for d in docs],
+            ["brake-fluid-flush", "front-brake-pads", "rear-brake-pads"],
+        )
+        self.assertEqual([d["steps"] for d in docs], [4, 6, 6])
+        self.assertEqual([d["hazards"] for d in docs], [2, 2, 1])
+        self.assertEqual(
+            set(docs[0]),
+            {"doc", "title", "vehicle", "system", "synthetic", "steps", "hazards"},
+        )
+        self.assertTrue(all(d["synthetic"] is True for d in docs))
+
+    def test_list_documents_includes_shop_wide(self):
+        docs = self.docs(vehicle="Larch pickup", system="Shop safety")
+        self.assertEqual(len(docs), 4)
+        self.assertTrue(all(d["vehicle"] == "all vehicles" for d in docs))
+        osha = [d for d in docs if d["doc"] == "osha-brake-clutch-asbestos"]
+        self.assertEqual(osha[0]["synthetic"], False)
+
+    def test_sorted_by_system_then_title_and_unfiltered_lists_all(self):
+        docs = self.docs()
+        self.assertEqual(len(docs), 16)
+        keys = [(d["system"], d["title"]) for d in docs]
+        self.assertEqual(keys, sorted(keys))
+
+    def test_corpus_bytes_and_ids_unchanged(self):
+        with closing(sqlite3.connect(self.path)) as conn:
+            ids = [r[0] for r in conn.execute("select id from chunks order by id")]
+        expected = sorted(
+            c["id"]
+            for p in (ROOT / "corpus").glob("*.md")
+            for c in db.parse_doc(p.read_text(encoding="utf-8"), p.stem)
+        )
+        self.assertEqual(ids, expected)
+        self.assertIn("front-brake-pads#5", ids)
+        self.assertEqual(
+            db.corpus_digest(ROOT / "corpus"), db.corpus_digest(ROOT / "corpus")
+        )

@@ -1,0 +1,22 @@
+{
+  "version": "systems-v1",
+  "systems": ["Brakes", "Fluids & filters", "Electrical", "Shop safety"],
+  "documents": {
+    "front-brake-pads": "Brakes",
+    "front-brake-pads-larch": "Brakes",
+    "rear-brake-pads": "Brakes",
+    "rear-brake-shoes": "Brakes",
+    "brake-fluid-flush": "Brakes",
+    "oil-change": "Fluids & filters",
+    "oil-change-larch": "Fluids & filters",
+    "coolant-drain-refill": "Fluids & filters",
+    "transmission-fluid-service": "Fluids & filters",
+    "engine-air-filter": "Fluids & filters",
+    "battery-replacement": "Electrical",
+    "alternator-replacement": "Electrical",
+    "lift-operation": "Shop safety",
+    "shop-safety": "Shop safety",
+    "shop-waste": "Shop safety",
+    "osha-brake-clutch-asbestos": "Shop safety"
+  }
+}

@@ -73,6 +73,7 @@ class Pipeline:
         data_dir: Path,
         *,
         corpus_dir: Path | None = None,
+        systems_path: Path | None = None,
         clients=None,
     ):
         self.finalization_lock = threading.Lock()
@@ -81,15 +82,20 @@ class Pipeline:
         self.corpus = corpus_dir or resource_path("corpus")
         self.clients = clients
         files = sorted(self.corpus.glob("*.md"))
-        digest = hashlib.sha256()
-        self.synthetic = {}
-        for path in files:
-            data = path.read_bytes()
-            digest.update(path.name.encode() + b"\0" + data)
-            self.synthetic[path.stem] = "SYNTHETIC TEST DOCUMENT" in data.decode(
-                "utf-8"
-            )
-        self.corpus_hash = digest.hexdigest()
+        self.synthetic = {
+            path.stem: "SYNTHETIC TEST DOCUMENT" in path.read_text(encoding="utf-8")
+            for path in files
+        }
+        self.corpus_hash = db.corpus_digest(self.corpus)
+        # The bundled corpus gets the bundled map; a custom corpus gets a map only if asked.
+        if systems_path is None and corpus_dir is None:
+            systems_path = resource_path("prompts/systems-v1.json")
+        raw_systems = systems_path.read_bytes() if systems_path else None
+        self.systems = (
+            db.parse_systems(raw_systems, self.corpus) if raw_systems else None
+        )
+        self.systems_hash = db.systems_digest(raw_systems)
+        identity = (self.corpus_hash, db.INDEX_VERSION, self.systems_hash)
         # Rebuild only the explicitly application-owned index, never the log DB.
         # Build and close a disposable sibling before atomically replacing it.
         current = None
@@ -97,22 +103,21 @@ class Pipeline:
             try:
                 with closing(sqlite3.connect(self.paths.index)) as conn:
                     current = conn.execute(
-                        "select hash, version from corpus_identity"
+                        "select hash, version, systems from corpus_identity"
                     ).fetchone()
             except sqlite3.Error:
                 pass
-        if current != (self.corpus_hash, db.INDEX_VERSION):
+        if current != identity:
             temporary = self.paths.root / "index-building.sqlite3"
             try:
                 temporary.unlink(missing_ok=True)
-                db.ingest(self.corpus, temporary)
+                db.ingest(self.corpus, temporary, systems=self.systems)
                 with closing(sqlite3.connect(temporary)) as conn, conn:
                     conn.execute(
-                        "create table corpus_identity (hash text, version text)"
+                        "create table corpus_identity (hash text, version text, systems text)"
                     )
                     conn.execute(
-                        "insert into corpus_identity values (?, ?)",
-                        (self.corpus_hash, db.INDEX_VERSION),
+                        "insert into corpus_identity values (?, ?, ?)", identity
                     )
                 temporary.replace(self.paths.index)
             finally:

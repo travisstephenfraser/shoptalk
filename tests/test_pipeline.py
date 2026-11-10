@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-from app import claude, jev
+from app import claude, db, jev, retrieve
 from app.config import load_settings
 from app.pipeline import Pipeline
 
@@ -609,3 +609,89 @@ class PipelineTests(unittest.TestCase):
         )
         self.assertTrue(all(u.cost_usd is None for u in result.usage))
         self.assertEqual(self.c.calls, [])
+
+
+class SystemsIndexTests(unittest.TestCase):
+    """The sidecar map reaches the index, the identity check and every projection."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.corpus = self.root / "corpus"
+        self.corpus.mkdir()
+        (self.corpus / "rear.md").write_text(DOC)
+        (self.corpus / "front.md").write_text(DOC.replace("Rear", "Front"))
+        self.j, self.c = FakeJev(), FakeClaude()
+        self.settings = load_settings(environ={})
+
+    def map_path(self, **systems):
+        docs = {"rear": "Brakes", "front": "Brakes", **systems}
+        path = self.root / "systems.json"
+        path.write_text(
+            json.dumps(
+                {
+                    "version": "systems-v1",
+                    "systems": ["Brakes", "Fluids & filters", "Electrical", "Shop safety"],
+                    "documents": docs,
+                }
+            )
+        )
+        return path
+
+    def open(self, path):
+        return Pipeline(
+            self.settings,
+            self.root / "data",
+            corpus_dir=self.corpus,
+            systems_path=path,
+            clients=lambda: (self.j, self.c),
+        )
+
+    def test_pipeline_cold_index_has_systems(self):
+        pipeline = self.open(self.map_path(front="Electrical"))
+        self.assertEqual(
+            {c["doc"]: c["system"] for c in pipeline.chunks},
+            {"rear": "Brakes", "front": "Electrical"},
+        )
+        self.assertTrue(all(c["synthetic"] in (0, 1) for c in pipeline.chunks))
+
+    def test_bundled_pipeline_loads_the_bundled_map(self):
+        pipeline = Pipeline(
+            self.settings,
+            self.root / "bundled",
+            clients=lambda: (self.j, self.c),
+        )
+        self.assertEqual(len({c["doc"] for c in pipeline.chunks}), 16)
+        self.assertTrue(all(c["system"] for c in pipeline.chunks))
+
+    def test_reuse_with_unchanged_map(self):
+        path = self.map_path()
+        self.open(path)
+        with patch.object(db, "ingest", wraps=db.ingest) as ingest:
+            self.open(path)
+            self.assertEqual(ingest.call_count, 0)
+
+    def test_rebuild_on_map_only_change(self):
+        self.open(self.map_path())
+        with patch.object(db, "ingest", wraps=db.ingest) as ingest:
+            pipeline = self.open(self.map_path(front="Shop safety"))
+            self.assertEqual(ingest.call_count, 1)
+        self.assertEqual(
+            {c["doc"]: c["system"] for c in pipeline.chunks}["front"], "Shop safety"
+        )
+        # and dropping the map is a different identity again
+        with patch.object(db, "ingest", wraps=db.ingest) as ingest:
+            self.open(None)
+            self.assertEqual(ingest.call_count, 1)
+
+    def test_shortlist_and_docs_agree_on_system_and_synthetic(self):
+        pipeline = self.open(self.map_path(front="Electrical"))
+        with closing(sqlite3.connect(pipeline.paths.index)) as conn:
+            rows = retrieve.shortlist(conn, "bracket bolt torque")
+            docs = {d["doc"]: d for d in db.list_documents(conn)}
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertEqual(row["system"], docs[row["doc"]]["system"])
+            self.assertEqual(row["synthetic"], docs[row["doc"]]["synthetic"])
+            self.assertIsInstance(row["synthetic"], bool)

@@ -54,7 +54,7 @@ def shortlist(conn, question, k=12):
         return []
     rows = conn.execute(
         """
-        select c.id, c.doc, c.title, c.vehicle, c.section, c.type, c.body
+        select c.id, c.doc, c.title, c.vehicle, c.section, c.type, c.body, c.system, c.synthetic
         from chunks_fts join chunks c on c.id = chunks_fts.id
         where chunks_fts match ?
         order by chunks_fts.rank
@@ -62,7 +62,5 @@ def shortlist(conn, question, k=12):
         """,
         (query, k),
     ).fetchall()
-    return [
-        dict(zip(("id", "doc", "title", "vehicle", "section", "type", "body"), row))
-        for row in rows
-    ]
+    keys = ("id", "doc", "title", "vehicle", "section", "type", "body", "system", "synthetic")
+    return [{**dict(zip(keys, row)), "synthetic": bool(row[8])} for row in rows]

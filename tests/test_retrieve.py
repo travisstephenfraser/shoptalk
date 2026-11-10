@@ -105,7 +105,8 @@ class Shortlist(unittest.TestCase):
     def test_rows_carry_what_the_later_steps_need(self):
         row = retrieve.shortlist(self.conn, "crush washer")[0]
         self.assertEqual(
-            sorted(row), ["body", "doc", "id", "section", "title", "type", "vehicle"]
+            sorted(row),
+            ["body", "doc", "id", "section", "synthetic", "system", "title", "type", "vehicle"],
         )
 
 
