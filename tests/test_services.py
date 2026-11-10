@@ -538,3 +538,76 @@ class LiveBoundaryOfflineTests(unittest.TestCase):
                     metadata["reasons"],
                     ["cancelled" if stop == "cancel" else "deadline"],
                 )
+
+
+class ServiceRaceTests(unittest.TestCase):
+    """Codex backend review P2s: one log row per request ID, and no severity after cancel."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.settings = load_settings(environ={})
+        self.j, self.c = FakeJev(), FakeClaude()
+        self.pipeline = Pipeline(
+            self.settings, Path(self.temp.name), clients=lambda: (self.j, self.c)
+        )
+        self.services = RealServices(
+            self.settings, Path(self.temp.name), None, pipeline=self.pipeline
+        )
+        self.addCleanup(self.services.close)
+
+    def rows(self):
+        with closing(sqlite3.connect(self.pipeline.paths.logs)) as conn:
+            return [
+                (r[0], json.loads(r[1]))
+                for r in conn.execute("select request_id, metadata from requests")
+            ]
+
+    def test_refusal_never_takes_an_active_request_row(self):
+        request_id = str(uuid4())
+        with self.services._lock:
+            self.services._active = (request_id, threading.Event())
+        self.services.record_refusal(request_id, "ask", "not_in_script")
+        with self.services._lock:
+            self.services._active = None
+        # The original operation still writes its own one terminal row.
+        from app.request_log import record
+
+        record(
+            self.pipeline.paths.logs,
+            request_id,
+            {"operation": "ask", "verdict": "PASS", "reasons": [], "usage": []},
+        )
+        self.assertEqual(
+            [(i, m["verdict"]) for i, m in self.rows()], [(request_id, "PASS")]
+        )
+
+    def test_severity_never_commits_after_cancel(self):
+        from app import jev
+        from app.services import ServiceError
+
+        self.j.severity = "low"
+        request_id = str(uuid4())
+        real = jev.validate
+
+        def cancelled_during(*args, **kwargs):
+            self.assertTrue(self.services.cancel(request_id))
+            return real(*args, **kwargs)
+
+        with patch.object(jev, "validate", side_effect=cancelled_during):
+            with self.assertRaises(ServiceError) as caught:
+                self.services.classify_severity(
+                    "how tight are the hub nuts", request_id=request_id
+                )
+        self.assertEqual(caught.exception.code, "cancelled")
+        ((logged_id, meta),) = self.rows()
+        self.assertEqual(
+            (logged_id, meta["verdict"], meta["reasons"]),
+            (request_id, "ERROR", ["cancelled"]),
+        )
+        # A malformed reply still reads as high and unclassified, not an error.
+        self.j.invalid = True
+        self.assertEqual(
+            self.services.classify_severity("how tight", request_id=str(uuid4())),
+            ("high", False),
+        )

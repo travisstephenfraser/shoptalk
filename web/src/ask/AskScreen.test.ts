@@ -334,7 +334,7 @@ describe("cancel, stale and retry", () => {
     expect(s.api.cancel).toHaveBeenCalledWith("uuid-1");
     s.asks[0].d.resolve({ ...PASS, answer: "76 ft-lb." });
     await flush();
-    expect(screen.getByText("Couldn't reach the answer service")).toBeTruthy();
+    expect(screen.getByText("Cancelled")).toBeTruthy();
     expect(text(answerRegion(s.el))).toContain('"lug nut torque"');
     expect(text(s.el)).not.toContain("76 ft-lb");
     expect(s.session.get().history).toEqual([]);

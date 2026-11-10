@@ -256,7 +256,11 @@ class RealServices:
     def record_refusal(self, request_id: str, operation: str, reason: str) -> None:
         """One outcome-only row for a request refused before any work (no text, no usage)."""
         with self._lock:
-            if self._used(request_id):
+            # An active request owns its one terminal row; a refused retry that shares its UUID
+            # must not claim it first (Codex backend review P2).
+            if self._used(request_id) or (
+                self._active is not None and self._active[0] == request_id
+            ):
                 return
             record(
                 self.pipeline.paths.logs,
@@ -333,6 +337,11 @@ class RealServices:
         finally:
             try:
                 with self._lock:
+                    # Finalised under the shared lock, as Ask and Transcribe are: a cancel that
+                    # landed before this point wins, and the post is not created.
+                    stopped = cancel.is_set()
+                    if stopped:
+                        verdict, reasons = "ERROR", ["cancelled"]
                     record(
                         self.pipeline.paths.logs,
                         request_id,
@@ -346,6 +355,8 @@ class RealServices:
                             "prompt_hash": self.pipeline.pick_hash,
                         },
                     )
+                    if stopped:
+                        raise ServiceError("cancelled", 409, "Operation cancelled.")
             finally:
                 self._finish(budget)
 
