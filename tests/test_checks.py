@@ -406,22 +406,40 @@ class NumberBoundTests(unittest.TestCase):
             "Tarn sedan | Alternator replacement | 4. Fit the new alternator\n"
             "Tighten the lower bolt to 32 ft-lb and the upper bolt to 18 ft-lb."
         )
-        for source, text, parts, ok in (
-            (battery, "Tighten the hold-down nuts to 4 ft-lb.", {"nut"}, False),
-            (battery, "Tighten the hold-down nuts to 6 ft-lb.", {"nut"}, True),
-            (battery, "Tighten the terminal nuts to 4 ft-lb.", {"terminal", "nut"}, True),
-            (alternator, "Tighten the upper bolt to 32 ft-lb.", {"bolt"}, False),
-            (alternator, "Tighten the upper bolt to 18 ft-lb.", {"bolt"}, True),
-            (alternator, "Tighten the lower bolt to 32 ft-lb.", {"bolt"}, True),
+        hold = {"hold", "down"}
+        for source, text, parts, modifiers, ok in (
+            (battery, "Tighten the hold-down nuts to 4 ft-lb.", {"nut"}, set(), False),
+            (battery, "Tighten the hold-down nuts to 6 ft-lb.", {"nut"}, set(), True),
+            (battery, "Tighten the terminal nuts to 4 ft-lb.", {"terminal", "nut"}, set(), True),
+            (alternator, "Tighten the upper bolt to 32 ft-lb.", {"bolt"}, set(), False),
+            # Asked only "the bolt", the upper bolt's value does not bind: "upper" names it.
+            (alternator, "Tighten the upper bolt to 18 ft-lb.", {"bolt"}, set(), False),
+            (alternator, "Tighten the upper bolt to 18 ft-lb.", {"upper", "bolt"}, set(), True),
+            (alternator, "Tighten the lower bolt to 32 ft-lb.", {"bolt"}, set(), True),
+            # An answer that drops the modifier or says "them" still binds to the asked part's
+            # own clause: "what's the torque on the terminal nuts" is 4, never the hold-down 6.
+            (battery, "Tighten the nuts to 6 ft-lb.", {"terminal", "nut"}, set(), False),
+            (battery, "Tighten them to 6 ft-lb.", {"terminal", "nut"}, set(), False),
+            (battery, "Tighten them to 4 ft-lb.", {"terminal", "nut"}, set(), True),
+            # "how tight do the hold-down nuts go": the question's modifiers reach the check.
+            (battery, "Tighten the nuts to 4 ft-lb.", {"nut"}, hold, False),
+            (battery, "Tighten them to 4 ft-lb.", {"nut"}, hold, False),
+            (battery, "Tighten them to 6 ft-lb.", {"nut"}, hold, True),
+            # "what's the torque on the upper bolt": 32 is the lower bolt.
+            (alternator, "Tighten the bolt to 32 ft-lb.", {"upper", "bolt"}, set(), False),
+            (alternator, "Torque it to 32 ft-lb.", {"upper", "bolt"}, set(), False),
+            (alternator, "Torque it to 18 ft-lb.", {"upper", "bolt"}, set(), True),
         ):
-            with self.subTest(text=text):
+            with self.subTest(text=text, parts=parts, modifiers=modifiers):
                 start = source.index("Tighten")
                 content, sources = broad(text, source=source)
                 content[0]["citations"][0].update(
                     start_char_index=start, cited_text=source[start:]
                 )
                 self.assertEqual(check_answer(content, sources), [])
-                self.assertEqual(checks.number_bound(content, sources, parts), ok)
+                self.assertEqual(
+                    checks.number_bound(content, sources, parts, modifiers=modifiers), ok
+                )
 
     def test_socket_size_is_not_a_bolt_spec(self):
         source = (
@@ -429,10 +447,18 @@ class NumberBoundTests(unittest.TestCase):
             "Remove the two 14 mm slide pin bolts and lift the front caliper off the bracket."
         )
         start = source.index("Remove")
-        content, sources = broad("The front caliper bracket bolts are 14 mm.", source=source)
-        content[0]["citations"][0].update(start_char_index=start, cited_text=source[start:])
-        self.assertEqual(check_answer(content, sources), [])
-        self.assertFalse(checks.number_bound(content, sources, self.PARTS))
+        for text in (
+            "The front caliper bracket bolts are 14 mm.",
+            "The bolts are 14 mm.",
+            "They take 14 mm.",
+        ):
+            with self.subTest(text=text):
+                content, sources = broad(text, source=source)
+                content[0]["citations"][0].update(
+                    start_char_index=start, cited_text=source[start:]
+                )
+                self.assertEqual(check_answer(content, sources), [])
+                self.assertFalse(checks.number_bound(content, sources, self.PARTS))
 
     def test_right_value_beside_its_part_passes(self):
         content, sources = broad("Tighten the rear caliper bracket bolts to 58 ft-lb.")

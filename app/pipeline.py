@@ -398,10 +398,12 @@ class Pipeline:
                     reasons.append("generated_none")
                     return response
                 failure = checks.check_answer(completion.content, evidence)
+                asked = gates.request(text, self.chunks, self.gate_vocab)
                 if not failure and not checks.number_bound(
                     completion.content,
                     evidence,
-                    gates.part_words(text, self.gate_vocab, self.chunks),
+                    asked.parts,
+                    modifiers=asked.literal,
                 ):
                     failure.append("number_not_bound")
                 if not failure:

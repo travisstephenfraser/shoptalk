@@ -299,6 +299,56 @@ class GateTests(unittest.TestCase):
                 )
                 self.assertTrue(self.check(text, "front-brake-pads#6", vehicle=TARN).ok)
 
+    def test_doubtful_value_questions_are_numeric(self):
+        # When in doubt a request is numeric: the socket-size-only chunk is refused for each.
+        for text in (
+            "what size are the front caliper bracket bolts",
+            "what do the front caliper bracket bolts take",
+            "front caliper bracket bolts, what should they be at",
+            "what are the front caliper bracket bolts",
+            "tell me the front caliper bracket bolt number",
+            "how many foot pounds on the front caliper bracket bolts",
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(gates.request(text, self.chunks, self.vocab).kinds)
+                with patch.object(gates, "PATRICK_VETO", False):
+                    self.assertEqual(
+                        self.check(text, "front-brake-pads#3", vehicle=TARN).reason,
+                        "context_mismatch",
+                    )
+        self.assertFalse(
+            gates.request("what are the steps for rear brake pads", self.chunks, self.vocab).kinds
+        )
+
+    def test_value_clause_names_every_part(self):
+        battery = self.by_id["battery-replacement#5"]["body"]
+        self.assertIn("terminal nuts to 4 ft-lb and the hold-down nuts to 6 ft-lb", battery)
+        with patch.object(gates, "PATRICK_VETO", False):
+            # "terminal nuts" are not the hold-down nuts, so only the 6 ft-lb clause binds.
+            self.assertTrue(self.check("how tight do the hold-down nuts go", "battery-replacement#5", vehicle=TARN).ok)
+            self.assertTrue(self.check("what's the torque on the terminal nuts", "battery-replacement#5", vehicle=TARN).ok)
+            self.assertTrue(self.check("what's the torque on the upper bolt", "alternator-replacement#5", vehicle=TARN).ok)
+        req = gates.request("how tight do the hold-down nuts go", self.chunks, self.vocab)
+        self.assertEqual((set(req.parts), set(req.literal)), ({"nut"}, {"hold", "down"}))
+        rows = [("bolt", "Tighten the front slide pin bolts to 25 ft-lb.")]
+        for part, clause in rows:
+            self.assertEqual(
+                gates._counted(clause.lower(), {"caliper", "bracket", part}, gates.part_vocabulary(self.vocab, self.chunks), self.vocab),
+                set(),
+            )
+
+    def test_whole_job_request_never_binds_a_hazard(self):
+        # A hazard pick is quoted alone, so it cannot answer a request for the job's steps.
+        with patch.object(gates, "PATRICK_VETO", False):
+            self.assertEqual(
+                self.check("walk me through changing the rear pads", "rear-brake-pads#8").reason,
+                "context_mismatch",
+            )
+            for pick in ("rear-brake-pads#1", "rear-brake-pads#5"):
+                with self.subTest(pick=pick):
+                    self.assertTrue(self.check("walk me through changing the rear pads", pick).ok)
+                    self.assertTrue(self.check("how do i change the rear pads", pick).ok)
+
     def test_operation_binds_in_the_span(self):
         text = "what do i hang the front caliper from once it's off"
         for pick, ok in (

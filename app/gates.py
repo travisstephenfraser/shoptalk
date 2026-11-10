@@ -19,21 +19,22 @@ The rule, in order:
    - for a request that asks for no number, an operation the question says ("hang", "loosen",
      "where does it go"; the groups in `prompts/gates-v1.txt`) is said in the span too, beside a
      part the span itself names;
-   - a "why" question binds only background or hazard sections, and a walkthrough ("walk me
-     through", "the steps") only the job's overview, from which the pipeline quotes the steps;
+   - a "why" question binds only background or hazard sections;
    - every modifier said before a part ("spark" plugs, "timing" belt, "drain" plug) and the word
      after "what"/"which" ("what brand") are in the span itself;
    - a requested side is the side the span gives a requested part ("the front caliper"), or the
      title's when the span gives none;
    - for a numeric request (how much, how tight, how long, how far, how many, what torque, the
      spec, set to: the triggers below), a
-     clause of the span holds a value and unit, or an authored count, of the asked kind next to a
-     part word said in that clause. A socket size is a size, not a length; a part word counts only
+     clause of the span holds a value and unit, or an authored count, of the asked kind, and
+     that clause names every requested part and modifier. A socket size is a size, not a length; a part word counts only
      when it is not the modifier of another, unrequested part ("caliper" in "caliper bracket
      bolts" is not the caliper; "bracket" in "bracket bolts" is, since bolts and nuts carry their
      part's value), so another part's torque never binds.
    A pick without such a span is `context_mismatch`.
-4. Hazard picks are quoted word for word and skip step 5, as in Patrick's pipeline.
+4. Hazard picks are quoted word for word and skip step 5, as in Patrick's pipeline; a request
+   for the job's steps (the pipeline's whole-job trigger) never binds a hazard, which is quoted
+   alone.
 5. Any other non-hazard document whose span qualifies in the same context competes: by vehicle, by
    side or by job. A document written for the same job on another vehicle or side (its title is
    the same once side words are removed) is bound only on the requested words it uses at all, so a
@@ -67,7 +68,10 @@ WHOLE_JOB = frozenset(
     "installation job please explain all entire full complete".split()
 )
 PLAIN = frozenset({"new", "old"})
-WALKTHROUGH = re.compile(r"walk\s+me\s+through|from\s+start|\bsteps\b|\bprocedure\b", re.I)
+# The pipeline's own whole-job trigger: such a request is answered with the job's steps.
+WHOLE_JOB_REQUEST = re.compile(
+    r"walk\s+me\s+through|from\s+start|steps|procedure|how\b.*\b(?:replace|change|install)\b", re.I
+)
 FASTENERS = frozenset({"bolt", "nut"})
 ATTRIBUTE_SKIP = frozenset({"kind", "type", "sort"})
 
@@ -120,14 +124,18 @@ KIND_PHRASES = {
     ("how", "often"): {"interval"},
     ("what", "torque"): {"torque"},
     ("what", "size"): {"size"},
+    ("foot", "pound"): {"torque"},
 }
 # Words and phrases that ask for a specification without naming its kind: any measured value
 # binds (a socket size does not; a size is asked for by name).
 SPECIFIED = frozenset({"torque", "volume", "length", "time", "distance", "voltage", "weight", "temperature", "interval"})
 SPEC_WORDS = frozenset(
-    "spec specs specification specifications setting settings value values rating rated".split()
+    "spec specs specification specifications setting settings value values rating rated "
+    "take takes number numbers".split()
 )
-SPEC_PHRASES = frozenset({("set", "to"), ("torqued", "to"), ("go", "to"), ("goes", "to")})
+SPEC_PHRASES = frozenset(
+    {("set", "to"), ("torqued", "to"), ("go", "to"), ("goes", "to"), ("be", "at")}
+)
 TRIGGERS = (
     frozenset(KIND_WORDS)
     | SPEC_WORDS
@@ -290,7 +298,7 @@ class Request:
     named: frozenset  # vehicles said in the question, lower case
     operations: frozenset = frozenset()  # raw words of every operation the question says
     why: bool = False  # a "why" question: answered by background or a hazard, never a step
-    walkthrough: bool = False  # "walk me through", "the steps": answered by the job's overview
+    whole_job: bool = False  # the pipeline's whole-job trigger: a hazard alone does not answer it
 
 
 def _vehicle_names(chunks):
@@ -332,12 +340,19 @@ def request(text: str, chunks, vocab: Vocab) -> Request:
         ):
             literal.add(nxt)
     kinds = {KIND_WORDS[w] for w in present if w in KIND_WORDS}
-    if present & SPEC_WORDS:
-        kinds |= SPECIFIED
     for a, b in zip(raw, raw[1:]):
         kinds |= KIND_PHRASES.get((a, fold(b, vocab)), set())
-        if (a, b) in SPEC_PHRASES:
-            kinds |= SPECIFIED
+    # When in doubt a request is numeric: a question that names no quantity kind but asks for a
+    # spec, what a part takes or is set to, or "what are the <part>", binds any measured value.
+    # These never widen a request that already names its kind.
+    if not kinds:
+        doubt = bool(present & SPEC_WORDS) or any((a, b) in SPEC_PHRASES for a, b in zip(raw, raw[1:]))
+        for i in range(len(raw) - 1):
+            if raw[i] == "what" and raw[i + 1] in ("are", "is", "s"):
+                rest = [t for t in tokens[i + 2 :] if t is not None and t not in SIDES]
+                doubt |= bool(rest) and rest[0] in parts
+        if doubt:
+            kinds = set(SPECIFIED)
     operations = frozenset().union(*(g for g in vocab.operations if g & set(raw)))
     named = {
         v
@@ -353,7 +368,7 @@ def request(text: str, chunks, vocab: Vocab) -> Request:
         frozenset(named),
         operations,
         bool(raw) and raw[0] == "why",
-        bool(WALKTHROUGH.search(text)),
+        bool(WHOLE_JOB_REQUEST.search(text)),
     )
 
 
@@ -378,7 +393,9 @@ def _counted(clause: str, parts, parts_vocab, vocab) -> set[str]:
     """Requested part words in a clause that are not modifiers of another, unrequested part.
 
     A part's own fasteners carry its value: "bracket" counts in "bracket bolts", but "caliper"
-    does not count in "caliper bracket bolts".
+    does not count in "caliper bracket bolts". A requested fastener does not count when an
+    unrequested part names it: "bolts" in "slide pin bolts" are not the bracket bolts, and "nuts"
+    in "terminal nuts" are not the hold-down nuts.
     """
     tokens = [fold(t, vocab) for t in re.findall(r"[a-z0-9]+", clause)]
     return {
@@ -390,6 +407,12 @@ def _counted(clause: str, parts, parts_vocab, vocab) -> set[str]:
             or tokens[i + 1] not in parts_vocab
             or tokens[i + 1] in parts
             or tokens[i + 1] in FASTENERS
+        )
+        and not (
+            t in FASTENERS
+            and i > 0
+            and tokens[i - 1] in parts_vocab
+            and tokens[i - 1] not in parts
         )
     }
 
@@ -412,8 +435,6 @@ def _qualifies(chunk, req: Request, parts, literal, parts_vocab, vocab, scoped=F
     title = words(chunk["title"], vocab)
     if req.why and chunk["type"] not in ("train", "hazard"):
         return False
-    if req.walkthrough and chunk["type"] != "task":
-        return False
     if not (parts | req.sides) <= words(jev.passage_text(chunk), vocab):
         return False
     for span in spans(chunk["body"]):
@@ -431,8 +452,11 @@ def _qualifies(chunk, req: Request, parts, literal, parts_vocab, vocab, scoped=F
         if req.sides and not req.sides <= (_sides(span, parts, vocab) or (title & SIDES)):
             continue
         if req.kinds:
+            # The value's own clause names every requested part and modifier.
             if any(
-                q.kind in req.kinds and _counted(q.clause, parts, parts_vocab, vocab)
+                q.kind in req.kinds
+                and parts <= _counted(q.clause, parts, parts_vocab, vocab)
+                and literal <= words(q.clause, vocab)
                 for q in quantities(span)
             ):
                 return True
@@ -475,7 +499,9 @@ def _rule(text, chunk, chunks, vocab, vehicle) -> GateResult:
     if not _qualifies(chunk, req, req.parts, req.literal, parts_vocab, vocab):
         return refused
     if chunk["type"] == "hazard":
-        return GateResult(True, "ok", [])
+        # A hazard pick is quoted alone, before the whole-job path, so it never answers a request
+        # for the job's steps.
+        return refused if req.whole_job else GateResult(True, "ok", [])
     job = _job(chunk["title"], vocab)
     docs: dict[str, list[dict]] = {}
     for c in chunks:

@@ -177,7 +177,9 @@ def _clauses(text: str, offset: int = 0) -> list[tuple[int, int]]:
     return bounds
 
 
-def number_bound(answer: list[dict], citations: list[dict], part_words) -> bool:
+def number_bound(
+    answer: list[dict], citations: list[dict], part_words, *, modifiers=()
+) -> bool:
     """Every number in a generated clause sits, in a cited source clause, beside its part.
 
     `answer` is the generated content blocks and `citations` the cited sources (`{"id", "text"}`,
@@ -185,7 +187,10 @@ def number_bound(answer: list[dict], citations: list[dict], part_words) -> bool:
     (with its unit when the answer gives one) inside one of its sentence's citations, in a source
     body sentence that names every question part word, and in a clause of that sentence where a
     question part counts as the gates count it (not the modifier of another part) and that holds
-    every part and modifier the answer's own clause says. So a broad citation cannot lend the
+    every part and modifier the answer's own clause says. That source clause must also count
+    every question part (as the gates count them) and hold every question modifier (`modifiers`,
+    the words said before a part, such as "hold-down"), so an answer that says only "the nuts" or
+    "them" still binds to the asked part's own clause. So a broad citation cannot lend the
     slide-pin value to the bracket bolts, "the hold-down nuts" cannot take the terminal nuts'
     4 ft-lb from the same sentence, and a socket size cannot become a bolt's spec. Run it after
     `check_answer`; it raises the same ValueError on a bad citation.
@@ -194,6 +199,7 @@ def number_bound(answer: list[dict], citations: list[dict], part_words) -> bool:
 
     vocab = gates.VOCAB
     parts = set(part_words)
+    modifiers = set(modifiers)
     vehicles = [
         {"vehicle": m.group().split("|")[0].strip()}
         for source in citations
@@ -216,9 +222,9 @@ def number_bound(answer: list[dict], citations: list[dict], part_words) -> bool:
                     continue
                 for ca, cb in _clauses(sentence, a):
                     clause = source[ca:cb]
-                    if parts and not gates._counted(clause.lower(), parts, parts_vocab, vocab):
+                    if not parts <= gates._counted(clause.lower(), parts, parts_vocab, vocab):
                         continue
-                    if not said <= gates.words(clause):
+                    if not (said | modifiers) <= gates.words(clause):
                         continue
                     for m in NUMBER.finditer(source):
                         if (

@@ -1,6 +1,6 @@
 # Gate flips: rebuilt context gates against Patrick's
 
-2026-11-09, Task 4 of the ShopTalk web-app plan, revised after review the same day. This file
+2026-11-09, Task 4 of the ShopTalk web-app plan, revised after two rounds of review the same day. This file
 asks for review of a change to **Patrick's safety logic**: the context and ambiguity gates that
 decide whether ShopTalk may show one document's number at all moved from `app/pipeline.py`
 (`_context`, `_unambiguous`) to `app/gates.py`. His gates are frozen word for word in
@@ -26,25 +26,25 @@ Each case runs with no chip, a compatible chip and a conflicting one. Patrick's 
 
 What a pick must show depends on the question:
 
-- **A question that asks for a number** needs a value of the asked kind in the same clause as the part.
+- **A question that asks for a number** needs a value of the asked kind in a clause that names every requested part and modifier. When in doubt a question is treated as numeric: "spec", "set to", "take", "be at" and "what are the <part>" all count. A bolt or nut does not count when an unrequested part names it, so the bolts in "slide pin bolts" are not the bracket bolts.
 - **Any other question** needs its operation word, if it says one ("hang", "loosen", "where does it go"), in the same sentence as a part the sentence names.
 - **A "why" question** needs a background or hazard section.
-- **A walkthrough** needs the job's overview.
+- **A request for the job's steps** (the pipeline's whole-job trigger) never binds a hazard, because a hazard is quoted alone.
 
-The answer verifier (`checks.number_bound`) also binds every number in a draft, clause by clause, to a cited source clause that names the part.
+The answer verifier (`checks.number_bound`) also binds every number in a draft, clause by clause, to a cited source clause. That clause must count every question part and hold every question modifier, so an answer that says only "the nuts" or "them" cannot take the neighbouring clause's value.
 
 **Planted-error check.** The replay was run against mutations of the new gate: side binding off, modifiers off, spoken vehicle ignored, numeric requests treated as plain, socket sizes counted as lengths, the bolt-and-nut rule off, sibling relaxation off, and, since review, operation binding off. Each one breaks rows. The first run caught only four of the seven, and the side, size and caliper cases were added for that. `test_planted_errors_are_caught` keeps five of these checks.
 
 | Patrick's gates | rebuilt gates as shipped | rows |
 |---|---|---:|
-| ok | ok | 41 |
-| ok | refused, a wrong pick | 167 |
+| ok | ok | 45 |
+| ok | refused, a wrong pick | 163 |
 | ok | refused, a right pick (listed under Withdrawn answers) | 7 |
-| refused | refused | 1,033 |
-| refused | would answer, held back by Patrick's veto (listed under Proposed) | 20 |
+| refused | refused | 1,024 |
+| refused | would answer, held back by Patrick's veto (listed under Proposed) | 29 |
 | shortlist empty | never reaches a gate | 6 |
 
-The 167 are picks his gates let through that do not hold the asked thing for the context. Among them:
+The 163 are picks his gates let through that do not hold the asked thing for the context. Among them:
 
 - the bracket-bolt and slide-pin sentences, accepted as the front caliper's "torque" (s3);
 - the hot-oil and used-oil hazards, quoted for "how much oil does the engine take" (p04, k3);
@@ -53,12 +53,12 @@ The 167 are picks his gates let through that do not hold the asked thing for the
 - the battery-spark hazard, accepted for "how do I keep the radio stations" (p07);
 - the front pad steps, accepted for "what brand of brake pads" (u04).
 
-None of the 167 is accepted by the rebuilt gates, with or without the veto.
+None of the 163 is accepted by the rebuilt gates, with or without the veto.
 
 ## Patrick's veto (rejected by default)
 
-The rebuilt rule on its own would answer the 20 rows below, all of which his gates refuse. I
-checked each one against its passage, and each is a right pick for its context. None is approved,
+The rebuilt rule on its own would answer the 29 rows below, all of which his gates refuse. I
+checked each one against its passage, and each is a right pick for its context. The nine p09 rows are right picks for the job: the pipeline's whole-job path quotes the rear pad job's steps from any of its sections. That path still applies its own wording check, though, so for this exact phrasing ("changing") the pipeline would return NONE after the gate. None is approved,
 so the shipped gate keeps his refusal: `gates.check` runs his rule after the new one and refuses
 whatever he refused, with his reason and no candidates (`gates.PATRICK_VETO`). The rebuilt gates
 can therefore refuse more than his, never less.
@@ -85,6 +85,15 @@ sentence holds. A row with no number would have gone to generation with that pas
 | p06 | compatible | `battery-replacement#3` | which battery cable comes off first | Tarn sedan | ambiguous_job | ok | no number asked |
 | p07 | none | `battery-replacement#2` | how do i keep the radio stations from getting wiped when i swap the battery | none | ambiguous_job | ok | no number asked |
 | p07 | compatible | `battery-replacement#2` | how do i keep the radio stations from getting wiped when i swap the battery | Tarn sedan | ambiguous_job | ok | no number asked |
+| p09 | none | `rear-brake-pads#9` | walk me through changing the rear pads | none | context_mismatch | ok | no number asked |
+| p09 | none | `rear-brake-pads#2` | walk me through changing the rear pads | none | context_mismatch | ok | no number asked |
+| p09 | none | `rear-brake-pads#5` | walk me through changing the rear pads | none | context_mismatch | ok | no number asked |
+| p09 | none | `rear-brake-pads#3` | walk me through changing the rear pads | none | context_mismatch | ok | no number asked |
+| p09 | compatible | `rear-brake-pads#9` | walk me through changing the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| p09 | compatible | `rear-brake-pads#2` | walk me through changing the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| p09 | compatible | `rear-brake-pads#5` | walk me through changing the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| p09 | compatible | `rear-brake-pads#3` | walk me through changing the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| p09 | compatible | `rear-brake-pads#7` | walk me through changing the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
 | d01 | compatible | `oil-change#3` | what is the drain plug torque | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
 | d03 | none | `battery-replacement#1` | what tools do i need for the battery replacement | none | ambiguous_job | ok | no number asked |
 | d03 | compatible | `battery-replacement#1` | what tools do i need for the battery replacement | Tarn sedan | ambiguous_job | ok | no number asked |
