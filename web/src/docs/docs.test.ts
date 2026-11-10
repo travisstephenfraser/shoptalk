@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/sve
 import { tick } from "svelte";
 import Docs from "./Docs.svelte";
 import Shell from "../Shell.svelte";
-import { citedRanges, contentWords, type DocsView } from "./docs";
+import { STOPWORDS, citedRanges, contentWords, type DocsView } from "./docs";
+import RETRIEVE from "../../../app/retrieve.py?raw";
 import { createSession } from "../lib/session";
 import type { ShellApi } from "../shell";
 import type {
@@ -315,6 +316,11 @@ describe("search", () => {
 });
 
 describe("content words", () => {
+  it("uses exactly the backend's stopword list (app/retrieve.py)", () => {
+    const block = /STOPWORDS = frozenset\(\s*"""([\s\S]*?)"""/.exec(RETRIEVE)![1];
+    expect([...STOPWORDS].sort()).toEqual([...new Set(block.split(/\s+/).filter(Boolean))].sort());
+  });
+
   it("drops question filler and keeps the part words", () => {
     expect(contentWords("how tight do the front caliper bracket bolts go")).toBe("tight front caliper bracket bolts");
     expect(contentWords("rear wheel bearing nut torque")).toBe("rear wheel bearing nut torque");

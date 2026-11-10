@@ -2,7 +2,7 @@
   // The app shell: header (wordmark, Switch person, vehicle chip), the Ask/Board/Docs tabs with the
   // Board badge, and the hand-offs from Ask into the board. Ask stays mounted while hidden so its
   // answer and any question in flight survive a trip to the board.
-  import { onDestroy, onMount, untrack } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import AskScreen from "./ask/AskScreen.svelte";
   import VehicleChip from "./ask/VehicleChip.svelte";
   import Board from "./board/Board.svelte";
@@ -52,6 +52,11 @@
   let view = $state<BoardView>({ kind: "feed" });
   let docsView = $state<DocsView>({ kind: "home" });
   let debugOpen = $state(false);
+  let wordmark: HTMLElement | undefined;
+  function closeDebug() {
+    debugOpen = false;
+    void tick().then(() => wordmark?.focus());
+  }
   let returnTab: Tab = "ask";
   let vehicles = $state<string[]>([]);
   let myPosts = $state<Post[]>([]);
@@ -173,6 +178,8 @@
   <header class="head">
     <span
       class="wordmark"
+      bind:this={wordmark}
+      tabindex="-1"
       role="presentation"
       onpointerdown={pressStart}
       onpointerup={pressEnd}
@@ -247,7 +254,7 @@
     </main>
   {/if}
   {#if debugOpen}
-    <DebugDrawer response={lastResponse} onClose={() => (debugOpen = false)} />
+    <DebugDrawer response={lastResponse} onClose={closeDebug} />
   {/if}
 </div>
 

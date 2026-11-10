@@ -32,7 +32,7 @@ describe("history", () => {
   it("history_keeps_saved_context: the scope each question was asked in, newest first", () => {
     const session = createSession(null);
     session.setVehicle("Tarn sedan");
-    session.addHistory(q("front caliper bolts", "Tarn sedan", "front-brake-pads"), PASS);
+    session.addHistory(q("front caliper bolts", "Tarn sedan", "front-brake-pads"), { ...PASS, answer: "79 ft-lb. Front caliper bracket bolts." });
     session.setVehicle("Larch pickup"); // the session moves on
     session.addHistory(q("larch oil drain plug", "Larch pickup"), { ...PASS, request_id: "r2", answer: "Tighten the plug to 20 ft-lb.", sources: [] });
     const { container } = render(HistoryList, { props: { entries: session.get().history } });
@@ -47,6 +47,27 @@ describe("history", () => {
     // each row leads with the number
     expect(text(rows[1].querySelector(".st-history-a"))).toContain("79");
     expect(text(rows[1].querySelector(".st-history-a"))).toContain("ft-lb");
+  });
+
+  it("only PASS and RERUN_PASS may show a number; every other verdict gets its label", () => {
+    const lead = "79 ft-lb. Tighten the front caliper bracket bolts, 2 of them.";
+    const row = (r: Partial<AskResponse>) => {
+      const session = createSession(null);
+      session.addHistory(q("x", "Tarn sedan"), { ...PASS, answer: lead, ...r });
+      const { container } = render(HistoryList, { props: { entries: session.get().history } });
+      const t = text(container.querySelector(".st-history-a"));
+      cleanup();
+      return t;
+    };
+    expect(row({ verdict: "PASS" })).toBe("79 ft-lb");
+    expect(row({ verdict: "RERUN_PASS" })).toBe("79 ft-lb");
+    expect(row({ verdict: "FAIL" })).toBe("Unconfirmed");
+    expect(row({ verdict: "QUOTED", type: "hazard" })).toBe("Safety rule");
+    expect(row({ verdict: "QUOTED", type: "step", answer: "Do 2 of the 3 bolts first." })).toBe("Steps");
+    expect(row({ verdict: "NONE", answer: "" })).toBe("Not in docs");
+    expect(row({ verdict: "ERROR" })).toBe("Didn't finish");
+    // PASS with no leading value does not scan the prose for one
+    expect(row({ verdict: "PASS", answer: "Tighten the bolts to 79 ft-lb." })).toBe("Answered");
   });
 
   it("synthetic values carry the Invented test value label", () => {
@@ -133,6 +154,16 @@ describe("debug drawer", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("Escape closes; focus moves in on open", async () => {
+    const onClose = vi.fn();
+    render(DebugDrawer, { props: { response: PASS, onClose } });
+    await flush();
+    const dlg = screen.getByRole("dialog", { name: "Debug" });
+    expect(dlg.contains(document.activeElement)).toBe(true);
+    await fireEvent.keyDown(dlg, { key: "Escape" });
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it("opens on a 600 ms long-press of the wordmark, not on a short one", async () => {
     vi.useFakeTimers();
     const session = createSession(null);
@@ -156,5 +187,10 @@ describe("debug drawer", () => {
     expect(screen.queryByRole("dialog", { name: "Debug" })).toBeNull();
     await vi.advanceTimersByTimeAsync(2);
     expect(screen.getByRole("dialog", { name: "Debug" })).toBeTruthy();
+    await fireEvent.pointerUp(mark);
+    await fireEvent.keyDown(screen.getByRole("dialog", { name: "Debug" }), { key: "Escape" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(screen.queryByRole("dialog", { name: "Debug" })).toBeNull();
+    expect(document.activeElement).toBe(mark); // focus returns to the wordmark
   });
 });

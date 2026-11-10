@@ -7,24 +7,26 @@
 
   let { entries, onOpenBoard }: { entries: HistoryEntry[]; onOpenBoard?: (postId: number) => void } = $props();
 
-  function firstValue(answer: string): { number: string; unit: string } | null {
-    const m = /(\d+(?:[.,]\d+)*(?:\s?(?:-|–|to)\s?\d+(?:[.,]\d+)*)?)\s?([A-Za-z°%µ][A-Za-z0-9°%µ·/-]*)/.exec(answer);
-    return m ? { number: m[1], unit: m[2].replace(/[.,]$/, "") } : null;
-  }
-
   type Result = { tone: "error" | "number" | "plain"; text: string; synthetic: boolean };
 
+  // The verdict decides the row; only a confirmed answer (PASS, RERUN_PASS) may lead with a number,
+  // by the same rule as the answer screen's hero. FAIL and QUOTED text is never read for a value.
   function result(e: HistoryEntry): Result {
     const r = e.response;
     if (r.verdict === "ERROR" || r.cancelled) return { tone: "error", text: "Didn't finish", synthetic: false };
     const synthetic = r.sources.some((s) => s.synthetic);
-    // The answer's lead value, or the first number with a unit anywhere in it.
-    const hero = heroValue(r.answer) ?? firstValue(r.answer);
-    if (hero) return { tone: "number", text: `${hero.number} ${hero.unit}`, synthetic };
-    if (r.verdict === "NONE") return { tone: "plain", text: "Not in documents", synthetic: false };
-    if (r.verdict === "FAIL") return { tone: "plain", text: "Unconfirmed", synthetic };
-    if (r.verdict === "QUOTED") return { tone: "plain", text: r.type === "hazard" ? "Safety rule" : "Steps", synthetic };
-    return { tone: "plain", text: "Answered", synthetic };
+    switch (r.verdict) {
+      case "NONE":
+        return { tone: "plain", text: "Not in docs", synthetic: false };
+      case "FAIL":
+        return { tone: "plain", text: "Unconfirmed", synthetic };
+      case "QUOTED":
+        return { tone: "plain", text: r.type === "hazard" || r.sources.some((s) => s.type === "hazard") ? "Safety rule" : "Steps", synthetic };
+      default: {
+        const hero = heroValue(r.answer);
+        return hero ? { tone: "number", text: `${hero.number} ${hero.unit}`, synthetic } : { tone: "plain", text: "Answered", synthetic };
+      }
+    }
   }
 
   function job(e: HistoryEntry): string | null {

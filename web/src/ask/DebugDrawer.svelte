@@ -3,7 +3,12 @@
   // A cost the backend could not price reads "unknown", never $0.
   import type { AskResponse } from "../lib/types";
 
+  import { onMount } from "svelte";
+
   let { response, onClose }: { response: AskResponse | null; onClose: () => void } = $props();
+
+  let drawer: HTMLElement;
+  onMount(() => drawer.focus()); // focus moves in; the shell returns it to the wordmark on close
 
   const debug = $derived(response?.debug ?? null);
   const usd = (n: number | null) => (n === null ? "unknown" : `$${n.toFixed(4)}`);
@@ -11,8 +16,9 @@
   const pct = (p: number) => p.toFixed(2);
 </script>
 
+<svelte:window onkeydown={(e) => e.key === "Escape" && onClose()} />
 <div class="scrim" role="presentation"></div>
-<div class="drawer" role="dialog" aria-label="Debug" aria-modal="true">
+<div class="drawer" bind:this={drawer} tabindex="-1" role="dialog" aria-label="Debug" aria-modal="true">
   <header>
     <b>Debug <span>· team only</span></b>
     <button type="button" class="st-btn" onclick={onClose}>Close</button>

@@ -114,13 +114,16 @@ export function segments(body: string, ranges: [number, number][]): Segment[] {
 
 // --- search --------------------------------------------------------------------------------
 
-const FILLER = new Set(
-  ("a an and are at be by can do does for from get go goes how i in is it its me my of on or our should so " +
-    "that the their then there these this to up us was we what whats when where which who why will with you your").split(" "),
+/** The backend's stopwords, word for word (app/retrieve.py STOPWORDS; a test compares the two). */
+export const STOPWORDS = new Set(
+  (`a an the this that these those it its i me my we us our you your he she his her they them their
+    is are was were be been am do does did done can could should would will shall may might must have has had
+    what which who whom whose when where why how to of on in at for from with by as about into than then there here
+    and or but if so not no yes just go going gonna s t d m re ll ve`).split(/\s+/),
 );
 
 /** The question's content words: filler dropped, the order and spelling of the rest kept. */
 export function contentWords(question: string): string {
-  const words = question.toLowerCase().replace(/[’']s\b/g, "").split(/[^a-z0-9.-]+/).map((w) => w.replace(/^[.-]+|[.-]+$/g, "")).filter((w) => w && !FILLER.has(w));
+  const words = question.toLowerCase().replace(/[’']s\b/g, "").split(/[^a-z0-9.-]+/).map((w) => w.replace(/^[.-]+|[.-]+$/g, "")).filter((w) => w && !STOPWORDS.has(w));
   return words.join(" ");
 }
