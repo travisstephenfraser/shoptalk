@@ -1,19 +1,27 @@
 <script lang="ts">
-  // Role-play sign-in: an employee ID looked up on the shop's fictional roster. The lookup sets the
-  // API's employee header; Continue makes it this device's person, Not you? clears it. The fictional
-  // roster is listed; picking a person fills the ID.
+  // Role-play sign-in: an employee ID looked up on the shop's fictional roster. The lookup only shows
+  // who that is; Continue sets the API's employee header and this device's person together. Every
+  // lookup belongs to one attempt; editing or picking an ID, Not you? and leaving this screen end it,
+  // so a lookup that resolves late is dropped. The fictional roster is listed; picking fills the ID.
   import { onDestroy, onMount } from "svelte";
   import { ApiError, type Api } from "../lib/api";
   import type { Employee } from "../lib/types";
   import { roleName } from "./board";
 
-  let { api, onSignedIn }: { api: Pick<Api, "roster" | "signin" | "signout">; onSignedIn: (e: Employee) => void } = $props();
+  let { api, onSignedIn }: { api: Pick<Api, "roster" | "signin" | "setEmployee" | "signout">; onSignedIn: (e: Employee) => void } = $props();
 
   let id = $state("");
   let found = $state<Employee | null>(null);
   let problem = $state<string | null>(null);
   let looking = $state(false);
-  let done = false;
+  let attempt = 0;
+  /** Ends the current attempt: a lookup still in flight is dropped when it resolves. */
+  function invalidate() {
+    attempt++;
+    looking = false;
+    found = null;
+    problem = null;
+  }
   let roster = $state<Employee[]>([]);
   onMount(() => {
     api.roster().then((r) => (roster = r.roster), () => {});
@@ -21,41 +29,44 @@
 
   function choose(e: Employee) {
     id = e.id;
-    found = null;
-    problem = null;
+    invalidate();
   }
 
   async function lookUp() {
     const who = id.trim();
     if (!who || looking) return;
+    const mine = ++attempt;
     looking = true;
     problem = null;
     found = null;
     try {
-      found = await api.signin(who);
+      const emp = await api.signin(who);
+      if (mine === attempt) found = emp;
     } catch (e) {
-      api.signout();
-      problem = e instanceof ApiError && e.status === 401 ? "That ID isn't on the roster." : "Couldn't reach ShopTalk on this computer.";
+      if (mine === attempt) {
+        problem = e instanceof ApiError && e.status === 401 ? "That ID isn't on the roster." : "Couldn't reach ShopTalk on this computer.";
+      }
     } finally {
-      looking = false;
+      if (mine === attempt) looking = false;
     }
   }
 
   function notMe() {
+    invalidate();
     api.signout();
-    found = null;
-    problem = null;
   }
 
+  // The header and the visible person are committed together, for this attempt only.
   function proceed() {
     if (!found) return;
-    done = true;
-    onSignedIn(found);
+    const emp = found;
+    attempt++;
+    api.setEmployee(emp.id);
+    onSignedIn(emp);
   }
 
-  // Leaving after a lookup without Continue must not leave someone signed in to the API.
   onDestroy(() => {
-    if (found && !done) api.signout();
+    attempt++;
   });
 </script>
 
@@ -81,7 +92,7 @@
     }}
   >
     <label for="employee-id">Employee ID</label>
-    <input id="employee-id" class="st-input id" type="text" inputmode="numeric" autocomplete="off" bind:value={id} oninput={() => (found = null)} />
+    <input id="employee-id" class="st-input id" type="text" inputmode="numeric" autocomplete="off" bind:value={id} oninput={invalidate} />
     {#if !found}
       <div class="st-actions is-single">
         <button type="submit" class="st-btn is-primary" disabled={looking || !id.trim()}>Look up</button>

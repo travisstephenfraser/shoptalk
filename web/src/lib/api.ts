@@ -86,10 +86,13 @@ export function createApi(fetchImpl: typeof fetch = (...a) => fetch(...a), doc: 
     doc: (docId: string) => get<DocDetail>(`/api/docs/${id(docId)}`),
     search: (q: string, vehicle?: string) => get<SearchResponse>("/api/search", { q, vehicle }),
     roster: () => get<RosterResponse>("/api/roster"),
-    async signin(who: string): Promise<Employee> {
-      const emp = await post<Employee>("/api/signin", { id: who });
-      employeeId = emp.id;
-      return emp;
+    /** Looks a person up on the roster. Side-effect free: the caller commits the person with
+     * `setEmployee`, and only for the sign-in attempt that is still current, so a lookup that
+     * resolves late can never change who later writes are sent as. */
+    signin: (who: string) => post<Employee>("/api/signin", { id: who }),
+    /** Sends `X-Employee-Id` as this person from the next request on. */
+    setEmployee(who: string) {
+      employeeId = who;
     },
     signout() {
       employeeId = null;

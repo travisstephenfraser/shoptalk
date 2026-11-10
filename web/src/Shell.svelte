@@ -79,13 +79,21 @@
   }
 
   // A person remembered on this device is signed in to the API again (the header is in memory only).
+  // Switch person bumps `attempt`, so a lookup still in flight then never commits or signs anyone out.
+  let attempt = 0;
   async function resume() {
     const me = session.get().employee;
     if (!me) return;
+    const mine = ++attempt;
+    const current = () => mine === attempt && session.get().employee?.id === me.id;
     try {
-      await api.signin(me.id);
+      const emp = await api.signin(me.id);
+      if (current()) api.setEmployee(emp.id);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401 && session.get().employee?.id === me.id) session.setEmployee(null);
+      if (current() && e instanceof ApiError && e.status === 401) {
+        api.signout();
+        session.setEmployee(null);
+      }
     }
   }
 
@@ -162,6 +170,7 @@
     tab = "board";
   }
   function switchPerson() {
+    attempt++;
     api.signout();
     session.setEmployee(null);
     view = { kind: "feed" }; // nothing of the previous person's draft or thread carries over

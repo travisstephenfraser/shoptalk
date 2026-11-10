@@ -9,7 +9,7 @@ import ThreadView from "./ThreadView.svelte";
 import NoteDialog from "./NoteDialog.svelte";
 import Shell from "../Shell.svelte";
 import { SEEN_KEY, markSeen, noteTargets, readSeen, sortAnswers, unseenCount } from "./board";
-import { ApiError } from "../lib/api";
+import { ApiError, createApi } from "../lib/api";
 import { createSession, EMPLOYEE_KEY } from "../lib/session";
 import type {
   Answer, ApproveResponse, AskRequest, AskResponse, DocDetail, DocSummary, SearchResponse, Employee, Note, NoteRequest, Post, PostRequest, RosterResponse,
@@ -95,6 +95,7 @@ function fakeApi(o: { mode?: "team" | "session"; thread?: Thread; posts?: Post[]
       throw new ApiError("unauthorized", "That ID is not on the roster.", 401);
     }),
     signout: vi.fn(),
+    setEmployee: vi.fn(),
     roster: vi.fn(async () => ROSTER),
     createPost: vi.fn((req: PostRequest) => {
       const d = deferred<Post>();
@@ -829,6 +830,82 @@ describe("app shell", () => {
     await flush();
     expect(f.api.signin).toHaveBeenCalledWith("4417");
     expect(screen.getByRole("button", { name: "Switch person" })).toBeTruthy();
+  });
+
+  it("a remembered person's late lookup after Switch person never sends the next write as them", async () => {
+    // The real API client over a routed fetch: Jordan's resume lookup stalls; Switch person, Dana
+    // signs in, then Jordan's lookup resolves. Dana is shown and the next write is sent as Dana.
+    const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
+    const stalled: ((r: Response) => void)[] = [];
+    const fetchImpl = vi.fn((url: string, init?: RequestInit) => {
+      const path = url.split("?")[0];
+      const method = init?.method ?? "GET";
+      if (path === "/api/signin") {
+        const who = (JSON.parse(String(init?.body)) as { id: string }).id;
+        if (who === JORDAN.id) return new Promise<Response>((r) => stalled.push(r));
+        return Promise.resolve(json(DANA));
+      }
+      const routes: Record<string, unknown> = {
+        "GET /api/vehicles": fx("vehicles"), "GET /api/mode": fx("mode"), "GET /api/docs": { documents: DOCS },
+        "GET /api/roster": ROSTER, "GET /api/board/posts": { posts: [POST] }, "POST /api/board/posts": POST,
+      };
+      return Promise.resolve(json(routes[`${method} ${path}`] ?? {}));
+    });
+    const d = document.implementation.createHTMLDocument("t");
+    const meta = d.createElement("meta");
+    meta.setAttribute("name", "shoptalk-token");
+    meta.setAttribute("content", "a".repeat(64));
+    d.head.appendChild(meta);
+    const api = createApi(fetchImpl as unknown as typeof fetch, d);
+    const storage = memStorage();
+    storage.setItem(EMPLOYEE_KEY, JSON.stringify(JORDAN));
+    const session = createSession(storage);
+    render(Shell, { props: { api, recorder: fakeRecorder(), session, storage, now: () => 0, clockNow: () => NOW, uuid: () => crypto.randomUUID(), pollMs: 1e9 } });
+    await flush();
+    expect(stalled.length).toBe(1); // Jordan's resume lookup is in flight
+    await fireEvent.click(tab(/Board/));
+    await fireEvent.click(screen.getByRole("button", { name: "Switch person" }));
+    await flush();
+    await fireEvent.input(screen.getByRole("textbox", { name: "Employee ID" }), { target: { value: DANA.id } });
+    await fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await flush();
+    stalled[0](json(JORDAN));
+    await flush();
+    expect(session.get().employee).toEqual(DANA);
+    expect(screen.getByRole("button", { name: "Switch person" }).getAttribute("title")).toBe("Signed in as Dana M.");
+    await api.createPost({ question: "q", idempotency_key: "k" });
+    const [, init] = fetchImpl.mock.calls[fetchImpl.mock.calls.length - 1] as [string, RequestInit];
+    expect(new Headers(init.headers).get("X-Employee-Id")).toBe(DANA.id);
+  });
+
+  it("a lookup that resolves after an ID edit or leaving sign-in never signs anyone in", async () => {
+    const f = fakeApi();
+    const late: Deferred<Employee>[] = [];
+    f.api.signin.mockImplementation(() => {
+      const d = deferred<Employee>();
+      late.push(d);
+      return d.promise;
+    });
+    const onSignedIn = vi.fn();
+    const r = render(SignIn, { props: { api: f.api, onSignedIn } });
+    const id = screen.getByRole("textbox", { name: "Employee ID" });
+    await fireEvent.input(id, { target: { value: JORDAN.id } });
+    await fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    await flush();
+    await fireEvent.input(id, { target: { value: DANA.id } }); // the ID changed: Jordan's lookup is stale
+    late[0].resolve(JORDAN);
+    await flush();
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    expect(text(r.container)).not.toContain("Jordan R.Technician");
+    await fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    await flush();
+    r.unmount(); // leaving sign-in while Dana's lookup is in flight
+    late[1].resolve(DANA);
+    await flush();
+    expect(f.api.setEmployee).not.toHaveBeenCalled();
+    expect(onSignedIn).not.toHaveBeenCalled();
   });
 
   it("Ask's Post to board opens sign-in, then Confirm with the question as heard and the answer's tags", async () => {

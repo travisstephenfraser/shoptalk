@@ -91,7 +91,7 @@ describe("headers", () => {
     expect(headers.get("X-Employee-Id")).toBeNull();
   });
 
-  it("sends X-Employee-Id once signed in, and only then", async () => {
+  it("sends X-Employee-Id once the person is set, and only then; a lookup alone sets nothing", async () => {
     const { api, fetchImpl } = setup(fx("signin"));
     const emp = await api.signin("u1");
     expect(call(fetchImpl).headers.get("X-Employee-Id")).toBeNull();
@@ -99,7 +99,35 @@ describe("headers", () => {
     expect(emp.id).toBe(fx<{ id: string }>("signin").id);
     fetchImpl.mockImplementation(async () => json(fx("posts")));
     await api.posts();
-    expect(call(fetchImpl, 1).headers.get("X-Employee-Id")).toBe(emp.id);
+    expect(call(fetchImpl, 1).headers.get("X-Employee-Id")).toBeNull();
+    api.setEmployee(emp.id);
+    await api.posts();
+    expect(call(fetchImpl, 2).headers.get("X-Employee-Id")).toBe(emp.id);
+    api.signout();
+    await api.posts();
+    expect(call(fetchImpl, 3).headers.get("X-Employee-Id")).toBeNull();
+  });
+
+  it("a late lookup never changes who the next write is sent as", async () => {
+    // signin(A) is still pending when the person switches and B signs in; A then resolves.
+    const pending: ((r: Response) => void)[] = [];
+    const fetchImpl = vi.fn((_u: RequestInfo | URL, init?: RequestInit) => {
+      const who = init?.body ? (JSON.parse(String(init.body)) as { id?: string }).id : undefined;
+      if (who === "A") return new Promise<Response>((r) => pending.push(r));
+      if (who === "B") return Promise.resolve(json({ id: "B", name: "B", role: "lead", bay: "Bay 1" }));
+      return Promise.resolve(json(fx("post")));
+    });
+    const api = createApi(fetchImpl as unknown as typeof fetch, doc());
+    const a = api.signin("A");
+    api.signout();
+    const b = await api.signin("B");
+    api.setEmployee(b.id);
+    pending[0](json({ id: "A", name: "A", role: "technician", bay: "Bay 3" }));
+    expect((await a).id).toBe("A");
+    await api.createPost({ question: "q", idempotency_key: "k" });
+    const last = fetchImpl.mock.calls.length - 1;
+    expect(call(fetchImpl, last).url).toBe("/api/board/posts");
+    expect(call(fetchImpl, last).headers.get("X-Employee-Id")).toBe("B");
   });
 
   it("JSON posts set content-type", async () => {
