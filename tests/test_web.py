@@ -649,11 +649,67 @@ class SessionTests(WebHarness):
             with self.subTest(text=text):
                 response = self.ask(text, vehicle="Tarn sedan")
                 self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.json()["heard"], text)
+                # The approved line, never the input that matched it.
+                self.assertEqual(response.json()["heard"], IN_SCRIPT)
         self.voice.heard = "What is the torque on the rear caliper bracket bolts."
         heard = self.transcribe()
         self.assertEqual(heard.status_code, 200)
-        self.assertEqual(heard.json()["heard"], self.voice.heard)
+        self.assertEqual(heard.json()["heard"], IN_SCRIPT)
+
+    def test_session_uses_the_catalog_text_never_the_input(self):
+        # Codex frontend review P0: the server matched a folded key, then sent the raw input to
+        # the models, the board and the transcript. Now the approved catalog text goes everywhere.
+        ask_line = self.catalog.questions[0]
+        raw = "WHAT'S the torque, on the rear caliper   bracket bolts!"
+        self.assertNotEqual(raw, ask_line.text)
+        with patch.object(self.services, "ask", wraps=self.services.ask) as ask:
+            response = self.ask(raw, vehicle="Tarn sedan")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(ask.call_args.args[0], ask_line.text)
+        self.assertEqual(response.json()["heard"], ask_line.text)
+        self.assertNotIn(raw, json.dumps(self.j.calls) + json.dumps(self.c.calls))
+
+        post_line = self.catalog.board_questions[0]
+        said = post_line.variants[0]
+        self.assertNotEqual(said, post_line.text)
+        with patch.object(
+            self.services, "classify_severity", wraps=self.services.classify_severity
+        ) as classify:
+            post = self.new_post(said)
+        self.assertEqual(post.status_code, 200)
+        self.assertEqual(classify.call_args.args[0], post_line.text)
+        self.assertEqual(post.json()["question"], post_line.text)
+        self.assertEqual(self.store.get_post(post.json()["id"])["question"], post_line.text)
+
+        reply_line = next(line for line in self.catalog.board_replies if line.variants)
+        answer = self.post(
+            f"/api/board/posts/{post.json()['id']}/answers",
+            who=CHRIS,
+            json={"text": reply_line.variants[0]},
+        )
+        self.assertEqual(answer.status_code, 200)
+        self.assertEqual(answer.json()["text"], reply_line.text)
+        stored = self.store.get_post(post.json()["id"])["answers"]
+        self.assertEqual([a["text"] for a in stored], [reply_line.text])
+
+        self.voice.heard = "What is the torque on the rear caliper bracket bolts."
+        heard = self.transcribe()
+        self.assertEqual(heard.status_code, 200)
+        self.assertEqual(heard.json()["heard"], ask_line.text)
+
+    def test_session_refuses_characters_outside_the_transcription_rules(self):
+        # The fold used to turn any other character into a space, so whole words in another
+        # script or a symbol vanished and the rest still matched.
+        for text in (
+            IN_SCRIPT + " \u043f\u043e\u0436\u0430\u043b\u0443\u0439\u0441\u0442\u0430",
+            IN_SCRIPT + " \U0001f527",
+            IN_SCRIPT.replace("rear", "rear \u00e9"),
+            IN_SCRIPT + " <b>",
+        ):
+            with self.subTest(text=text):
+                self.assert_refused(self.ask(text, vehicle="Tarn sedan"), text)
+        self.voice.heard = IN_SCRIPT + " \u00e9"
+        self.assert_refused(self.transcribe(), self.voice.heard)
 
     def test_session_rejects_edited_board_question(self):
         text = "What's the torque on the rear wheel bearing nut on my own car?"
@@ -680,7 +736,7 @@ class SessionTests(WebHarness):
                 before = len(self.j.calls)
                 response = self.ask(text, vehicle="Tarn sedan")
                 self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.json()["heard"], text)
+                self.assertEqual(response.json()["heard"], IN_SCRIPT)
                 self.assertGreater(len(self.j.calls), before)
         self.assertEqual(self.transcribe().status_code, 200)
         post = self.new_post(MISS)

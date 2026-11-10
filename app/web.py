@@ -362,13 +362,18 @@ def create_web_app(
     @app.post("/api/ask", response_model=AskResponse)
     async def ask(body: AskRequest):
         request_id = str(body.request_id)
-        if session and catalog.match(body.text) is None:
-            # Only the outcome is logged; the text goes nowhere.
-            await call(services.record_refusal, request_id, "ask", "not_in_script")
-            raise not_in_script()
+        text = body.text
+        if session:
+            line = catalog.resolve(body.text)
+            if line is None:
+                # Only the outcome is logged; the text goes nowhere.
+                await call(services.record_refusal, request_id, "ask", "not_in_script")
+                raise not_in_script()
+            # From here on only the approved line is used, never the input that matched it.
+            text = line.text
         result = await call(
             services.ask,
-            body.text,
+            text,
             request_id=request_id,
             cancel=threading.Event(),
             vehicle=body.vehicle,
@@ -406,12 +411,16 @@ def create_web_app(
             raise Refused(error.status, error.code, str(error)) from None
         except Exception:  # noqa: BLE001
             raise Refused(500, "internal_error", "Backend operation failed.") from None
-        if session and catalog.match_any(result.heard) is None:
-            # An off-script transcript is dropped here: it is never returned or logged.
-            raise not_in_script()
+        heard = result.heard
+        if session:
+            line = catalog.resolve_any(result.heard)
+            if line is None:
+                # An off-script transcript is dropped here: it is never returned or logged.
+                raise not_in_script()
+            heard = line.text
         return WebTranscriptionResponse(
             request_id=request_id,
-            heard=result.heard,
+            heard=heard,
             no_speech=False,
             timings_ms=result.timings_ms,
         )
@@ -443,8 +452,12 @@ def create_web_app(
     @app.post("/api/board/posts", response_model=Post)
     async def create_post(body: PostRequest, request: Request):
         author = employee(request)
-        if session and catalog.match(body.question, kind="board_questions") is None:
-            raise not_in_script()
+        question = body.question
+        if session:
+            line = catalog.resolve(body.question, kind="board_questions")
+            if line is None:
+                raise not_in_script()
+            question = line.text
         context(body.vehicle, body.system)
         system = body.system
         if body.job is not None:
@@ -461,7 +474,7 @@ def create_web_app(
             system = documents[body.job]["system"]
         existing = await board_call(board.post_for_key, author.id, body.idempotency_key)
         if existing is not None:
-            if existing["question"] != body.question:
+            if existing["question"] != question:
                 raise Refused(
                     409,
                     "invalid_input",
@@ -470,12 +483,12 @@ def create_web_app(
             return as_post(existing)
         # Severity is the server's: one Jev call on the exact text, before the write transaction.
         severity, classified = await call(
-            services.classify_severity, body.question, request_id=str(uuid4())
+            services.classify_severity, question, request_id=str(uuid4())
         )
         created = await board_call(
             board.create_post,
             author,
-            body.question,
+            question,
             severity,
             classified,
             body.vehicle,
@@ -536,9 +549,13 @@ def create_web_app(
     @app.post("/api/board/posts/{post_id}/answers", response_model=Answer)
     async def add_answer(post_id: int, body: AnswerRequest, request: Request):
         author = employee(request)
-        if session and catalog.match(body.text, kind="board_replies") is None:
-            raise not_in_script()
-        added = await board_call(board.add_answer, post_id, author, body.text)
+        text = body.text
+        if session:
+            line = catalog.resolve(body.text, kind="board_replies")
+            if line is None:
+                raise not_in_script()
+            text = line.text
+        added = await board_call(board.add_answer, post_id, author, text)
         full = await thread_of(post_id)
         return next(a for a in full.answers if a.id == added["id"])
 

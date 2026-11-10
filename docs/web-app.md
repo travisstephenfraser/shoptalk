@@ -40,6 +40,9 @@ constraint added since does not migrate an existing board file.
   checked before any provider call or board write. It runs only with the script's fictional roster
   (`roster.example.json`). The script is **pending Travis's approval**: the launcher prints its
   status, and no session with participants runs until it says approved.
+  A match is resolved to its catalog line, and only that line's own text reaches the models, the
+  board and the transcript; input holding a character outside the transcription rules (another
+  script, a symbol, markup) matches nothing (`app/catalog.py`).
   Session mode keeps its own board, `session-board.sqlite3` in the data directory, so it never
   reads or republishes team posts, replies or notes.
 - `--model-path ABS` points at a local Whisper model file for voice; without it voice reports

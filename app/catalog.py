@@ -26,13 +26,23 @@ ENTRY = {"id", "source", "text", "variants"}
 
 _WHATS = re.compile(r"\bwhat's\b", re.ASCII)
 _OTHER = re.compile(r"[^a-z0-9' ]+")
+# What a transcriber or a typist varies in a scripted line: ASCII letters and digits, plain
+# whitespace, sentence punctuation, hyphens and straight or curly quotes. Any other character
+# (another script, a symbol, markup) is not a variation of a scripted line.
+_ADMISSIBLE = re.compile(
+    "[A-Za-z0-9 \t\n\r.,?!;:'\"\u2018\u2019\u201c\u201d-]*", re.ASCII
+)
 
 
 def normalise(text: str) -> str:
-    """Lower-case; curly apostrophes become straight; the word what's becomes what is; apostrophes
-    are dropped; every other character outside a-z, 0-9 and space becomes a space; spaces collapse.
+    """The match key. Text holding any character outside the admissible set has the empty key,
+    which no line has. Otherwise: lower-case; curly apostrophes become straight; the word what's
+    becomes what is; apostrophes are dropped; every other character outside a-z, 0-9 and space
+    becomes a space; spaces collapse.
 
     Must stay identical to `scriptKey` in web/src/lib/operation.ts."""
+    if not _ADMISSIBLE.fullmatch(text):
+        return ""
     folded = text.lower().replace("\u2018", "'").replace("\u2019", "'")
     folded = _OTHER.sub(" ", _WHATS.sub("what is", folded)).replace("'", "")
     return " ".join(folded.split())
@@ -55,26 +65,37 @@ class Catalog:
     board_questions: tuple[Line, ...]
     board_replies: tuple[Line, ...]
 
-    def _index(self, kind: str) -> dict[str, str]:
+    def _index(self, kind: str) -> dict[str, Line]:
         if kind not in KINDS:
             raise ValueError(f"kind is one of {', '.join(KINDS)}")
         return {
-            normalise(said): line.id
+            normalise(said): line
             for line in getattr(self, kind)
             for said in (line.text, *line.variants)
         }
 
+    def resolve(self, text: str, *, kind: str = "questions") -> Line | None:
+        """The scripted line `text` says, or None. Callers use the line's own `text` from here on
+        (model calls, storage, transcripts), never the input that matched it."""
+        key = normalise(text)
+        return self._index(kind).get(key) if key else None
+
     def match(self, text: str, *, kind: str = "questions") -> str | None:
         """The id of the scripted line `text` says, or None."""
-        return self._index(kind).get(normalise(text))
+        line = self.resolve(text, kind=kind)
+        return line.id if line else None
 
-    def match_any(self, text: str) -> str | None:
+    def resolve_any(self, text: str) -> Line | None:
         """For a transcript, whose destination (Ask, a post, a reply) the server does not know."""
         for kind in KINDS:
-            found = self.match(text, kind=kind)
+            found = self.resolve(text, kind=kind)
             if found is not None:
                 return found
         return None
+
+    def match_any(self, text: str) -> str | None:
+        line = self.resolve_any(text)
+        return line.id if line else None
 
     def script(self) -> dict:
         """The canonical lines a client offers as choices: ids and text, no variants."""

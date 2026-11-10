@@ -90,11 +90,15 @@ export interface OperationDeps {
   now?: () => number;
 }
 
+/** What a transcriber or typist varies in a scripted line (app/catalog.py `_ADMISSIBLE`). Text with
+ * any other character has the empty key, which no line has. */
+const ADMISSIBLE = /^[A-Za-z0-9 \t\n\r.,?!;:'"\u2018\u2019\u201c\u201d-]*$/;
 /** The on-device script rule. Lower-case; curly apostrophes become straight; the word what's
  * becomes what is; apostrophes are dropped; every other character outside a-z, 0-9 and space becomes
  * a space; spaces collapse. Must stay identical to `normalise` in app/catalog.py: both are tested
  * against tests/fixtures/script-key-cases.json. */
 export function scriptKey(text: string): string {
+  if (!ADMISSIBLE.test(text)) return "";
   return text
     .toLowerCase()
     .replace(/[‘’]/g, "'")

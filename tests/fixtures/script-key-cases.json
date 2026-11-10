@@ -1,5 +1,5 @@
 {
-  "note": "One rule, two implementations: app/catalog.py normalise and web/src/lib/operation.ts scriptKey must both map each input to its key. Lower-case; curly apostrophes become straight; the word what's becomes what is; apostrophes are dropped; every other character outside a-z, 0-9 and space becomes a space; runs of space collapse.",
+  "note": "One rule, two implementations: app/catalog.py normalise and web/src/lib/operation.ts scriptKey must both map each input to its key. Text with any character outside ASCII letters, digits, plain whitespace, . , ? ! ; : - and straight or curly quotes has the empty key. Otherwise: lower-case; curly apostrophes become straight; the word what's becomes what is; apostrophes are dropped; every other character outside a-z, 0-9 and space becomes a space; runs of space collapse.",
   "cases": [
     ["What's the torque on the rear caliper bracket bolts?", "what is the torque on the rear caliper bracket bolts"],
     ["  WHAT'S the torque  on the\trear caliper bracket bolts. ", "what is the torque on the rear caliper bracket bolts"],
@@ -11,7 +11,11 @@
     ["\"Quoted\"; semi: colon", "quoted semi colon"],
     ["whats the torque", "whats the torque"],
     ["what's the torque on the rear caliper bracket bolt", "what is the torque on the rear caliper bracket bolt"],
-    ["éwhat's up", "what is up"],
+    ["éwhat's up", ""],
+    ["what's the torque пожалуйста", ""],
+    ["torque 🔧", ""],
+    ["torque <b>", ""],
+    ["tab\tand\nnewline", "tab and newline"],
     ["somewhat's odd", "somewhats odd"],
     ["", ""]
   ]
