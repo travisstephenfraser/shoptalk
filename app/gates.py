@@ -52,10 +52,13 @@ The rule, in order:
      the oil drain" never gets the whole job's thirty minutes, nor does a request that names the
      job but also says what it times ("how long do i let the old filter drain after the oil
      change"), which asks for one step's duration, or names a part apart from the job phrase
-     or a waste word ("how long for the old filter on the oil change"). A step's duration binds
-     only in a clause that says what the question times ("run", "drain"); a bare spec question
-     that names no job binds no duration at all. For this the clause splitter keeps an "and" that joins two
-     vocabulary nouns ("an engine oil and filter change") inside one clause.
+     or a waste word ("how long for the old filter on the oil change"), or says a second job
+     word ("how long to change the filter in the oil change"). The one job phrase must name the
+     picked document's job, and "time" asks for a duration as "how long" does. A step's
+     duration binds only in a clause that says what the question times ("run", "drain"); a bare
+     spec question that names no job binds no duration at all. For this the clause splitter
+     keeps an "and" that joins two vocabulary nouns ("an engine oil and filter change") inside
+     one clause, and so does the job phrase.
    - **A hazard is quoted for a safety question.** A question that asks for no number and names
      no operation quotes a hazard only when it says a safety word or uses a permission form (the
      `!` and `?` lines of `prompts/gates-v1.txt`: "is it safe to open the radiator cap hot", "can
@@ -242,7 +245,7 @@ TRIGGERS = (
     frozenset(KIND_WORDS)
     | SPEC_WORDS
     | {w for pair in KIND_PHRASES for w in pair} - {"how", "what"}
-    | {"set"}
+    | {"set", "time"}
 )
 
 NUMBER_WORD = (
@@ -475,6 +478,10 @@ class Request:
     # Every part word is said inside the job phrase ("the brake fluid flush", "change the oil"),
     # none apart from it ("the old filter on the oil change").
     job_scoped: bool = False
+    # How many job words the question says ("change the filter in the oil change" says two).
+    job_words: int = 0
+    # The part words of the job phrase, which must name the picked document's job.
+    job_parts: frozenset = frozenset()
 
 
 def _vehicle_names(chunks):
@@ -528,6 +535,10 @@ def request(text: str, chunks, vocab: Vocab) -> Request:
         ):
             literal.add(nxt)
     kinds = {KIND_WORDS[w] for w in present if w in KIND_WORDS}
+    # "time for the old filter" asks for a duration as "how long" does. The raw word only:
+    # "how many times" is a count.
+    if "time" in raw:
+        kinds.add("time")
     for a, b in zip(raw, raw[1:]):
         kinds |= KIND_PHRASES.get((a, fold(b, vocab)), set())
     # "how many foot pounds", "how many quarts": the unit names the kind; it is not a count.
@@ -608,25 +619,41 @@ def request(text: str, chunks, vocab: Vocab) -> Request:
         and t not in JOB_WORDS
         and t not in vocab.safety
     )
-    # The job phrase: the words run before a job word ("the brake fluid flush") and, past any
-    # determiner, after it ("change the oil"). A part said anywhere else ("how long for the old
-    # filter on the oil change", "how long does the oil take in an oil change") is asked about in
-    # its own right, so the question is not the job's duration.
-    in_job = set()
-    for i, word in enumerate(raw):
-        if word not in JOB_WORDS:
-            continue
-        j = i - 1
-        while j >= 0 and tokens[j] is not None:
-            in_job.add(j)
-            j -= 1
-        k = i + 1
-        while k < len(raw) and raw[k] in DETERMINERS:
-            k += 1
-        while k < len(raw) and tokens[k] is not None:
-            in_job.add(k)
-            k += 1
+    # The job phrase, for a question that says one job word: the noun run before it ("the brake
+    # fluid flush", "the engine oil and filter change") or, when nothing names the job there (the
+    # job word is a verb), the run after it past any determiner ("change the oil filter"). An
+    # "and" or "or" between two vocabulary nouns stays inside the run, as in the clause splitter.
+    # A part said anywhere else ("how long for the old filter on the oil change", "how long does
+    # the oil change filter take") is asked about in its own right, so the question is not the
+    # job's duration; nor is a question with a second job word ("how long to change the filter
+    # in the oil change"), which asks about a step of the job.
+    def noun(i):
+        return 0 <= i < len(raw) and tokens[i] in vocab.words
+
+    def run(i, step):
+        found = []
+        while 0 <= i < len(raw):
+            if tokens[i] is not None and raw[i] not in JOB_WORDS:
+                found.append(i)
+            elif raw[i] in ("and", "or") and noun(i - 1) and noun(i + 1):
+                pass
+            else:
+                break
+            i += step
+        return found
+
+    job_at = [i for i, word in enumerate(raw) if word in JOB_WORDS]
+    in_job = []
+    if len(job_at) == 1:
+        (i,) = job_at
+        in_job = run(i - 1, -1)
+        if not any(tokens[j] in parts for j in in_job):
+            k = i + 1
+            while k < len(raw) and raw[k] in DETERMINERS:
+                k += 1
+            in_job = run(k, 1)
     job_scoped = all(i in in_job for i, t in enumerate(tokens) if t in parts)
+    job_parts = frozenset(tokens[i] for i in in_job if tokens[i] in parts)
     named = {
         v
         for v in VEHICLE_PATTERN.findall(text.lower())
@@ -650,6 +677,8 @@ def request(text: str, chunks, vocab: Vocab) -> Request:
         bool(said & WASTE_WORDS),
         anchors,
         job_scoped=job_scoped,
+        job_words=len(job_at),
+        job_parts=job_parts,
     )
 
 
@@ -745,20 +774,28 @@ def _hazard_blocked(chunk, req: Request, vocab: Vocab) -> bool:
     return _disposal_hazard(chunk, vocab) and not req.waste
 
 
-def _asks_job_duration(req: Request) -> bool:
-    """Does the question ask how long the whole job takes?
+def _asks_job_duration(req: Request, title: set) -> bool:
+    """Does the question ask how long the job of the document titled `title` takes?
 
-    Only when it names the job and nothing else: "how long does the oil change take". A question
-    that also says what it times ("how long do i let the old filter drain after the oil change",
-    "how long do i wait before the alternator replacement"), names a part apart from the job
-    phrase ("how long for the old filter on the oil change", "how long does the oil take in an
-    oil change") or says a waste word asks about one step or one part, and the overview's
-    whole-job duration is not its answer.
+    Only when it says one job phrase, that phrase names this document's job (its parts are all
+    title words), and, with the phrase removed, nothing else in the question is a part, another
+    job word, a word that says what it times or a waste word: "how long does the oil change
+    take". "how long do i let the old filter drain after the oil change" times one step; "how
+    long for the old filter on the oil change" and "how long to change the filter in the oil
+    change" ask about a part or a step of the job. For them the overview's whole-job duration is
+    not the answer.
     """
-    return req.job and req.job_scoped and not req.anchors and not req.waste
+    return (
+        req.job_words == 1
+        and req.job_scoped
+        and bool(req.job_parts)
+        and req.job_parts <= title
+        and not req.anchors
+        and not req.waste
+    )
 
 
-def _times_the_question(req: Request, clause: set) -> bool:
+def _times_the_question(req: Request, clause: set, title: set) -> bool:
     """Does this duration time what the question asked about?
 
     A job-duration question is answered by the job's own duration (`_kinds_for` has already
@@ -766,11 +803,12 @@ def _times_the_question(req: Request, clause: set) -> bool:
     "drain"), and the clause must say that word, or the value belongs to some other step. A
     timing word alone ("before", "during") is not what the question times.
     """
-    return _asks_job_duration(req) or bool((req.anchors - TIMING_WORDS) & clause)
+    return _asks_job_duration(req, title) or bool((req.anchors - TIMING_WORDS) & clause)
 
 
-def duration_binds(req: Request, clause: set) -> bool:
-    """For the answer verifier: may a duration in a source clause with these words answer `req`?
+def duration_binds(req: Request, clause: set, title: set) -> bool:
+    """For the answer verifier: may a duration in a source clause with these words, in the
+    document titled with the words `title`, answer `req`?
 
     The gates' rule, without a pick: a question that asks for no duration is not limited here
     (its other numbers bind as usual); a bare spec question that is not the job's duration binds
@@ -778,9 +816,9 @@ def duration_binds(req: Request, clause: set) -> bool:
     """
     if "time" not in req.kinds:
         return True
-    if req.widened and not _asks_job_duration(req):
+    if req.widened and not _asks_job_duration(req, title):
         return False
-    return _times_the_question(req, clause)
+    return _times_the_question(req, clause, title)
 
 
 def _kinds_for(req: Request, chunk) -> frozenset:
@@ -795,7 +833,7 @@ def _kinds_for(req: Request, chunk) -> frozenset:
     """
     kinds = set(req.kinds)
     if "time" in kinds:
-        job = _asks_job_duration(req)
+        job = _asks_job_duration(req, words(chunk["title"]))
         if req.widened and not job:
             kinds.discard("time")
         elif job != (chunk["type"] == "task"):
@@ -863,7 +901,8 @@ def _qualifies(
                 and parts <= _counted(q.clause, parts, parts_vocab, vocab)
                 and literal <= words(q.clause, vocab)
                 and (
-                    q.kind != "time" or _times_the_question(req, words(q.clause, vocab))
+                    q.kind != "time"
+                    or _times_the_question(req, words(q.clause, vocab), title)
                 )
                 for q in quantities(span)
             ):

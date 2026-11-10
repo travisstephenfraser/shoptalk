@@ -554,6 +554,33 @@ class NumberBoundTests(unittest.TestCase):
         for source, text, question, ok in (
             (overview, "The oil change takes about 30 minutes.", None, True),
             (overview, "The oil change takes about 30 minutes.", job, True),
+            (
+                overview,
+                "The oil and filter change takes about 30 minutes.",
+                "how long does the oil and filter change take",
+                True,
+            ),
+            # Two job words: a step of the job, never the job's minutes.
+            (
+                overview,
+                "The oil and filter change takes about 30 minutes.",
+                "how long to change the filter in the oil change",
+                False,
+            ),
+            # "time" asks for a duration, and the filter is said apart from the job.
+            (
+                overview,
+                "The oil and filter change takes about 30 minutes.",
+                "time for the old filter on the oil change",
+                False,
+            ),
+            # The job phrase names another document's job.
+            (
+                overview,
+                "The oil change takes about 30 minutes.",
+                "how long does the battery replacement take",
+                False,
+            ),
             (overview, "The oil change takes about 30 minutes.", drain, False),
             (overview, "Let the oil drain for 30 minutes.", drain, False),
             (overview, "The oil takes about 30 minutes.", loose, False),

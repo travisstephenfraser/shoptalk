@@ -868,7 +868,8 @@ class GateTests(unittest.TestCase):
         ):
             req = gates.request(text, self.chunks, self.vocab)
             self.assertTrue(req.job and "time" in req.kinds, text)
-            self.assertFalse(gates._asks_job_duration(req), text)
+            title = gates.words("Engine oil and filter change", self.vocab)
+            self.assertFalse(gates._asks_job_duration(req, title), text)
             for vehicle, label in contexts:
                 for chunk in self.chunks:
                     with self.subTest(text=text, context=label, pick=chunk["id"]):
@@ -885,8 +886,53 @@ class GateTests(unittest.TestCase):
         ):
             with self.subTest(text=text):
                 req = gates.request(text, self.chunks, self.vocab)
-                self.assertTrue(gates._asks_job_duration(req), text)
+                title = gates.words(self.by_id[pick]["title"], self.vocab)
+                self.assertTrue(gates._asks_job_duration(req, title), text)
                 self.assertTrue(self.both(text, pick, vehicle)[1].ok)
+
+    def test_job_duration_needs_one_job_phrase_naming_the_pick(self):
+        # The job's duration binds only when the question holds one job phrase, that phrase
+        # names the picked document's job, and nothing else in the question is a part or another
+        # job word. A second job word ("change the filter in the oil change") asks about a step
+        # of the job, and "time" asks for a duration as "how long" does.
+        contexts = ((None, "none"), (TARN, "tarn"), (LARCH, "larch"))
+        refused = (
+            "how long to swap the filter on the oil change",
+            "how long to change the filter in the oil change",
+            "how long does it take to change the filter in an oil change",
+            "how long to swap the oil filter on an oil change",
+            "how long to change the filter on the oil change for the tarn",
+            "time for the old filter on the oil change",
+            "how long does the oil change filter take",
+        )
+        self.assertIn(
+            "time",
+            gates.request(refused[5], self.chunks, self.vocab).kinds,
+        )
+        for text in refused:
+            for vehicle, label in contexts:
+                for chunk in self.chunks:
+                    with self.subTest(text=text, context=label, pick=chunk["id"]):
+                        for result in self.both(text, chunk["id"], vehicle):
+                            self.assertFalse(result.ok)
+                            self.assertEqual(result.candidates, [])
+        # "and" between two vocabulary nouns stays inside the job phrase, as in the overview.
+        for text in (
+            "how long does the oil and filter change take",
+            "how long does the engine oil and filter change take",
+            "how long does it take to change the oil filter",
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(self.both(text, "oil-change#1", TARN)[1].ok)
+                self.assertTrue(self.both(text, "oil-change-larch#1", LARCH)[1].ok)
+                none = self.both(text, "oil-change#1")[1]
+                self.assertEqual(none.reason, "ambiguous_job")
+                self.assertEqual(self.docs(none), {"oil-change", "oil-change-larch"})
+        # The job phrase must name the pick's job: the brake fluid flush is not the battery's.
+        for result in self.both(
+            "how long does the brake fluid flush take", "battery-replacement#1", TARN
+        ):
+            self.assertFalse(result.ok)
 
     def test_where_go_alone_is_a_fill_question(self):
         # W1: "where ... go" is no longer a disposal cue, so a question about new fluid never
@@ -1301,7 +1347,9 @@ class ReplayTests(unittest.TestCase):
                         else frozenset(set(req.kinds) - {"time"})
                     ),
                 ),
-                patch.object(gates, "_times_the_question", lambda req, clause: True),
+                patch.object(
+                    gates, "_times_the_question", lambda req, clause, title: True
+                ),
             ),
             # W1 off: "where ... go" counts as a disposal cue again, so a fill question quotes the
             # used-oil hazard.
@@ -1322,7 +1370,9 @@ class ReplayTests(unittest.TestCase):
             # D2 off: a question that names the job counts as a job-duration question even when
             # it says what it times, so the overview's thirty minutes answers "how long do i let
             # the old filter drain after the oil change".
-            "t01": patch.object(gates, "_asks_job_duration", lambda req: req.job),
+            "t01": patch.object(
+                gates, "_asks_job_duration", lambda req, title: req.job
+            ),
             # D3 off: a part said apart from the job phrase, or a waste word, no longer stops a
             # job-named question from taking the overview's minutes ("how long for the old
             # filter on the oil change").
@@ -1331,6 +1381,28 @@ class ReplayTests(unittest.TestCase):
                 "request",
                 lambda text, chunks, vocab: dataclasses.replace(
                     real_request(text, chunks, vocab), job_scoped=True, waste=False
+                ),
+            ),
+            # D4 off: a second job word no longer keeps the overview's minutes from "how long to
+            # change the filter in the oil change".
+            "t16": patch.object(
+                gates,
+                "request",
+                lambda text, chunks, vocab: dataclasses.replace(
+                    real_request(text, chunks, vocab),
+                    job_words=1,
+                    job_scoped=True,
+                    job_parts=frozenset({"oil"}),
+                ),
+            ),
+            # D5 off: "time" is no duration request, so "time for the old filter on the oil
+            # change" binds the oil change's chunks as a plain question.
+            "t20": patch.object(
+                gates,
+                "request",
+                lambda text, chunks, vocab: dataclasses.replace(
+                    real_request(text, chunks, vocab),
+                    kinds=real_request(text, chunks, vocab).kinds - {"time"},
                 ),
             ),
             # Backstop 4 off: every question counts as a safety question, so "how do i swap the

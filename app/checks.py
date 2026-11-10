@@ -217,6 +217,10 @@ def number_bound(
         unit = (quantity.group("unit") or "").strip().lower()
         for c in cited:
             source = citations[c["document_index"]]["text"]
+            # The source's own title, from its "vehicle | title | heading" header: a job's
+            # duration answers only a question whose job phrase names this document's job.
+            header = HEADER.match(source)
+            title = gates.words(header.group().split("|")[1]) if header else set()
             for a, b, sentence in _source_sentences(source):
                 if not parts <= gates.words(sentence):
                     continue
@@ -229,7 +233,7 @@ def number_bound(
                     if not (said | modifiers) <= gates.words(clause):
                         continue
                     timed = asked is None or gates.duration_binds(
-                        asked, gates.words(clause)
+                        asked, gates.words(clause), title
                     )
                     for m in NUMBER.finditer(source):
                         if (
