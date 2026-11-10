@@ -151,6 +151,30 @@ class VercelDemoTests(unittest.TestCase):
         )
         self.assertNotIn(b"shoptalk-token", body)
 
+    def test_a_browser_form_post_unlocks(self):
+        # Chrome sends Origin: null on a form POST from a no-referrer page; Sec-Fetch-Site says
+        # same-origin. Found live on 2026-11-10: the team got "Cross-site request refused."
+        form = [("Content-Type", "application/x-www-form-urlencoded")]
+        for extra, ok in (
+            ([("Origin", "null"), ("Sec-Fetch-Site", "same-origin")], True),
+            ([("Sec-Fetch-Site", "same-origin")], True),
+            ([("Origin", "null"), ("Sec-Fetch-Site", "cross-site")], False),
+            ([("Origin", "null"), ("Sec-Fetch-Site", "same-site")], False),
+            ([("Origin", "null")], False),
+            ([], False),
+            ([("Origin", "https://evil.example"), ("Sec-Fetch-Site", "same-origin")], False),
+        ):
+            with self.subTest(extra=extra):
+                status, _, _, raw = call(
+                    self.app, "POST", "/app/unlock", self.host + form + extra,
+                    f"code={CODE}".encode(),
+                )
+                self.assertEqual(status == 303, ok, status)
+                self.assertEqual(b"set-cookie" in [k for k, _ in raw], ok)
+        # The form page lets the browser send its real Origin.
+        _, headers, _, _ = call(self.app, "GET", "/app", self.host)
+        self.assertEqual(headers[b"referrer-policy"], b"same-origin")
+
     def test_unlock_refuses_a_cross_site_post_and_a_large_body(self):
         status, _, _, raw = call(
             self.app,

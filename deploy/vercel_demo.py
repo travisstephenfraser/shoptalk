@@ -47,7 +47,8 @@ FORM_HEADERS = [
     (b"content-type", b"text/html; charset=utf-8"),
     (b"cache-control", b"no-store"),
     (b"x-content-type-options", b"nosniff"),
-    (b"referrer-policy", b"no-referrer"),
+    # same-origin, not no-referrer: under no-referrer a browser form POST carries Origin: null.
+    (b"referrer-policy", b"same-origin"),
     (
         b"content-security-policy",
         b"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
@@ -88,6 +89,16 @@ class DemoApp:
                     return True
         return False
 
+    def _same_origin(self, scope) -> bool:
+        """The unlock POST came from this site: its Origin, or (when a browser sends no Origin or
+        Origin: null) the browser-set Sec-Fetch-Site: same-origin. Anything else is refused."""
+        origin = self._header(scope, b"origin")
+        if origin == [self.origin]:
+            return True
+        if origin not in ([], [b"null"]):
+            return False
+        return self._header(scope, b"sec-fetch-site") == [b"same-origin"]
+
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.inner(scope, receive, send)
@@ -114,7 +125,7 @@ class DemoApp:
         return await _respond(send, 404, b"Not found.", [(b"content-type", b"text/plain")])
 
     async def _unlock(self, scope, receive, send):
-        if self._header(scope, b"origin") != [self.origin]:
+        if not self._same_origin(scope):
             return await _respond(send, 403, b"Cross-site request refused.")
         body = b""
         while True:
