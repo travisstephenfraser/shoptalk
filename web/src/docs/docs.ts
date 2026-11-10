@@ -84,16 +84,24 @@ export function locate(body: string, c: Pick<Citation, "start_char_index" | "end
   return at >= 0 ? [at, at + quote.length] : null;
 }
 
-/** The verified, non-overlapping ranges for one chunk's citations, in order. */
+/** The verified ranges for one chunk's citations, merged into disjoint ranges in order.
+ * Overlapping or touching spans become their union, so rendering the segments always reproduces
+ * the body exactly (a dropped-then-kept nested span once turned "79 ft-lb" into "7979 ft-lb"). */
 export function citedRanges(body: string, citations: Citation[], chunkId: string, offset: number): [number, number][] {
-  const out: [number, number][] = [];
+  const found: [number, number][] = [];
   for (const c of citations) {
     if (c.source_id !== chunkId) continue;
     const r = locate(body, c, offset);
-    if (r) out.push(r);
+    if (r) found.push(r);
   }
-  out.sort((a, b) => a[0] - b[0]);
-  return out.filter((r, i) => i === 0 || r[0] >= out[i - 1][1]);
+  found.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const out: [number, number][] = [];
+  for (const [s, e] of found) {
+    const last = out[out.length - 1];
+    if (last && s <= last[1]) last[1] = Math.max(last[1], e);
+    else out.push([s, e]);
+  }
+  return out;
 }
 
 export interface Segment {
@@ -103,7 +111,10 @@ export interface Segment {
 export function segments(body: string, ranges: [number, number][]): Segment[] {
   const out: Segment[] = [];
   let at = 0;
-  for (const [s, e] of ranges) {
+  for (const [rs, e] of ranges) {
+    // Never emit text twice, whatever ranges arrive: a range is clipped to what is left.
+    const s = Math.max(rs, at);
+    if (e <= s) continue;
     if (s > at) out.push({ text: body.slice(at, s), marked: false });
     out.push({ text: body.slice(s, e), marked: true });
     at = e;

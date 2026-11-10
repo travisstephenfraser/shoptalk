@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/sve
 import { tick } from "svelte";
 import Docs from "./Docs.svelte";
 import Shell from "../Shell.svelte";
-import { STOPWORDS, citedRanges, contentWords, type DocsView } from "./docs";
+import { STOPWORDS, citedRanges, contentWords, segments, type DocsView } from "./docs";
 import RETRIEVE from "../../../app/retrieve.py?raw";
 import { createSession } from "../lib/session";
 import type { ShellApi } from "../shell";
@@ -266,6 +266,33 @@ describe("citations", () => {
     expect(citedRanges(body, [{ ...cite, cited_text: "" }], "front-brake-pads#6", off)).toEqual([]);
     // another chunk's citation is ignored
     expect(citedRanges(body, [{ ...cite, source_id: "other#1" }], "front-brake-pads#6", off)).toEqual([]);
+  });
+
+  it("overlapping and nested citations never change the passage text", () => {
+    // Codex frontend review P0: four valid spans kept [52, 97] and [95, 97] and rendered
+    // "7979 ft-lb" for the synthetic 79 ft-lb.
+    const at = (text: string) => {
+      const s = body.indexOf(text);
+      expect(s).toBeGreaterThanOrEqual(0);
+      return { ...cite, start_char_index: s + off, end_char_index: s + off + text.length, cited_text: text };
+    };
+    const sentence = "Tighten the front caliper bracket bolts to 79 ft-lb.";
+    const spans = [
+      at(sentence),
+      at("bracket bolts"),
+      at("79 ft-lb"),
+      at("79 ft-lb. Tighten the front slide pin"),
+      at("lb."),
+    ];
+    for (const order of [spans, [...spans].reverse()]) {
+      const r = citedRanges(body, order, "front-brake-pads#6", off);
+      expect(segments(body, r).map((x) => x.text).join("")).toBe(body);
+      r.forEach((x, i) => i > 0 && expect(x[0]).toBeGreaterThanOrEqual(r[i - 1][1]));
+      // The union is marked: the whole sentence and the overlap past it.
+      const marked = segments(body, r).filter((x) => x.marked).map((x) => x.text).join("|");
+      expect(marked).toContain(sentence);
+      expect(marked).toContain("Tighten the front slide pin");
+    }
   });
 
   it("the passage view marks exactly the cited span", async () => {
