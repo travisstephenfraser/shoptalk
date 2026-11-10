@@ -158,6 +158,17 @@ class WireSchemasTests(unittest.TestCase):
             DebugInfo(
                 costs=[StageCost(stage="b", cost_usd=None)], total_cost_usd=0.0, **base
             )
+        two = [StageCost(stage="a", cost_usd=0.01), StageCost(stage="b", cost_usd=0.0)]
+        DebugInfo(costs=two, total_cost_usd=0.01, **base)
+        for bad in (None, 0.005, 0.02):
+            with self.assertRaises(ValidationError, msg=repr(bad)):
+                DebugInfo(costs=two, total_cost_usd=bad, **base)
+        with self.assertRaises(ValidationError):
+            StageCost(stage="a", cost_usd=-0.5)
+        with self.assertRaises(ValidationError):
+            DebugInfo.from_costs(costs=[], **{**base, "timings_ms": {"x": -1.0}})
+        with self.assertRaises(ValidationError):
+            DebugInfo.from_costs(costs=[], **{**base, "probabilities": {"q": {"a": -0.1}}})
 
     def test_ready_event_requires_exact_protocol_and_real_port(self):
         for change in (

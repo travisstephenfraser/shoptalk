@@ -60,7 +60,7 @@ def main() -> None:
                 and process.stderr is not None
             )
             process.stdin.write(
-                json.dumps({"protocol_version": 1, "token": token}) + "\n"
+                json.dumps({"protocol_version": 2, "token": token}) + "\n"
             )
             process.stdin.flush()
             if not select.select([process.stdout], [], [], 20)[0]:
@@ -72,7 +72,7 @@ def main() -> None:
                 )
             ready = json.loads(line)
             assert set(ready) == {"event", "protocol_version", "port"}
-            assert ready["event"] == "ready" and ready["protocol_version"] == 1
+            assert ready["event"] == "ready" and ready["protocol_version"] == 2
             port = ready["port"]
             assert type(port) is int and 0 < port <= 65535
             base = f"http://127.0.0.1:{port}"
@@ -97,7 +97,7 @@ def main() -> None:
 
             assert call("/healthz", auth=False)[0] == 401
             status, health = call("/healthz")
-            assert status == 200 and health["protocol_version"] == 1
+            assert status == 200 and health["protocol_version"] == 2
             assert health["index_ready"]
             assert health["voice"]["available"] is (args.model_path is not None)
             assert not health["providers"]["jev"]["configured"]

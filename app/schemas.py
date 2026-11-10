@@ -1,5 +1,6 @@
 """Protocol v2. Shared wire types only; no server or pipeline imports."""
 
+import math
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -138,17 +139,17 @@ class BoardPointer(WireModel):
 
 class StageCost(WireModel):
     stage: str
-    cost_usd: float | None  # None = unknown, distinct from 0
+    cost_usd: NonNegative | None  # None = unknown, distinct from 0
 
 
 class DebugInfo(WireModel):
-    probabilities: dict[str, dict[str, float]]
+    probabilities: dict[str, dict[str, NonNegative]]
     shortlist_size: int
     pick: str | None
     reasons: list[str]
-    timings_ms: dict[str, float]
+    timings_ms: dict[str, NonNegative]
     costs: list[StageCost]
-    total_cost_usd: float | None
+    total_cost_usd: NonNegative | None
     prompt_hash: str
     config_hash: str
     corpus_hash: str
@@ -160,12 +161,15 @@ class DebugInfo(WireModel):
         return sum(c.cost_usd for c in costs)
 
     @model_validator(mode="after")
-    def total_unknown_if_any_unknown(self) -> "DebugInfo":
-        if (
-            any(c.cost_usd is None for c in self.costs)
-            and self.total_cost_usd is not None
+    def total_matches_costs(self) -> "DebugInfo":
+        expected = self.total_of(self.costs)
+        if expected is None:
+            if self.total_cost_usd is not None:
+                raise ValueError("total_cost_usd must be None when a stage cost is unknown")
+        elif self.total_cost_usd is None or not math.isclose(
+            self.total_cost_usd, expected, rel_tol=1e-9, abs_tol=1e-12
         ):
-            raise ValueError("total_cost_usd must be None when a stage cost is unknown")
+            raise ValueError("total_cost_usd must equal the sum of stage costs")
         return self
 
     @classmethod
