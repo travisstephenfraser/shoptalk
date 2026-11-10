@@ -8,7 +8,7 @@ import BoardFeed from "./BoardFeed.svelte";
 import ThreadView from "./ThreadView.svelte";
 import NoteDialog from "./NoteDialog.svelte";
 import Shell from "../Shell.svelte";
-import { SEEN_KEY, markSeen, noteTargets, readSeen, sameAsAsked, sortAnswers, unseenCount } from "./board";
+import { SEEN_KEY, markSeen, memoryKeeper, noteTargets, readSeen, sameAsAsked, sortAnswers, unseenCount, type TipKeeper } from "./board";
 import { ApiError, createApi } from "../lib/api";
 import { createSession, EMPLOYEE_KEY } from "../lib/session";
 import type {
@@ -882,14 +882,14 @@ describe("identical pointer", () => {
 
 // --- the app shell ------------------------------------------------------------------------
 
-function shell(f: Fake, o: { storage?: Storage; signedIn?: Employee; pollMs?: number } = {}) {
+function shell(f: Fake, o: { storage?: Storage; signedIn?: Employee; pollMs?: number; tipKeeper?: TipKeeper } = {}) {
   const storage = o.storage ?? memStorage();
   if (o.signedIn) storage.setItem(EMPLOYEE_KEY, JSON.stringify(o.signedIn));
   const session = createSession(storage);
   const clock = { t: 0 };
   const recorder = fakeRecorder();
   const r = render(Shell, {
-    props: { api: f.api, recorder, session, storage, now: () => clock.t, clockNow: () => NOW, uuid: () => crypto.randomUUID(), pollMs: o.pollMs },
+    props: { api: f.api, recorder, session, storage, now: () => clock.t, clockNow: () => NOW, uuid: () => crypto.randomUUID(), pollMs: o.pollMs, tipKeeper: o.tipKeeper },
   });
   return { ...r, session, storage, clock, recorder, el: r.container };
 }
@@ -1455,22 +1455,26 @@ describe("tips", () => {
 
   it("a tip that saves after Switch person never signs the new person out or takes over the view", async () => {
     const f = fakeApi();
-    const s = shell(f, { signedIn: JORDAN });
+    const keeper = memoryKeeper();
+    const s = shell(f, { signedIn: JORDAN, tipKeeper: keeper });
     await flush();
     await recordTip();
     await fireEvent.input(tipField(), { target: { value: "Jordan's tip" } });
     await fireEvent.click(saveTip());
     await flush();
     await signInAs(DANA, true);
+    // Dana starts her own tip; then Jordan's save lands. Her draft, her screen and her kept text stay.
+    await fireEvent.click(screen.getByRole("button", { name: "Record a tip" }));
+    await flush();
+    await fireEvent.input(tipField(), { target: { value: "Dana's tip" } });
+    await flush();
     f.tips[0].d.resolve(tipEcho(f.tips[0].req));
     await flush();
     expect(s.session.get().employee).toEqual(DANA);
     expect(text(s.el)).not.toContain(TIP_SAVED);
-    expect(screen.getByRole("group", { name: "Filters" })).toBeTruthy();
-    // Dana's own unsent tip is not touched by Jordan's late save either.
-    await fireEvent.click(screen.getByRole("button", { name: "Record a tip" }));
-    await flush();
-    await fireEvent.input(tipField(), { target: { value: "Dana's tip" } });
+    expect(tipField().value).toBe("Dana's tip");
+    expect(keeper.get()?.text).toBe("Dana's tip");
+    // Dana's save, refused as signed out after Switch person to Jordan, leaves Jordan signed in.
     await fireEvent.click(saveTip());
     await flush();
     await signInAs(JORDAN, true);
@@ -1530,8 +1534,11 @@ describe("tips", () => {
   });
 
   it("a typed tip survives a tab change and returns; Cancel and Switch person clear it", async () => {
+    // The keeper is watched directly: Record a tip always starts a fresh draft, so an empty field
+    // after it can't show that a clear happened.
     const f = fakeApi();
-    const s = shell(f, { signedIn: JORDAN });
+    const keeper = memoryKeeper();
+    const s = shell(f, { signedIn: JORDAN, tipKeeper: keeper });
     await flush();
     s.session.setVehicle("Tarn sedan");
     await recordTip();
@@ -1539,6 +1546,7 @@ describe("tips", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Remove Tarn sedan" }));
     await fireEvent.click(tab(/Ask/));
     await flush();
+    expect(keeper.get()).toMatchObject({ text: "Half a tip about the slide", vehicle: null });
     await fireEvent.click(tab(/Docs/));
     await flush();
     await fireEvent.click(tab(/Board/));
@@ -1548,27 +1556,66 @@ describe("tips", () => {
     // Cancel clears it.
     await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await flush();
+    expect(keeper.get()).toBeNull();
+    // Save clears it.
     await fireEvent.click(screen.getByRole("button", { name: "Record a tip" }));
     await flush();
-    expect(tipField().value).toBe("");
-    // Save clears it.
     await fireEvent.input(tipField(), { target: { value: "A saved tip" } });
     await fireEvent.click(saveTip());
     await flush();
+    expect(keeper.get()?.text).toBe("A saved tip");
     f.tips[0].d.resolve(tipEcho(f.tips[0].req));
     await flush();
+    expect(keeper.get()).toBeNull();
+    // Switch person clears it.
     await fireEvent.click(tab(/Board/));
     await flush();
     await fireEvent.click(screen.getByRole("button", { name: "Record a tip" }));
     await flush();
-    expect(tipField().value).toBe("");
-    // Switch person clears it.
     await fireEvent.input(tipField(), { target: { value: "Jordan's unsent tip" } });
-    await signInAs(JORDAN, true);
-    await fireEvent.click(screen.getByRole("button", { name: "Record a tip" }));
+    await flush();
+    expect(keeper.get()?.text).toBe("Jordan's unsent tip");
+    await fireEvent.click(screen.getByRole("button", { name: "Switch person" }));
+    await flush();
+    expect(keeper.get()).toBeNull();
+    expect(f.tips.length).toBe(1);
+  });
+
+  it("a tip refused as signed out for the person still signed in never reaches the next person", async () => {
+    // Board's sign-out leaves the view on the same draft, so the next person's composer remounts on
+    // it; only the shell's clear on a change of person keeps Jordan's text from Dana.
+    const f = fakeApi();
+    const keeper = memoryKeeper();
+    const s = shell(f, { signedIn: JORDAN, tipKeeper: keeper });
+    await flush();
+    await recordTip();
+    await fireEvent.input(tipField(), { target: { value: "Jordan's private tip" } });
+    await fireEvent.click(saveTip());
+    await flush();
+    f.tips[0].d.reject(new ApiError("unauthorized", "Sign in as a person on the roster.", 401));
+    await flush();
+    expect(s.session.get().employee).toBeNull();
+    expect(keeper.get()).toBeNull();
+    await signInAs(DANA);
+    expect(s.session.get().employee).toEqual(DANA);
+    expect(tipField().value).toBe("");
+    expect(text(s.el)).not.toContain("Jordan's private tip");
+  });
+
+  it("a kept tip resumes only on its own draft", async () => {
+    const f = fakeApi();
+    const keeper = memoryKeeper();
+    shell(f, { signedIn: JORDAN, tipKeeper: keeper });
+    await flush();
+    await recordTip();
+    await fireEvent.input(tipField(), { target: { value: "mine" } });
+    await fireEvent.click(tab(/Ask/));
+    await flush();
+    const own = keeper.get()!;
+    keeper.set({ ...own, draft: { kind: "tip", question: "", vehicle: null, job: null }, text: "someone else's" });
+    await fireEvent.click(tab(/Board/));
     await flush();
     expect(tipField().value).toBe("");
-    expect(f.tips.length).toBe(1);
   });
 
   it("a tip saved while the Board tab is closed shows as saved on return, so it can't be saved twice", async () => {

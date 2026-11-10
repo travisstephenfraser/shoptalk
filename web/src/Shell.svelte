@@ -10,7 +10,7 @@
   import DebugDrawer from "./ask/DebugDrawer.svelte";
   import Docs from "./docs/Docs.svelte";
   import { contentWords, type DocsView, type Highlight } from "./docs/docs";
-  import { readSeen, sameAsAsked, tipVehicle, unseenCount, type BoardView, type Draft, type KeptTip, type TipKeeper } from "./board/board";
+  import { memoryKeeper, readSeen, sameAsAsked, tipVehicle, unseenCount, type BoardView, type Draft, type TipKeeper } from "./board/board";
   import { ApiError } from "./lib/api";
   import type { OperationRecorder, SavedQuestion } from "./lib/operation";
   import type { Session } from "./lib/session";
@@ -34,6 +34,7 @@
     clockNow,
     uuid,
     pollMs = BADGE_POLL_MS,
+    tipKeeper,
   }: {
     api: ShellApi;
     recorder: OperationRecorder;
@@ -45,6 +46,8 @@
     clockNow?: () => number;
     uuid?: () => string;
     pollMs?: number;
+    /** Where an unsent tip is kept; tests pass one to watch it. Defaults to this tab's memory. */
+    tipKeeper?: TipKeeper;
   } = $props();
 
   let s = $state(untrack(() => session.get()));
@@ -65,8 +68,7 @@
   let mode = $state<Mode | null>(null);
   // The unsent tip, kept while its composer is off screen. Not reactive: the composer reads it once
   // when it mounts. Cleared on Cancel, Save and any change of person.
-  let keptTip: KeptTip | null = null;
-  const tipKeeper: TipKeeper = { get: () => keptTip, set: (k) => (keptTip = k) };
+  const keeper: TipKeeper = untrack(() => tipKeeper) ?? memoryKeeper();
 
   const badge = $derived.by(() => {
     void seenTick;
@@ -108,7 +110,7 @@
     const id = s.employee?.id;
     untrack(() => {
       myPosts = [];
-      keptTip = null; // a tip belongs to the person who started it
+      keeper.set(null); // a tip belongs to the person who started it (Switch person, a 401 sign-out)
       if (id) void refreshBadge();
     });
   });
@@ -161,7 +163,7 @@
   // Record a tip: a fresh draft with no Ask origin, scoped by the job's document (no vehicle for an
   // all-vehicles job). Cancel on it returns to the Board feed, wherever it started.
   function startTip(scope: { vehicle: string | null; job: string | null }) {
-    keptTip = null;
+    keeper.set(null);
     view = { kind: "confirm", draft: { kind: "tip", question: "", vehicle: scope.vehicle, job: scope.job } };
     tab = "board";
   }
@@ -193,8 +195,7 @@
   function switchPerson() {
     attempt++;
     api.signout();
-    session.setEmployee(null);
-    keptTip = null;
+    session.setEmployee(null); // the employee effect clears an unsent tip
     view = { kind: "feed" }; // nothing of the previous person's draft or thread carries over
     tab = "board";
   }
@@ -204,7 +205,7 @@
   function posted(draft: Draft, post: Post) {
     if (draft.kind === "tip" || post.kind === "tip") {
       if (draft.kind === "tip") {
-        if (keptTip?.draft === draft) keptTip = null;
+        if (keeper.get()?.draft === draft) keeper.set(null);
         // Saved while the Board tab was closed: show it saved, so the composer can't save it twice.
         if (view.kind === "confirm" && view.draft === draft) view = { kind: "posted", post };
       }
@@ -275,7 +276,7 @@
         onPosted={posted}
         onLeave={() => {
           const wasTip = view.kind === "confirm" && view.draft.kind === "tip";
-          if (wasTip) keptTip = null;
+          if (wasTip) keeper.set(null);
           view = { kind: "feed" };
           tab = wasTip ? "board" : returnTab;
         }}
@@ -285,7 +286,7 @@
         }}
         onSeen={() => seenTick++}
         onRecordTip={tipFromFeed}
-        {tipKeeper}
+        tipKeeper={keeper}
       />
     </main>
   {:else if tab === "docs"}

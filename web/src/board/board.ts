@@ -95,6 +95,11 @@ export interface TipKeeper {
   get(): KeptTip | null;
   set(kept: KeptTip | null): void;
 }
+/** A keeper in this tab's memory: never localStorage. */
+export function memoryKeeper(): TipKeeper {
+  let kept: KeptTip | null = null;
+  return { get: () => kept, set: (k) => void (kept = k) };
+}
 
 // --- thread -------------------------------------------------------------------------------
 
