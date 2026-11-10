@@ -124,7 +124,8 @@ describe("Docs home", () => {
 
 describe("system list", () => {
   it("lists the jobs with counts and the system's board threads under their own heading", async () => {
-    const api = fakeApi({ posts: [{ ...POST, question: "Do we flush brake fluid on every pad job?", system: "Brakes" }] });
+    const tip: Post = { ...POST, id: POST.id + 1, kind: "tip", severity: "high", severity_classified: false, question: "Crack the bleeder a quarter turn only.", system: "Brakes" };
+    const api = fakeApi({ posts: [{ ...POST, question: "Do we flush brake fluid on every pad job?", system: "Brakes" }, tip] });
     const h = mountDocs({ view: { kind: "system", system: "Brakes" }, api });
     await flush();
     expect(screen.getByText("Front brake pad replacement")).toBeTruthy();
@@ -135,8 +136,14 @@ describe("system list", () => {
     expect(heading.closest(".board-block")).toBeTruthy();
     expect(within(heading.closest(".board-block")!).getByText("Simulated roles")).toBeTruthy();
     expect(within(heading.closest(".board-block")!).getByText("Do we flush brake fluid on every pad job?")).toBeTruthy();
+    // A tip's card follows the Board's: Tip and Not rated, no severity tag.
+    const tipCard = screen.getByText(tip.question).closest(".st-card")!;
+    expect([...tipCard.querySelectorAll(".st-tag")].map((t) => text(t).trim())).toEqual(["Tip", "Not rated", "Open"]);
+    expect(tipCard.querySelector(".is-high, .is-level")).toBeNull();
     await fireEvent.click(screen.getByText("Do we flush brake fluid on every pad job?"));
-    expect(h.onOpenBoard).toHaveBeenCalledWith(POST.id);
+    expect(h.onOpenBoard).toHaveBeenLastCalledWith(POST.id, false);
+    await fireEvent.click(screen.getByText(tip.question));
+    expect(h.onOpenBoard).toHaveBeenLastCalledWith(tip.id, true);
     await fireEvent.click(screen.getByText("Front brake pad replacement"));
     expect(h.onView).toHaveBeenCalledWith({ kind: "outline", doc: "front-brake-pads" });
   });
@@ -187,7 +194,7 @@ describe("outline", () => {
     const heading = screen.getByText("Added from the board");
     const block = heading.closest(".board-block")!;
     expect(block).toBeTruthy();
-    expect(within(block as HTMLElement).getByText(NOTE.text)).toBeTruthy();
+    expect(within(block as HTMLElement).getByText(NOTE.text).classList.contains("st-user-text")).toBe(true);
     expect(text(block)).toContain("Chris P.");
     expect(text(block)).toContain("Dana M.");
     expect(text(block)).toContain("Simulated roles");

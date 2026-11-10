@@ -56,7 +56,7 @@
   let view = $state<BoardView>({ kind: "feed" });
   let docsView = $state<DocsView>({ kind: "home" });
   let debugOpen = $state(false);
-  let wordmark: HTMLElement | undefined;
+  let wordmark: HTMLButtonElement | undefined;
   function closeDebug() {
     debugOpen = false;
     void tick().then(() => wordmark?.focus());
@@ -161,10 +161,11 @@
     tab = "docs";
   }
   // Record a tip: a fresh draft with no Ask origin, scoped by the job's document (no vehicle for an
-  // all-vehicles job). Cancel on it returns to the Board feed, wherever it started.
-  function startTip(scope: { vehicle: string | null; job: string | null }) {
+  // all-vehicles job). Cancel on it returns to the Board feed, wherever it started; Back to job after
+  // saving returns to the Docs outline it was started from (`outline`), or to Ask from the feed.
+  function startTip(scope: { vehicle: string | null; job: string | null }, outline?: string) {
     keeper.set(null);
-    view = { kind: "confirm", draft: { kind: "tip", question: "", vehicle: scope.vehicle, job: scope.job } };
+    view = { kind: "confirm", draft: { kind: "tip", question: "", vehicle: scope.vehicle, job: scope.job, ...(outline ? { outline } : {}) } };
     tab = "board";
   }
   function tipFromFeed() {
@@ -188,8 +189,8 @@
     clearTimeout(pressTimer);
   }
   const lastResponse = $derived(s.history[0]?.response ?? null);
-  function openBoard(postId: number) {
-    view = { kind: "thread", id: postId };
+  function openBoard(postId: number, tip = false) {
+    view = { kind: "thread", id: postId, tip };
     tab = "board";
   }
   function switchPerson() {
@@ -207,7 +208,7 @@
       if (draft.kind === "tip") {
         if (keeper.get()?.draft === draft) keeper.set(null);
         // Saved while the Board tab was closed: show it saved, so the composer can't save it twice.
-        if (view.kind === "confirm" && view.draft === draft) view = { kind: "posted", post };
+        if (view.kind === "confirm" && view.draft === draft) view = { kind: "posted", post, outline: draft.outline };
       }
       return;
     }
@@ -221,16 +222,24 @@
 
 <div class="app">
   <header class="head">
-    <span
+    <!-- The debug drawer's opener: long-press with a pointer, or Enter or Space from the keyboard.
+         A plain click (a short tap) does nothing, so a tap on the wordmark never opens it. -->
+    <button
+      type="button"
       class="wordmark"
       bind:this={wordmark}
-      tabindex="-1"
-      role="presentation"
+      aria-haspopup="dialog"
       onpointerdown={pressStart}
       onpointerup={pressEnd}
       onpointerleave={pressEnd}
       onpointercancel={pressEnd}
-      oncontextmenu={(e) => e.preventDefault()}>ShopTalk</span>
+      onkeydown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          debugOpen = true;
+        }
+      }}
+      oncontextmenu={(e) => e.preventDefault()}>ShopTalk</button>
     <div class="right">
       {#if s.employee}
         <button type="button" class="switch" title="Signed in as {s.employee.name}" onclick={switchPerson}>Switch person</button>
@@ -281,8 +290,12 @@
           tab = wasTip ? "board" : returnTab;
         }}
         onBackToJob={() => {
+          const outline = view.kind === "posted" ? view.outline : undefined;
           view = { kind: "feed" };
-          tab = "ask";
+          if (outline) {
+            docsView = { kind: "outline", doc: outline };
+            tab = "docs";
+          } else tab = "ask";
         }}
         onSeen={() => seenTick++}
         onRecordTip={tipFromFeed}
@@ -299,7 +312,7 @@
         onGoAsk={() => (tab = "ask")}
         onPostToBoard={draftFromDocs}
         onOpenBoard={openBoard}
-        onRecordTip={mode === "team" && s.employee ? startTip : undefined}
+        onRecordTip={mode === "team" && s.employee ? (scope) => startTip(scope, scope.job) : undefined}
       />
     </main>
   {/if}
@@ -311,7 +324,7 @@
 <style>
   .app { display: flex; flex-direction: column; min-height: 100dvh; max-width: 480px; margin: 0 auto; background: var(--ground); }
   .head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-4) var(--space-2); }
-  .wordmark { font: 800 15px/1 var(--font-sans); color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  .wordmark { background: none; border: 0; padding: 0; margin: 0; cursor: default; font: 800 15px/1 var(--font-sans); color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
   .right { display: flex; align-items: center; gap: var(--space-2); }
   .switch { background: none; border: 0; padding: 0 4px; min-height: var(--size-touch); font: 600 11px/1.2 var(--font-sans); color: var(--ink-muted); cursor: pointer; }
   .st-tabs { margin: 0 var(--space-3); }

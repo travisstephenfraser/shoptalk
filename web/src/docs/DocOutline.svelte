@@ -70,7 +70,7 @@
         <span class="st-status is-board">Simulated roles</span>
         {#each doc.notes as n (n.note_id)}
           <div class="note">
-            <p class="text">{n.text}</p>
+            <p class="text st-user-text">{n.text}</p>
             <p class="prov">
               Answer by {n.author.name}, {roleName(n.author.role)} · approved by {n.approver.name}, {roleName(n.approver.role)} · added by {n.publisher.name}, {n.published_at.slice(0, 10)}
             </p>

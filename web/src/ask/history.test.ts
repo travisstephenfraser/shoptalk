@@ -254,6 +254,26 @@ describe("debug drawer", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("Tab stays inside the open drawer, forwards and back", async () => {
+    render(DebugDrawer, { props: { response: PASS, onClose: () => {} } });
+    await flush();
+    const dlg = screen.getByRole("dialog", { name: "Debug" });
+    const close = screen.getByRole("button", { name: "Close" });
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    try {
+      for (const [from, shiftKey] of [[dlg, false], [dlg, true], [close, false], [close, true], [outside, false], [outside, true]] as const) {
+        from.focus();
+        const ev = new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true });
+        from.dispatchEvent(ev);
+        expect(ev.defaultPrevented, `Tab${shiftKey ? "+Shift" : ""} from ${from === dlg ? "drawer" : from === close ? "Close" : "outside"}`).toBe(true);
+        expect(dlg.contains(document.activeElement)).toBe(true);
+      }
+    } finally {
+      outside.remove();
+    }
+  });
+
   it("opens on a 600 ms long-press of the wordmark, not on a short one", async () => {
     vi.useFakeTimers();
     const session = createSession(null);
@@ -282,5 +302,36 @@ describe("debug drawer", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(screen.queryByRole("dialog", { name: "Debug" })).toBeNull();
     expect(document.activeElement).toBe(mark); // focus returns to the wordmark
+  });
+
+  it("opens from the keyboard: the wordmark is a button that Enter or Space opens", async () => {
+    const session = createSession(null);
+    const api = {
+      mode: vi.fn(async () => ({ mode: "team" as const })), vehicles: vi.fn(async () => ({ vehicles: [] })),
+      vocabulary: vi.fn(async () => ({ parts: [] })), script: vi.fn(async () => fx("script")),
+      docs: vi.fn(async () => ({ documents: [] })), posts: vi.fn(async () => ({ posts: [] })),
+      signin: vi.fn(), signout: vi.fn(), ask: vi.fn(), transcribe: vi.fn(), cancel: vi.fn(),
+    };
+    const recorder = { start: vi.fn(async () => {}), stop: vi.fn(async () => new Blob()), discard: vi.fn() };
+    render(Shell, { props: { api: api as unknown as ShellApi, recorder, session, pollMs: 1e9 } });
+    await flush();
+    const mark = screen.getByRole("button", { name: "ShopTalk" });
+    expect(mark.tagName).toBe("BUTTON");
+    expect(mark.getAttribute("aria-haspopup")).toBe("dialog");
+    // A click alone (a short tap) does not open it: the pointer path stays the long-press.
+    await fireEvent.click(mark);
+    await flush();
+    expect(screen.queryByRole("dialog", { name: "Debug" })).toBeNull();
+    for (const key of ["Enter", " "]) {
+      mark.focus();
+      await fireEvent.keyDown(mark, { key });
+      await flush();
+      const dlg = screen.getByRole("dialog", { name: "Debug" });
+      expect(dlg.contains(document.activeElement)).toBe(true);
+      await fireEvent.keyDown(dlg, { key: "Escape" });
+      await flush();
+      expect(screen.queryByRole("dialog", { name: "Debug" })).toBeNull();
+      expect(document.activeElement).toBe(mark);
+    }
   });
 });

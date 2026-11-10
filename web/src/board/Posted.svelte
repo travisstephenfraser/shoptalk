@@ -20,11 +20,11 @@
     <div class="ck" aria-hidden="true">✓</div>
     {#if tip}
       <h2>Tip saved · a lead checks it before it goes in the docs</h2>
-      <p class="q">"{post.question}"</p>
+      <p class="q st-user-text">"{post.question}"</p>
       <p>It's on the board as your tip. Coworkers can add to it.</p>
     {:else}
       <h2>Posted to the board</h2>
-      <p class="q">"{post.question}"</p>
+      <p class="q st-user-text">"{post.question}"</p>
       <p>Anyone in the shop can answer. You'll see a badge on <b>Board</b> when they do.</p>
       <p class="sev">Severity, set when it was posted: <span class="st-tag {severityClass(post.severity)}">{SEVERITY[post.severity]}</span></p>
       {#if !post.severity_classified}

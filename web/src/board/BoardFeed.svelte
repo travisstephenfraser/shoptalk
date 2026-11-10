@@ -20,7 +20,7 @@
     vehicles: string[];
     systems: string[];
     now?: () => number;
-    onOpen: (id: number) => void;
+    onOpen: (id: number, tip: boolean) => void;
     /** Team mode: Record a tip opens the tip composer. Absent, the button is not shown. */
     onRecordTip?: () => void;
   } = $props();

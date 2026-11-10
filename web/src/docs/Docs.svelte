@@ -32,7 +32,7 @@
     /** "Ask about this" set the vehicle and job: show the Ask tab. */
     onGoAsk: () => void;
     onPostToBoard: (d: Draft) => void;
-    onOpenBoard: (postId: number) => void;
+    onOpenBoard: (postId: number, tip?: boolean) => void;
     /** Team mode, signed in: Record a tip for this job. Absent, the action is not offered. */
     onRecordTip?: (scope: { vehicle: string | null; job: string }) => void;
   } = $props();

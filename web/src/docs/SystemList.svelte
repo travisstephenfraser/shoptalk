@@ -23,7 +23,7 @@
     vehicle: string | null;
     onBack: () => void;
     onOpenDoc: (doc: string) => void;
-    onOpenBoard: (postId: number) => void;
+    onOpenBoard: (postId: number, tip: boolean) => void;
   } = $props();
 
   let posts = $state<Post[]>([]);

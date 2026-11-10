@@ -41,7 +41,7 @@
       <span>{ago(answer.created_at, now)}</span>
     {/if}
   </div>
-  <p class="text">{answer.text}</p>
+  <p class="text st-user-text">{answer.text}</p>
   <div class="st-actions" class:is-single={second === null}>
     <button type="button" class="st-btn" disabled={busy} onclick={() => onVote(answer)}>Helpful · {answer.votes}</button>
     {#if second === "approve"}

@@ -10,13 +10,34 @@
   let drawer: HTMLElement;
   onMount(() => drawer.focus()); // focus moves in; the shell returns it to the wordmark on close
 
+  // Focus trap: Tab and Shift+Tab cycle through the drawer's own controls and never leave it.
+  const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  function onKey(e: KeyboardEvent) {
+    if (e.key === "Escape") return onClose();
+    if (e.key !== "Tab") return;
+    const items = [...drawer.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    const active = document.activeElement;
+    const inside = active instanceof HTMLElement && drawer.contains(active) && active !== drawer;
+    if (items.length === 0) {
+      e.preventDefault();
+      drawer.focus();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey ? !inside || active === first : !inside || active === last) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
+  }
+
   const debug = $derived(response?.debug ?? null);
   const usd = (n: number | null) => (n === null ? "unknown" : `$${n.toFixed(4)}`);
   const ms = (n: number) => `${n.toFixed(1)} ms`;
   const pct = (p: number) => p.toFixed(2);
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && onClose()} />
+<svelte:window onkeydown={onKey} />
 <div class="scrim" role="presentation"></div>
 <div class="drawer" bind:this={drawer} tabindex="-1" role="dialog" aria-label="Debug" aria-modal="true">
   <header>

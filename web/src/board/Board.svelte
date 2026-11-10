@@ -99,6 +99,7 @@
   {:else if !s.employee}
     <SignIn {api} onSignedIn={(e) => session.setEmployee(e)} />
   {:else if view.kind === "confirm"}
+    {@const outline = view.draft.outline}
     {#key view.draft}
       <ConfirmPost
         {api}
@@ -112,14 +113,14 @@
         {now}
         onCancel={onLeave}
         onCommitted={(post, draft) => onPosted?.(draft, post)}
-        onPosted={(post) => onView({ kind: "posted", post })}
+        onPosted={(post) => onView({ kind: "posted", post, outline })}
         onSignedOut={signedOut}
         keeper={tipKeeper}
       />
     {/key}
   {:else if view.kind === "posted"}
     {@const post = view.post}
-    <Posted {post} onViewBoard={() => onView({ kind: "feed" })} onViewTip={() => onView({ kind: "thread", id: post.id })} {onBackToJob} />
+    <Posted {post} onViewBoard={() => onView({ kind: "feed" })} onViewTip={() => onView({ kind: "thread", id: post.id, tip: post.kind === "tip" })} {onBackToJob} />
   {:else if view.kind === "thread"}
     {#key view.id}
       <ThreadView
@@ -127,6 +128,7 @@
         {recorder}
         employee={s.employee}
         postId={view.id}
+        tip={view.tip ?? false}
         {docs}
         {pilot}
         lines={replies}
@@ -146,7 +148,7 @@
       {vehicles}
       {systems}
       now={clock}
-      onOpen={(id) => onView({ kind: "thread", id })}
+      onOpen={(id, tip) => onView({ kind: "thread", id, tip })}
       onRecordTip={pilot === "team" ? onRecordTip : undefined}
     />
   {/if}

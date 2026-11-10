@@ -193,11 +193,25 @@ export async function expectButtonGeometry(page: Page) {
   return groups;
 }
 
+/** Every visible tag is the fixed 70px wide and its label fits inside it (no clipped or spilled text). */
 export async function expectTags(page: Page) {
   const widths = await page.locator(".st-tag").evaluateAll((els) =>
-    els.filter((e) => e.getBoundingClientRect().height > 0).map((e) => ({ text: (e.textContent ?? "").trim(), width: e.getBoundingClientRect().width })),
+    els
+      .filter((e) => e.getBoundingClientRect().height > 0)
+      .map((e) => {
+        // The label's own line boxes: more than one means it wrapped inside the fixed tag.
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+        return { text: (e.textContent ?? "").trim(), width: e.getBoundingClientRect().width, sw: e.scrollWidth, cw: e.clientWidth, sh: e.scrollHeight, ch: e.clientHeight, lines };
+      }),
   );
-  for (const t of widths) expect(t.width, `tag "${t.text}" width`).toBe(70);
+  for (const t of widths) {
+    expect(t.width, `tag "${t.text}" width`).toBe(70);
+    expect(t.sw, `tag "${t.text}" label fits across`).toBeLessThanOrEqual(t.cw);
+    expect(t.sh, `tag "${t.text}" label fits down`).toBeLessThanOrEqual(t.ch);
+    expect(t.lines, `tag "${t.text}" label on one line`).toBe(1);
+  }
   return widths;
 }
 

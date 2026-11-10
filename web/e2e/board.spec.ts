@@ -159,7 +159,8 @@ for (const mode of ["team", "session"] as Mode[]) {
 }
 
 test("record a tip from a job's page, a lead approves it, and it shows as a note in Docs", async ({ page }, info) => {
-  const tip = `Back the rear slide pins out by hand first; they strip if you rush them (${info.project.name} ${Date.now()}).`;
+  // The long unbroken part number checks that people's own words wrap on every screen they reach.
+  const tip = `Back the rear slide pins out by hand first; they strip if you rush them. Kit PN${"7Z34471BRKPADSLIDEPIN".repeat(3)} (${info.project.name} ${Date.now()}).`;
   await open(page, "team");
   await signIn(page, JORDAN);
   // From the rear brake pads outline, with the Docs filter on the Tarn sedan.
@@ -189,6 +190,11 @@ test("record a tip from a job's page, a lead approves it, and it shows as a note
   await page.getByRole("button", { name: "View tip" }).click();
   await expect(page.getByRole("heading", { name: tip })).toBeVisible();
   await expect(page.locator(".thread .tags .st-tag.is-tip")).toHaveText("Tip");
+  // A tip is unrated: Not rated in place of severity, and no caution panel or High heading.
+  await expect(page.locator(".thread .tags .st-tag")).toHaveText(["Tip", "Not rated"]);
+  await expect(page.locator(".thread .is-caution, .thread .is-high")).toHaveCount(0);
+  await expect(page.locator(".thread")).not.toContainText("High severity");
+  await expect(page.locator(".thread .unrated")).toHaveText("Board answers are coworkers' notes and are shown here only. ShopTalk doesn't use them in Ask.");
   await expect(page.locator(".thread .thread-head .st-status.is-board")).toHaveText("Simulated roles");
   await expect(page.locator(".st-answer", { hasText: "Jordan R. · Technician" })).toContainText(tip);
   await expect(page.locator(".thread .st-panel.is-signal, .thread .st-hero-number, .thread .st-status.is-safety")).toHaveCount(0);
@@ -204,12 +210,23 @@ test("record a tip from a job's page, a lead approves it, and it shows as a note
   await page.getByRole("button", { name: "Answered", exact: true }).click();
   const card = page.locator(".st-card", { hasText: tip });
   await expect(card.locator(".st-tag.is-tip")).toHaveText("Tip");
+  await expect(card.locator(".st-tag")).toHaveText(["Tip", "Not rated"]);
+  await expect(card.locator(".is-caution, .is-high")).toHaveCount(0);
   await expectTags(page);
   await expectClean(page);
   await card.click();
   const answer = page.locator(".st-answer", { hasText: tip });
   await answer.getByRole("button", { name: "Approve" }).click();
   await expect(answer).toHaveClass(/is-lead/);
+  // Approved, the card carries all three neutral-to-lead labels at the fixed 70px, text inside.
+  await page.getByRole("button", { name: "‹ Board" }).click();
+  await page.getByRole("button", { name: "Answered", exact: true }).click();
+  await expect(card.locator(".st-tag")).toHaveText(["Tip", "Not rated", "Lead OK"]);
+  await expect(card.locator(".is-caution, .is-high")).toHaveCount(0);
+  await expectTags(page);
+  await expectClean(page);
+  await shot(page, info, "team-board-card-tip-approved");
+  await card.click();
   await answer.getByRole("button", { name: "Add note to document" }).click();
   const dialog = page.getByRole("dialog", { name: "Add note to document" });
   await expect(dialog.getByRole("radio")).toHaveCount(1);

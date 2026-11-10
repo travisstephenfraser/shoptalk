@@ -23,6 +23,21 @@ test.describe("detectors catch planted defects", () => {
     expect(found.some((f) => /^button\.st-card[^:]*: one-sided left 4px/.test(f)), found.join("\n")).toBe(true);
   });
 
+  test("a long unbroken token in a board tip wraps; with the wrap removed, overflow sees it", async ({ page }, info) => {
+    const long = `PN${"7Z34471BRKPADSLIDEPIN".repeat(4)}`;
+    await open(page, "team");
+    await signIn(page, "4417");
+    await page.getByRole("button", { name: "Record a tip" }).click();
+    await page.getByRole("textbox", { name: "Tip" }).fill(`Order kit ${long} (${info.project.name} ${Date.now()}).`);
+    await page.getByRole("button", { name: "Save tip" }).click();
+    await page.getByRole("button", { name: "View tip" }).click();
+    await expect(page.locator(".thread h2.qd")).toContainText(long);
+    await expect(page.locator(".st-answer .text")).toContainText(long);
+    expect(await overflow(page), "horizontal overflow").toEqual([]);
+    await plant(page, ".st-user-text { overflow-wrap: normal !important; }");
+    expect((await overflow(page)).length, "the unwrapped token is seen").toBeGreaterThan(0);
+  });
+
   test("inset shadow and a thin ::before bar", async ({ page }) => {
     await open(page, "team");
     await signIn(page, "4417");
@@ -186,6 +201,26 @@ test.describe("keyboard", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("tab", { name: "Docs" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("searchbox", { name: "Search the documents" })).toBeVisible();
+  });
+
+  test("debug drawer by keyboard: the wordmark opens it, Tab stays inside, Escape returns focus", async ({ page }) => {
+    await open(page, "team");
+    const mark = page.getByRole("button", { name: "ShopTalk" });
+    await mark.focus();
+    await page.keyboard.press("Enter");
+    const drawer = page.getByRole("dialog", { name: "Debug" });
+    await expect(drawer).toBeVisible();
+    for (const key of ["Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"]) {
+      await page.keyboard.press(key);
+      expect(await drawer.evaluate((d) => d.contains(document.activeElement)), `${key} stays in the drawer`).toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await expect(mark).toBeFocused();
+    await page.keyboard.press(" ");
+    await expect(drawer).toBeVisible();
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(mark).toBeFocused();
   });
 
   test("ask by keyboard alone: type, send, and read the answer", async ({ page }) => {

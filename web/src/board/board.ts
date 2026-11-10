@@ -24,13 +24,15 @@ export interface Draft {
   /** The text that Ask request sent (the catalog line in session mode), to tell whether the post
    * is the same question. */
   asked?: string | null;
+  /** A tip started from this document's outline in Docs: Back to job returns there. */
+  outline?: string;
 }
 
 export type BoardView =
   | { kind: "feed" }
-  | { kind: "thread"; id: number }
+  | { kind: "thread"; id: number; tip?: boolean }
   | { kind: "confirm"; draft: Draft }
-  | { kind: "posted"; post: Post };
+  | { kind: "posted"; post: Post; outline?: string };
 
 // --- last view (localStorage, every access guarded) ---------------------------------------
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   // A question page: the question and who asked, the high-severity gate notice, the answers (the
-  // lead-approved one first), and a composer whose mic transcribes only.
+  // lead-approved one first), and a composer whose mic transcribes only. A tip is unrated: it shows
+  // Not rated in place of severity and the board-notes line without the caution panel.
   import { onDestroy, onMount } from "svelte";
   import { ApiError, type Api } from "../lib/api";
   import type { OperationRecorder } from "../lib/operation";
@@ -18,6 +19,7 @@
     recorder,
     employee,
     postId,
+    tip = false,
     docs,
     pilot,
     lines,
@@ -33,6 +35,8 @@
     recorder: OperationRecorder;
     employee: Employee;
     postId: number;
+    /** The opener knew this post is a tip: names it before the thread is read (load-failure copy). */
+    tip?: boolean;
     docs: DocSummary[];
     pilot: Mode | null;
     /** Session mode: the catalog's board replies, with their approved variants. */
@@ -63,6 +67,7 @@
   let destroyed = false;
 
   const lead = $derived(employee.role === "lead");
+  const isTip = $derived(thread ? thread.kind === "tip" : tip);
   const answers = $derived(thread ? sortAnswers(thread.answers) : []);
   const notesFor = (id: number): Note[] => (thread?.notes ?? []).filter((n) => n.answer_id === id);
 
@@ -186,24 +191,30 @@
     });
 </script>
 
-<section class="thread" aria-label={thread?.kind === "tip" ? "Tip" : "Question"}>
+<section class="thread" aria-label={isTip ? "Tip" : "Question"}>
   <div class="thread-head">
     <button type="button" class="back" onclick={onBack}>‹ Board</button>
     <span class="st-status is-board">Simulated roles</span>
   </div>
 
   {#if failed}
-    <TooLoud tone="outage" title="Couldn't load this question." body="Check that ShopTalk is running, then try again." onRetry={load} />
+    <TooLoud tone="outage" title={isTip ? "Couldn't load this tip." : "Couldn't load this question."} body="Check that ShopTalk is running, then try again." onRetry={load} />
   {:else if thread}
-    <h2 class="qd">{thread.question}</h2>
+    <h2 class="qd st-user-text">{thread.question}</h2>
     <p class="who">{thread.author.name} · {roleName(thread.author.role)} · {ago(thread.created_at, at)}</p>
     <div class="tags">
-      {#if thread.kind === "tip"}<span class="st-tag is-tip">Tip</span>{/if}
-      <span class="st-tag {severityClass(thread.severity)}">{SEVERITY[thread.severity]}</span>
+      {#if thread.kind === "tip"}
+        <span class="st-tag is-tip">Tip</span>
+        <span class="st-tag is-unrated">Not rated</span>
+      {:else}
+        <span class="st-tag {severityClass(thread.severity)}">{SEVERITY[thread.severity]}</span>
+      {/if}
       {#if thread.vehicle}<span class="ctx">{thread.vehicle}</span>{/if}
       {#if thread.job}<span class="ctx">{docTitle(docs, thread.job)}</span>{/if}
     </div>
-    {#if thread.severity === "high"}
+    {#if thread.kind === "tip"}
+      <p class="unrated">Board answers are coworkers' notes and are shown here only. ShopTalk doesn't use them in Ask.</p>
+    {:else if thread.severity === "high"}
       <div class="gate st-panel is-caution">
         <strong>High severity</strong>
         Board answers are coworkers' notes and are shown here only. ShopTalk doesn't use them in Ask.
@@ -298,7 +309,8 @@
   .qd { margin: 0; font: 700 16px/1.3 var(--font-sans); color: var(--ink); }
   .who { margin: 0; font: 400 11px/1.3 var(--font-sans); color: var(--ink-faint); }
   .tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .st-tag.is-tip { background: var(--surface-raised); color: var(--ink-muted); }
+  .st-tag.is-tip, .st-tag.is-unrated { background: var(--surface-raised); color: var(--ink-muted); }
+  .unrated { margin: 0; font: 400 12px/1.4 var(--font-sans); color: var(--ink-muted); }
   .ctx { font: 400 11px/1.2 var(--font-sans); padding: 4px 9px; border-radius: var(--radius-pill); background: var(--surface-raised); color: var(--ink-muted); border: 1px solid var(--line); }
   .stale { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
   .stale p { margin: 0; font: 400 12px/1.4 var(--font-sans); color: var(--ink-muted); }

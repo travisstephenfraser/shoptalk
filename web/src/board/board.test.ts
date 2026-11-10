@@ -1485,6 +1485,28 @@ describe("tips", () => {
     expect(screen.getByRole("group", { name: "Filters" })).toBeTruthy();
   });
 
+  it("a thread that fails to load says question or tip, as the card that opened it was", async () => {
+    const f = fakeApi({ posts: [TIP, p({ id: 3, question: "Answered one", status: "answered", answer_count: 1 })] });
+    f.api.post.mockRejectedValue(new ApiError("internal_error", "Could not reach the ShopTalk backend.", 0));
+    shell(f, { signedIn: JORDAN });
+    await flush();
+    await fireEvent.click(tab(/Board/));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Answered" }));
+    await flush();
+    await fireEvent.click(screen.getByText(TIP.question));
+    await flush();
+    expect(screen.getByText("Couldn't load this tip.")).toBeTruthy();
+    expect(screen.queryByText("Couldn't load this question.")).toBeNull();
+    await fireEvent.click(screen.getByRole("button", { name: "‹ Board" }));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Answered" }));
+    await flush();
+    await fireEvent.click(screen.getByText("Answered one"));
+    await flush();
+    expect(screen.getByText("Couldn't load this question.")).toBeTruthy();
+  });
+
   it("Posted for a tip offers View tip, which opens the thread", async () => {
     const f = fakeApi({ thread: { ...THREAD, ...TIP, answers: [{ ...THREAD.answers[0], author: TIP.author, text: TIP.question, approved: false }], approval: null, notes: [] } });
     const s = shell(f, { signedIn: JORDAN });
@@ -1498,12 +1520,76 @@ describe("tips", () => {
     expect(text(s.el)).toContain(TIP_SAVED);
     expect(text(s.el)).toContain(TIP.question);
     expect(text(s.el)).not.toMatch(/Severity|couldn't rate/i); // a tip has no severity call
+    expect(s.el.querySelector(".posted .q")!.classList.contains("st-user-text")).toBe(true);
     const row = s.el.querySelector(".posted .st-actions")!;
     expect([...row.querySelectorAll("button")].map((b) => text(b).trim())).toEqual(["View tip", "Back to job"]);
     await fireEvent.click(screen.getByRole("button", { name: "View tip" }));
     await flush();
     expect(f.api.post).toHaveBeenLastCalledWith(TIP.id);
     expect(screen.getByRole("heading", { name: TIP.question })).toBeTruthy();
+  });
+
+  it("Back to job on a tip from a Docs outline returns to that outline; from the feed, to Ask", async () => {
+    const f = fakeApi();
+    const s = shell(f, { signedIn: JORDAN });
+    await flush();
+    const fromOutline = async () => {
+      await fireEvent.click(tab(/Docs/));
+      await flush();
+      await fireEvent.click(screen.getByText("Brakes"));
+      await flush();
+      await fireEvent.click(screen.getByText("Rear brake pad replacement"));
+      await flush();
+      await fireEvent.click(screen.getByRole("button", { name: "Record a tip for this job" }));
+      await flush();
+    };
+    await fromOutline();
+    await fireEvent.input(tipField(), { target: { value: "From the outline" } });
+    await fireEvent.click(saveTip());
+    await flush();
+    expect(f.tips[0].req.job).toBe("front-brake-pads");
+    f.tips[0].d.resolve(tipEcho(f.tips[0].req));
+    await flush();
+    expect(text(s.el)).toContain(TIP_SAVED);
+    f.api.doc.mockClear();
+    await fireEvent.click(screen.getByRole("button", { name: "Back to job" }));
+    await flush();
+    expect(tab(/Docs/).getAttribute("aria-selected")).toBe("true");
+    // The fake serves one document, so the outline the tip came from is front-brake-pads.
+    expect(f.api.doc).toHaveBeenLastCalledWith("front-brake-pads");
+    expect(screen.getByRole("heading", { name: "Front brake pad replacement" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Record a tip for this job" })).toBeTruthy();
+
+    // Saved while the Board tab is closed: shown saved on return, and Back to job still goes back.
+    await fromOutline();
+    await fireEvent.input(tipField(), { target: { value: "Saved off screen" } });
+    await fireEvent.click(saveTip());
+    await flush();
+    await fireEvent.click(tab(/Ask/));
+    await flush();
+    f.tips[1].d.resolve(tipEcho(f.tips[1].req));
+    await flush();
+    await fireEvent.click(tab(/Board/));
+    await flush();
+    f.api.doc.mockClear();
+    await fireEvent.click(screen.getByRole("button", { name: "Back to job" }));
+    await flush();
+    expect(tab(/Docs/).getAttribute("aria-selected")).toBe("true");
+    // The fake serves one document, so the outline the tip came from is front-brake-pads.
+    expect(f.api.doc).toHaveBeenLastCalledWith("front-brake-pads");
+    expect(screen.getByRole("heading", { name: "Front brake pad replacement" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Record a tip for this job" })).toBeTruthy();
+
+    // A feed-started tip keeps today's behaviour: Back to job opens Ask.
+    await recordTip();
+    await fireEvent.input(tipField(), { target: { value: "From the feed" } });
+    await fireEvent.click(saveTip());
+    await flush();
+    f.tips[2].d.resolve(tipEcho(f.tips[2].req));
+    await flush();
+    await fireEvent.click(screen.getByRole("button", { name: "Back to job" }));
+    await flush();
+    expect(tab(/Ask/).getAttribute("aria-selected")).toBe("true");
   });
 
   it("Cancel on a tip returns to the feed", async () => {
@@ -1645,18 +1731,29 @@ describe("tips", () => {
     await flush();
     const cards = [...r.container.querySelectorAll(".st-card")];
     const tags = (c: Element) => [...c.querySelectorAll(".st-tag")].map((t) => text(t).trim());
-    expect(tags(cards[0])).toEqual(["Tip", "High"]);
-    expect(tags(cards[1])).toEqual(["High"]); // a question has no Tip tag
-    const tipTag = cards[0].querySelector(".st-tag.is-tip")!;
-    expect(tipTag.classList.contains("is-high")).toBe(false); // neutral, not a severity colour
+    // A tip is unrated: its stored "high" is never shown as a risk judgement nobody made.
+    expect(TIP.severity).toBe("high");
+    expect(tags(cards[0])).toEqual(["Tip", "Not rated"]);
+    expect(tags(cards[1])).toEqual(["High"]); // a question has no Tip tag and keeps its severity
+    for (const tag of cards[0].querySelectorAll(".st-tag")) {
+      expect(tag.classList.contains("is-high") || tag.classList.contains("is-level")).toBe(false); // neutral
+    }
+    expect(cards[0].querySelector(".st-tag.is-unrated")).toBeTruthy();
+    // People's own words wrap anywhere, so a long unbroken token can't widen the page.
+    for (const c of cards) expect(c.querySelector(".st-card-q")!.classList.contains("st-user-text")).toBe(true);
     cleanup();
 
     const own: Answer = { ...THREAD.answers[0], id: 21, author: TIP.author, text: TIP.question, approved: false, votes: 0 };
     const g = fakeApi({ thread: { ...THREAD, ...TIP, answers: [own], approval: null, notes: [] } });
     const t = threadView(g, { employee: DANA });
     await flush();
-    expect([...t.el.querySelectorAll(".tags .st-tag")].map((x) => text(x).trim())).toEqual(["Tip", "High"]);
+    expect([...t.el.querySelectorAll(".tags .st-tag")].map((x) => text(x).trim())).toEqual(["Tip", "Not rated"]);
     expect(t.el.querySelector(".tags .st-tag.is-tip")).toBeTruthy();
+    expect(t.el.querySelector(".is-high, .is-caution")).toBeNull();
+    expect(text(t.el)).not.toMatch(/High severity/);
+    expect(text(t.el)).toContain("Board answers are coworkers' notes and are shown here only. ShopTalk doesn't use them in Ask.");
+    expect(t.el.querySelector("h2.qd")!.classList.contains("st-user-text")).toBe(true);
+    expect(answersIn(t.el)[0].querySelector(".text")!.classList.contains("st-user-text")).toBe(true);
     expect(screen.getAllByText("Simulated roles").length).toBeGreaterThan(0);
     const card = answersIn(t.el)[0];
     expect(text(card)).toContain("Jordan R. · Technician");

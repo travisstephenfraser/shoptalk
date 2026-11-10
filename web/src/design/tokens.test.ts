@@ -34,4 +34,8 @@ describe("design tokens", () => {
     expect(css).toMatch(/\.st-chips \{[^}]*overflow-x: auto/);
     expect(css).toMatch(/\.st-answer \.st-btn \{[^}]*min-height: var\(--size-touch\)/);
   });
+
+  it("user text breaks a long unbroken token instead of widening the page", () => {
+    expect(read("./components.css")).toMatch(/\.st-user-text \{[^}]*overflow-wrap: anywhere/);
+  });
 });
