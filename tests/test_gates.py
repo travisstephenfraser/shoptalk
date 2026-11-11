@@ -43,12 +43,20 @@ def baseline_text(text, vehicle):
     return text if vehicle is None else f"{text} on the {vehicle.lower()}"
 
 
-def flip_rows(section):
-    """(case, context, pick) for each table row under `## <section>` in gate-flips.md."""
+def flip_rows(section, level=2):
+    """(case, context, pick) for each table row under the `<section>` heading of gate-flips.md.
+
+    `level` is the heading depth: a `##` section includes its `###` subsections, and a `###`
+    subsection ends at the next heading of depth three or less."""
     text = FLIPS.read_text()
-    match = re.search(rf"^## {section}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    hashes = "#" * level
+    match = re.search(
+        rf"^{hashes} {re.escape(section)}\n(.*?)(?=^#{{1,{level}}} |\Z)",
+        text,
+        re.M | re.S,
+    )
     if match is None:
-        raise AssertionError(f"gate-flips.md has no '## {section}' section")
+        raise AssertionError(f"gate-flips.md has no '{hashes} {section}' section")
     rows = set()
     for line in match.group(1).splitlines():
         cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
@@ -882,7 +890,11 @@ class GateTests(unittest.TestCase):
             ("how long does an oil change take", "oil-change-larch#1", LARCH),
             ("how long does it take to change the oil", "oil-change#1", TARN),
             ("how long does the brake fluid flush take", "brake-fluid-flush#1", TARN),
-            ("how long does the battery replacement take", "battery-replacement#1", TARN),
+            (
+                "how long does the battery replacement take",
+                "battery-replacement#1",
+                TARN,
+            ),
         ):
             with self.subTest(text=text):
                 req = gates.request(text, self.chunks, self.vocab)
