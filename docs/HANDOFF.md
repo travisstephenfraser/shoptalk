@@ -1,6 +1,6 @@
-# ShopTalk web app: on `main`, hosted on Vercel, Proposed gate rows relabelled (PR #1); next is sending Patrick the brief
+# ShopTalk web app: on `main`, hosted on Vercel, Proposed gate rows relabelled (PR #1); brief sent to Patrick, demo link sent to the team; waiting on Patrick's gate review
 
-_Last updated: 2026-11-10 18:35 PST on Travis's laptop (`Travis's MacBook Pro`). Supersedes: the 18:20 version of this file.
+_Last updated: 2026-11-10 18:50 PST on Travis's laptop (`Travis's MacBook Pro`). Supersedes: the 18:35 version of this file.
 Audience: Travis's next session, a fresh agent, Patrick or a teammate. Pick-up notes._
 
 _This file keeps one name and is rewritten in place whenever the state changes. It is never
@@ -11,7 +11,7 @@ appended to and never copied to a dated file._
 - **First action:** `git switch main && git pull --ff-only && git log --oneline -1`; expect this handoff's commit or later.
 - **Resume prompt** (paste into a fresh session):
   > Read `docs/HANDOFF.md`. Then do the next step Travis names (agents have no default step left: Next steps 1 to 6 are human steps; ask before starting 7 or 8). Never read `.env`, never open `evals/pool.jsonl`, run nothing paid, start new work on a branch off `main`, and fetch as its own step right before any push.
-- **Human-only steps:** send Patrick the brief and the team code; sit the gate review with him; approve the session script; run the custodian tests; the teammate probe, screenshot comparison, paid smoke and voice test.
+- **Human-only steps:** sit the gate review with him; approve the session script; run the custodian tests; the teammate probe, screenshot comparison, paid smoke and voice test.
 - **Session rules:** fetch immediately before any push and confirm the target is not behind, as its own step. `web-app` (merged, kept) tracks `origin/uv-fastapi`, so never bare-push from it. Agents prepare human steps; they never perform them.
 
 ## What this is
@@ -58,17 +58,16 @@ Sign in on the Board with roster IDs 4417 (Jordan, technician) or 5120 (Dana, le
 
 ## Next steps
 
-In order. Owner in brackets; each ends with its done-check.
+In order. Owner in brackets; each ends with its done-check. Done 2026-11-10: Patrick has the brief (`build/reports/patrick-brief-2026-11-10.pdf`) and the team has the demo link and code; waiting on Patrick to confirm and reply.
 
-1. **Send Patrick the brief and the team code** [Travis]: `build/reports/patrick-brief-2026-11-10.pdf` (not in Git; regenerated 18:12 from the `.html` beside it with headless Chrome, now reporting the relabel as done and pointing him at Proposed > Disputed first). The relabel is on `main`, so it can go now. Done when Patrick confirms receipt.
-2. **Gate review with Patrick** [Travis, Patrick]: walk Proposed (Disputed first, then Eligible, builder-checked only; Refused downstream is moot on the whole-job route) and Withdrawn in `gate-flips.md`. If the t08 rows are ruled wrong picks, the rebuilt rule needs a fix before the veto comes off. Before turning the veto off, the 204 builder-checked rows and the 23 disputed ones need independent span labels and pipeline probes with a real draft (Codex P2). Keep `PATRICK_VETO = True` until both approve. Done when each row group is approved or rejected in the file.
-3. **Patrick's protocol decision** [Patrick]: bump `delightfully-desktop` to protocol 2 (`docs/poc-contract.md`) or retire it. Done when the desktop host launches `main`'s backend, or the contract doc says archived.
-4. **Human checks** [teammate, Travis]: the ten-screen anti-goal probe with a teammate who has not seen ShopTalk (`docs/web-app.md`, Anti-goal probe); compare `web/test-results/screens/` with the mockups; the paid smoke (needs Travis's go-ahead); the voice test with consent and a local Whisper model. Done when each result is recorded in `docs/web-app.md`.
-5. **Approve `prompts/session-catalog-v1.json`** before any participant session [Travis]. `q-steps-rear-pads` and `q-fail-crush-washer` cannot reach their written state; "walk me through the rear brake pad replacement" with the Tarn chip works. Done when its `status` says approved.
-6. **Run the custodian tests** [Travis]: `SHOPTALK_CUSTODIAN=1 uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t . -v`; report pass or fail only.
-7. **Next needs build** [Travis decides]: need 3 (capture as a byproduct of work) is still open; the cheapest real test is one capture point inside an existing routine, such as a job wrap-up, observed with a user (`docs/results/needs-trace.md`, Future work).
-8. **Optional: shared board for the hosted demo** [Travis decides]: each Vercel instance keeps its own board. A hosted database (Postgres, or Redis through Upstash) connected in the Vercel dashboard plus a storage adapter would fix it.
-9. **Parked, not blocking:** the whole-job route's pattern (`how … change`) catches duration questions ("how long does the oil change take", q14, q61 to q64, r21, r69), so if Jev types them task the worker gets NONE instead of the overview's minutes (conservative; found by the relabel probe, not fixed); permission-form questions can quote a hazard whose title names the part; disposal-hazard detection misses `shop-waste#5`, `shop-safety#4`, `osha-brake-clutch-asbestos#8` (both before the veto comes off). Codex P2s: asset-root resolution; tab-strip arrow keys and listbox focus; Docs search match highlighting; e2e mic path skipping the real WAV decoder; nested-scroll overflow detection; geometry checks that can skip their element; Ask "Heard" echo wrap; the wordmark ignores a screen-reader click and is a tab stop in session mode; the drawer focus trap skips its readouts; the spec's tip clause should add "shown Not rated".
+1. **Gate review with Patrick** [Travis, Patrick]: walk Proposed (Disputed first, then Eligible, builder-checked only; Refused downstream is moot on the whole-job route) and Withdrawn in `gate-flips.md`. If the t08 rows are ruled wrong picks, the rebuilt rule needs a fix before the veto comes off. Before turning the veto off, the 204 builder-checked rows and the 23 disputed ones need independent span labels and pipeline probes with a real draft (Codex P2). Keep `PATRICK_VETO = True` until both approve. Done when each row group is approved or rejected in the file.
+2. **Patrick's protocol decision** [Patrick]: bump `delightfully-desktop` to protocol 2 (`docs/poc-contract.md`) or retire it. Done when the desktop host launches `main`'s backend, or the contract doc says archived.
+3. **Human checks** [teammate, Travis]: the ten-screen anti-goal probe with a teammate who has not seen ShopTalk (`docs/web-app.md`, Anti-goal probe); compare `web/test-results/screens/` with the mockups; the paid smoke (needs Travis's go-ahead); the voice test with consent and a local Whisper model. Done when each result is recorded in `docs/web-app.md`.
+4. **Approve `prompts/session-catalog-v1.json`** before any participant session [Travis]. `q-steps-rear-pads` and `q-fail-crush-washer` cannot reach their written state; "walk me through the rear brake pad replacement" with the Tarn chip works. Done when its `status` says approved.
+5. **Run the custodian tests** [Travis]: `SHOPTALK_CUSTODIAN=1 uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t . -v`; report pass or fail only.
+6. **Next needs build** [Travis decides]: need 3 (capture as a byproduct of work) is still open; the cheapest real test is one capture point inside an existing routine, such as a job wrap-up, observed with a user (`docs/results/needs-trace.md`, Future work).
+7. **Optional: shared board for the hosted demo** [Travis decides]: each Vercel instance keeps its own board. A hosted database (Postgres, or Redis through Upstash) connected in the Vercel dashboard plus a storage adapter would fix it.
+8. **Parked, not blocking:** the whole-job route's pattern (`how … change`) catches duration questions ("how long does the oil change take", q14, q61 to q64, r21, r69), so if Jev types them task the worker gets NONE instead of the overview's minutes (conservative; found by the relabel probe, not fixed); permission-form questions can quote a hazard whose title names the part; disposal-hazard detection misses `shop-waste#5`, `shop-safety#4`, `osha-brake-clutch-asbestos#8` (both before the veto comes off). Codex P2s: asset-root resolution; tab-strip arrow keys and listbox focus; Docs search match highlighting; e2e mic path skipping the real WAV decoder; nested-scroll overflow detection; geometry checks that can skip their element; Ask "Heard" echo wrap; the wordmark ignores a screen-reader click and is a tab stop in session mode; the drawer focus trap skips its readouts; the spec's tip clause should add "shown Not rated".
 
 ## Shipped
 
@@ -114,6 +113,7 @@ In order. Owner in brackets; each ends with its done-check.
 
 ## Changelog
 
+- 2026-11-10 18:50: brief sent to Patrick; hosted demo link sent to the team.
 - 2026-11-10 18:35: PR #1 (Proposed relabel) merged into `main` as `7b6d70f`.
 - 2026-11-10 18:20: Proposed gate rows split into Disputed, Refused downstream and Eligible, builder-checked only, with a pipeline route test; t05 and t08 labels corrected; stale q37 mention dropped; Patrick brief updated to match.
 - 2026-11-10 17:50: hosted team demo on Vercel (two live fixes), Patrick brief written, docs and `CLAUDE.md` refreshed, demo merged into `main`.
