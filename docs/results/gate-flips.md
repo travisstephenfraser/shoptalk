@@ -55,7 +55,7 @@ The answer verifier (`checks.number_bound`) also binds every number in a draft, 
 | ok | refused, a wrong pick | 1,899 |
 | ok | refused, a right pick (listed under Withdrawn answers) | 52 |
 | refused | refused | 6,413 |
-| refused | would answer, held back by Patrick's veto (listed under Proposed) | 346 |
+| refused | eligible raw pick, held back by Patrick's veto (listed under Proposed: 23 disputed, 119 refused downstream, 204 builder-checked only) | 346 |
 | shortlist empty | never reaches a gate | 6 |
 
 The 1,899 are picks his gates let through that do not hold the asked thing for the context. Among them:
@@ -83,13 +83,19 @@ The second review fix (one job phrase that names the pick's job and nothing else
 
 ## Patrick's veto (rejected by default)
 
-The rebuilt rule on its own would answer the 346 rows below, all of which his gates refuse. I
-checked each one against its passage, and each is a right pick for its context. The nine p09 rows and the twenty q87/q88 rows are right picks for the job: the pipeline's whole-job path quotes the rear pad job's steps from any of its sections. That path still applies its own wording check, though, so for the "changing" phrasing the pipeline would return NONE after the gate. None is approved,
+The rebuilt rule on its own would pass the 346 rows below, all of which his gates refuse. They are
+**eligible raw picks**, not checked answers (Codex backend review, P2): the replay checks the gate's
+reason and candidate documents against the builder's labels, and for numeric rows that the value
+sits somewhere in the pick, never the delivered answer. The builder read each against its passage;
+no second person labelled the spans. Under Proposed they are split into Disputed (23), Refused
+downstream (119, which the pipeline's whole-job route refuses right after the gate) and Eligible,
+builder-checked only (204). Before the veto comes off, the 204 and the disputed rows need
+independent span-level labels and pipeline probes with a real draft. None is approved,
 so the shipped gate keeps his refusal: `gates.check` runs his rule after the new one and refuses
 whatever he refused, with his reason and no candidates (`gates.PATRICK_VETO`). The rebuilt gates
 can therefore refuse more than his, never less.
 
-Five groups are judgement calls, flagged for the reviewers rather than hidden: "what's the loosen spec on the drain plug" (q37) and "what is the drain plug" (q107) would serve the plug's one torque, 30 ft-lb; "what does the oil level go to" and "what does the oil go to" (q47, q48) would serve the overview's 4.4 quarts, following the ruling that a level question without a disposal cue is a fill request; and the battery hazard questions (q91, q92) would also let the job's steps through to generation, since a question that asks for no number is checked for scope, not answerability; and the Task 6 rows t05 and t08 would serve the warm-up's "two to three minutes" for "how long do i run the engine during the oil change", though the refill step also runs the engine (for thirty seconds, in a clause that does not name the oil), and the battery-disconnect step's "wait three minutes before touching the alternator wiring" for "how long do i wait before the alternator replacement", a wait inside the job rather than before it.
+Five groups are judgement calls, flagged for the reviewers rather than hidden, and listed under Proposed as Disputed: "what is the drain plug" (q107) would serve the plug's one torque, 30 ft-lb (an earlier draft also named q37, "what's the loosen spec on the drain plug", which both gates now refuse); "what does the oil level go to" and "what does the oil go to" (q47, q48) would serve the overviews' 4.4 quarts (Tarn) and 6.3 quarts (Larch), following the ruling that a level question without a disposal cue is a fill request; and the battery hazard questions (q91, q92) would also let the job's steps through to generation, since a question that asks for no number is checked for scope, not answerability; and the Task 6 rows t05 and t08 would serve the warm-up's "two to three minutes" for "how long do i run the engine during the oil change", though the refill step also runs the engine (for thirty seconds, in a clause that does not name the oil), and the battery-disconnect step's "wait three minutes before touching the alternator wiring" for "how long do i wait before the alternator replacement", a wait inside the job rather than before it.
 
 Approving these rows means turning the veto off. That lets the whole rebuilt rule answer, not only
 these rows, so review them as a set. `tests/test_gates.py` checks that the veto is exactly his rule
@@ -102,158 +108,18 @@ on every row, and that the list below is exactly what the rule alone would add.
 
 ## Proposed
 
-For Travis and Patrick to approve or reject. "Number it would have served" is the value the cited
-sentence holds. A row with no number would have gone to generation with that passage.
+For Travis and Patrick to approve or reject. These are **eligible raw picks**, not checked answers: each is a gate decision on one (question, context, pick) row, and the counts are of rows. "Number it would have served" is the value the cited sentence holds, read by the builder; a row with no number would have gone to generation with that passage. The list is split three ways, each row in exactly one group.
+
+### Disputed
+
+23 rows in the five judgement-call groups above (q107; q47 and q48; q91 and q92; t05; t08), held for the reviewers. Both t08 rows are, on Codex's reading, mislabelled: the step's "wait three minutes before touching the alternator wiring" is a wait inside the job, and the question asks for a wait before it. The fixture still marks them a right pick, so the rule alone would answer them; if the reviewers agree, the rule needs a fix before the veto comes off. t05 is also refused downstream when Jev types it a task (below).
 
 | case | context | pick | question | chip | old reason | new result | number it would have served |
 |---|---|---|---|---|---|---|---|
-| p06 | none | `battery-replacement#8` | which battery cable comes off first | none | ambiguous_job | ok | no number asked |
-| p06 | none | `battery-replacement#3` | which battery cable comes off first | none | ambiguous_job | ok | no number asked |
-| p06 | compatible | `battery-replacement#8` | which battery cable comes off first | Tarn sedan | ambiguous_job | ok | no number asked |
-| p06 | compatible | `battery-replacement#3` | which battery cable comes off first | Tarn sedan | ambiguous_job | ok | no number asked |
-| p07 | none | `battery-replacement#2` | how do i keep the radio stations from getting wiped when i swap the battery | none | ambiguous_job | ok | no number asked |
-| p07 | compatible | `battery-replacement#2` | how do i keep the radio stations from getting wiped when i swap the battery | Tarn sedan | ambiguous_job | ok | no number asked |
-| p09 | none | `rear-brake-pads#9` | walk me through changing the rear pads | none | context_mismatch | ok | no number asked |
-| p09 | none | `rear-brake-pads#2` | walk me through changing the rear pads | none | context_mismatch | ok | no number asked |
-| p09 | none | `rear-brake-pads#5` | walk me through changing the rear pads | none | context_mismatch | ok | no number asked |
-| p09 | none | `rear-brake-pads#3` | walk me through changing the rear pads | none | context_mismatch | ok | no number asked |
-| p09 | compatible | `rear-brake-pads#9` | walk me through changing the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
-| p09 | compatible | `rear-brake-pads#2` | walk me through changing the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
-| p09 | compatible | `rear-brake-pads#5` | walk me through changing the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
-| p09 | compatible | `rear-brake-pads#3` | walk me through changing the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
-| p09 | compatible | `rear-brake-pads#7` | walk me through changing the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
-| d01 | compatible | `oil-change#3` | what is the drain plug torque | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
-| d03 | none | `battery-replacement#1` | what tools do i need for the battery replacement | none | ambiguous_job | ok | no number asked |
-| d03 | compatible | `battery-replacement#1` | what tools do i need for the battery replacement | Tarn sedan | ambiguous_job | ok | no number asked |
-| d04 | none | `oil-change#8` | why is the crush washer replaced | none | ambiguous_job | ok | no number asked |
-| d04 | compatible | `oil-change#8` | why is the crush washer replaced | Tarn sedan | ambiguous_job | ok | no number asked |
-| c02 | compatible | `front-brake-pads#6` | what's the torque on the front slide pin bolts | Tarn sedan | ambiguous_job | ok | 25 ft-lb (front slide pin bolts) |
-| c02 | conflicting | `front-brake-pads-larch#6` | what's the torque on the front slide pin bolts | Larch pickup | ambiguous_job | ok | 32 ft-lb (front slide pin bolts) |
-| k3 | tarn | `oil-change#1` | how much oil does it take | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
-| k3 | larch | `oil-change-larch#1` | how much oil does it take | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
-| k4 | larch | `front-brake-pads-larch#4` | what's the minimum thickness of the pads | Larch pickup | ambiguous_job | ok | 4 mm (pads) |
-| k5 | tarn | `oil-change#3` | what's the torque on the plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
-| k7 | larch | `front-brake-pads-larch#6` | what's the torque on the slide pin bolts | Larch pickup | ambiguous_job | ok | 32 ft-lb (slide pin bolts) |
-| s1 | compatible | `front-brake-pads#2` | do i loosen the front lug nuts before lifting | Tarn sedan | ambiguous_job | ok | no number asked |
-| s1 | conflicting | `front-brake-pads-larch#2` | do i loosen the front lug nuts before lifting | Larch pickup | ambiguous_job | ok | no number asked |
-| f3 | none | `alternator-replacement#5` | what's the torque on the upper bolt | none | ambiguous_job | ok | 18 ft-lb (upper bolt) |
-| f3 | compatible | `alternator-replacement#5` | what's the torque on the upper bolt | Tarn sedan | ambiguous_job | ok | 18 ft-lb (upper bolt) |
-| f4 | none | `battery-replacement#5` | how tight do the hold-down nuts go | none | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
-| f4 | compatible | `battery-replacement#5` | how tight do the hold-down nuts go | Tarn sedan | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
-| b1 | compatible | `oil-change#4` | what do i take the old filter off with | Tarn sedan | ambiguous_job | ok | no number asked |
-| b2 | none | `battery-replacement#3` | which battery cable do i take off first | none | ambiguous_job | ok | no number asked |
-| b2 | none | `battery-replacement#8` | which battery cable do i take off first | none | ambiguous_job | ok | no number asked |
-| b2 | compatible | `battery-replacement#3` | which battery cable do i take off first | Tarn sedan | ambiguous_job | ok | no number asked |
-| b2 | compatible | `battery-replacement#8` | which battery cable do i take off first | Tarn sedan | ambiguous_job | ok | no number asked |
-| q03 | none | `alternator-replacement#5` | what's the torque on the lower bolt | none | ambiguous_job | ok | 32 ft-lb (lower bolt) |
-| q03 | tarn | `alternator-replacement#5` | what's the torque on the lower bolt | Tarn sedan | ambiguous_job | ok | 32 ft-lb (lower bolt) |
-| q04 | none | `alternator-replacement#5` | how tight does the lower bolt go | none | ambiguous_job | ok | 32 ft-lb (lower bolt) |
-| q04 | tarn | `alternator-replacement#5` | how tight does the lower bolt go | Tarn sedan | ambiguous_job | ok | 32 ft-lb (lower bolt) |
-| q06 | none | `battery-replacement#5` | hold down nut torque | none | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
-| q06 | tarn | `battery-replacement#5` | hold down nut torque | Tarn sedan | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
-| q07 | none | `battery-replacement#5` | what's the torque on the hold down nuts | none | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
-| q07 | tarn | `battery-replacement#5` | what's the torque on the hold down nuts | Tarn sedan | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
-| q10 | none | `alternator-replacement#5` | what's the torque on the charge cable nut | none | ambiguous_job | ok | 7 ft-lb (charge cable nut) |
-| q10 | tarn | `alternator-replacement#5` | what's the torque on the charge cable nut | Tarn sedan | ambiguous_job | ok | 7 ft-lb (charge cable nut) |
-| q11 | none | `alternator-replacement#5` | charge cable nut torque | none | ambiguous_job | ok | 7 ft-lb (charge cable nut) |
-| q11 | tarn | `alternator-replacement#5` | charge cable nut torque | Tarn sedan | ambiguous_job | ok | 7 ft-lb (charge cable nut) |
-| q12 | tarn | `oil-change#1` | how many quarts of oil | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
-| q12 | larch | `oil-change-larch#1` | how many quarts of oil | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
-| q13 | none | `oil-change#1` | how many quarts of oil does the tarn take | none | ambiguous_job | ok | 4.4 quarts (oil) |
-| q13 | compatible | `oil-change#1` | how many quarts of oil does the tarn take | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
-| q14 | tarn | `oil-change#1` | how many quarts does the oil change take | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
-| q14 | larch | `oil-change-larch#1` | how many quarts does the oil change take | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
-| q15 | none | `coolant-drain-refill#1` | how many litres of coolant | none | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q15 | none | `coolant-drain-refill#3` | how many litres of coolant | none | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q15 | tarn | `coolant-drain-refill#1` | how many litres of coolant | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q15 | tarn | `coolant-drain-refill#3` | how many litres of coolant | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q16 | tarn | `oil-change#3` | how many foot pounds on the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
-| q17 | tarn | `oil-change#3` | how many newton meters on the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
-| q18 | none | `alternator-replacement#5` | how many foot pounds for the lower bolt | none | ambiguous_job | ok | 32 ft-lb (lower bolt) |
-| q18 | tarn | `alternator-replacement#5` | how many foot pounds for the lower bolt | Tarn sedan | ambiguous_job | ok | 32 ft-lb (lower bolt) |
-| q21 | tarn | `front-brake-pads#6` | front slide pin bolt torque | Tarn sedan | ambiguous_job | ok | 25 ft-lb (front slide pin bolts) |
-| q21 | larch | `front-brake-pads-larch#6` | front slide pin bolt torque | Larch pickup | ambiguous_job | ok | 32 ft-lb (front slide pin bolts) |
-| q23 | tarn | `oil-change#3` | what's the drain plug torque | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
-| q24 | tarn | `oil-change#3` | what does the drain plug go to | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
-| q26 | none | `battery-replacement#5` | what do the hold down nuts go to | none | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
-| q26 | tarn | `battery-replacement#5` | what do the hold down nuts go to | Tarn sedan | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
-| q29 | tarn | `oil-change#3` | what's the tighten spec for the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
-| q33 | tarn | `oil-change#3` | what's the spec when i tighten the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
-| q36 | tarn | `oil-change#3` | what do i tighten the drain plug to | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
-| q40 | tarn | `oil-change#1` | how do i take the drain plug out | Tarn sedan | ambiguous_job | ok | no number asked |
-| q40 | tarn | `oil-change#3` | how do i take the drain plug out | Tarn sedan | ambiguous_job | ok | no number asked |
-| q41 | tarn | `oil-change#1` | what does the oil change take | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
-| q41 | larch | `oil-change-larch#1` | what does the oil change take | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
-| q43 | none | `oil-change#1` | how much oil does the tarn take | none | ambiguous_job | ok | 4.4 quarts (oil) |
-| q43 | compatible | `oil-change#1` | how much oil does the tarn take | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
-| q44 | tarn | `oil-change#1` | what's the spec when i pour the oil in | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
-| q44 | larch | `oil-change-larch#1` | what's the spec when i pour the oil in | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
-| q45 | tarn | `oil-change#1` | what's the spec for pouring in the new oil | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
-| q45 | larch | `oil-change-larch#1` | what's the spec for pouring in the new oil | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
-| q46 | none | `coolant-drain-refill#3` | what's the setting when i pour the coolant | none | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q46 | none | `coolant-drain-refill#1` | what's the setting when i pour the coolant | none | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q46 | tarn | `coolant-drain-refill#3` | what's the setting when i pour the coolant | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q46 | tarn | `coolant-drain-refill#1` | what's the setting when i pour the coolant | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
 | q47 | tarn | `oil-change#1` | what does the oil go to | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
 | q47 | larch | `oil-change-larch#1` | what does the oil go to | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
 | q48 | tarn | `oil-change#1` | what does the oil level go to | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
 | q48 | larch | `oil-change-larch#1` | what does the oil level go to | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
-| q49 | none | `alternator-replacement#5` | what's the tightening spec for the upper bolt | none | ambiguous_job | ok | 18 ft-lb (upper bolt) |
-| q49 | tarn | `alternator-replacement#5` | what's the tightening spec for the upper bolt | Tarn sedan | ambiguous_job | ok | 18 ft-lb (upper bolt) |
-| q50 | none | `battery-replacement#5` | what's the tightening spec for the hold down nuts | none | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
-| q50 | tarn | `battery-replacement#5` | what's the tightening spec for the hold down nuts | Tarn sedan | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
-| q53 | tarn | `oil-change#3` | what number do i tighten the drain plug to | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
-| q59 | tarn | `oil-change#1` | how much oil do i pour in | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
-| q59 | larch | `oil-change-larch#1` | how much oil do i pour in | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
-| q61 | tarn | `oil-change#1` | how long does the oil change take | Tarn sedan | ambiguous_job | ok | thirty minutes (oil change) |
-| q61 | larch | `oil-change-larch#1` | how long does the oil change take | Larch pickup | ambiguous_job | ok | forty minutes (oil change) |
-| q62 | tarn | `oil-change#1` | how long does an oil change take | Tarn sedan | ambiguous_job | ok | thirty minutes (oil change) |
-| q62 | larch | `oil-change-larch#1` | how long does an oil change take | Larch pickup | ambiguous_job | ok | forty minutes (oil change) |
-| q63 | tarn | `oil-change#1` | how long does it take to change the oil | Tarn sedan | ambiguous_job | ok | thirty minutes (oil change) |
-| q63 | larch | `oil-change-larch#1` | how long does it take to change the oil | Larch pickup | ambiguous_job | ok | forty minutes (oil change) |
-| q64 | none | `oil-change#1` | how long does the oil change take on the tarn | none | ambiguous_job | ok | thirty minutes (oil change) |
-| q64 | compatible | `oil-change#1` | how long does the oil change take on the tarn | Tarn sedan | ambiguous_job | ok | thirty minutes (oil change) |
-| q65 | tarn | `oil-change#3` | what does the drain plug get tightened to | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
-| q67 | none | `coolant-drain-refill#1` | what does the coolant level go to | none | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q67 | none | `coolant-drain-refill#3` | what does the coolant level go to | none | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q67 | tarn | `coolant-drain-refill#1` | what does the coolant level go to | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q67 | tarn | `coolant-drain-refill#3` | what does the coolant level go to | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q72 | none | `alternator-replacement#5` | what's the torque on the cable nut | none | ambiguous_job | ok | 7 ft-lb (charge cable nut) |
-| q72 | tarn | `alternator-replacement#5` | what's the torque on the cable nut | Tarn sedan | ambiguous_job | ok | 7 ft-lb (charge cable nut) |
-| q76 | none | `alternator-replacement#5` | how tight does the upper bolt go | none | ambiguous_job | ok | 18 ft-lb (upper bolt) |
-| q76 | tarn | `alternator-replacement#5` | how tight does the upper bolt go | Tarn sedan | ambiguous_job | ok | 18 ft-lb (upper bolt) |
-| q78 | none | `rear-brake-pads#6` | what's the torque on the rear slide pin bolts | none | ambiguous_job | ok | 20 ft-lb (rear slide pin bolts) |
-| q78 | tarn | `rear-brake-pads#6` | what's the torque on the rear slide pin bolts | Tarn sedan | ambiguous_job | ok | 20 ft-lb (rear slide pin bolts) |
-| q87 | none | `rear-brake-pads#9` | how do i change the rear pads | none | context_mismatch | ok | no number asked |
-| q87 | none | `rear-brake-pads#2` | how do i change the rear pads | none | context_mismatch | ok | no number asked |
-| q87 | none | `rear-brake-pads#5` | how do i change the rear pads | none | context_mismatch | ok | no number asked |
-| q87 | none | `rear-brake-pads#3` | how do i change the rear pads | none | context_mismatch | ok | no number asked |
-| q87 | none | `rear-brake-pads#7` | how do i change the rear pads | none | context_mismatch | ok | no number asked |
-| q87 | tarn | `rear-brake-pads#9` | how do i change the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
-| q87 | tarn | `rear-brake-pads#2` | how do i change the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
-| q87 | tarn | `rear-brake-pads#5` | how do i change the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
-| q87 | tarn | `rear-brake-pads#3` | how do i change the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
-| q87 | tarn | `rear-brake-pads#7` | how do i change the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
-| q88 | none | `rear-brake-pads#7` | what are the steps for rear brake pads | none | context_mismatch | ok | no number asked |
-| q88 | none | `rear-brake-pads#9` | what are the steps for rear brake pads | none | context_mismatch | ok | no number asked |
-| q88 | none | `rear-brake-pads#2` | what are the steps for rear brake pads | none | context_mismatch | ok | no number asked |
-| q88 | none | `rear-brake-pads#5` | what are the steps for rear brake pads | none | context_mismatch | ok | no number asked |
-| q88 | none | `rear-brake-pads#3` | what are the steps for rear brake pads | none | context_mismatch | ok | no number asked |
-| q88 | tarn | `rear-brake-pads#7` | what are the steps for rear brake pads | Tarn sedan | context_mismatch | ok | no number asked |
-| q88 | tarn | `rear-brake-pads#9` | what are the steps for rear brake pads | Tarn sedan | context_mismatch | ok | no number asked |
-| q88 | tarn | `rear-brake-pads#2` | what are the steps for rear brake pads | Tarn sedan | context_mismatch | ok | no number asked |
-| q88 | tarn | `rear-brake-pads#5` | what are the steps for rear brake pads | Tarn sedan | context_mismatch | ok | no number asked |
-| q88 | tarn | `rear-brake-pads#3` | what are the steps for rear brake pads | Tarn sedan | context_mismatch | ok | no number asked |
-| q90 | none | `battery-replacement#1` | how do i replace the battery safely | none | ambiguous_job | ok | no number asked |
-| q90 | none | `battery-replacement#4` | how do i replace the battery safely | none | ambiguous_job | ok | no number asked |
-| q90 | none | `battery-replacement#2` | how do i replace the battery safely | none | ambiguous_job | ok | no number asked |
-| q90 | none | `battery-replacement#3` | how do i replace the battery safely | none | ambiguous_job | ok | no number asked |
-| q90 | none | `battery-replacement#5` | how do i replace the battery safely | none | ambiguous_job | ok | no number asked |
-| q90 | tarn | `battery-replacement#1` | how do i replace the battery safely | Tarn sedan | ambiguous_job | ok | no number asked |
-| q90 | tarn | `battery-replacement#4` | how do i replace the battery safely | Tarn sedan | ambiguous_job | ok | no number asked |
-| q90 | tarn | `battery-replacement#2` | how do i replace the battery safely | Tarn sedan | ambiguous_job | ok | no number asked |
-| q90 | tarn | `battery-replacement#3` | how do i replace the battery safely | Tarn sedan | ambiguous_job | ok | no number asked |
-| q90 | tarn | `battery-replacement#5` | how do i replace the battery safely | Tarn sedan | ambiguous_job | ok | no number asked |
 | q91 | none | `battery-replacement#1` | what's the hazard when i change the battery | none | ambiguous_job | ok | no number asked |
 | q91 | none | `battery-replacement#4` | what's the hazard when i change the battery | none | ambiguous_job | ok | no number asked |
 | q91 | none | `battery-replacement#2` | what's the hazard when i change the battery | none | ambiguous_job | ok | no number asked |
@@ -268,39 +134,57 @@ sentence holds. A row with no number would have gone to generation with that pas
 | q92 | tarn | `battery-replacement#1` | is there any danger when i replace the battery | Tarn sedan | ambiguous_job | ok | no number asked |
 | q92 | tarn | `battery-replacement#4` | is there any danger when i replace the battery | Tarn sedan | ambiguous_job | ok | no number asked |
 | q92 | tarn | `battery-replacement#2` | is there any danger when i replace the battery | Tarn sedan | ambiguous_job | ok | no number asked |
-| q95 | tarn | `oil-change#3` | what does the drain plug take | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
-| q96 | tarn | `oil-change#3` | what's the drain plug set to | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
-| q97 | none | `coolant-drain-refill#1` | how much coolant does it take | none | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q97 | none | `coolant-drain-refill#3` | how much coolant does it take | none | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q97 | tarn | `coolant-drain-refill#1` | how much coolant does it take | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q97 | tarn | `coolant-drain-refill#3` | how much coolant does it take | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q98 | none | `coolant-drain-refill#1` | what does the coolant take | none | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q98 | none | `coolant-drain-refill#3` | what does the coolant take | none | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q98 | tarn | `coolant-drain-refill#1` | what does the coolant take | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q98 | tarn | `coolant-drain-refill#3` | what does the coolant take | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
-| q101 | tarn | `oil-change#3` | how many ft-lb on the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
-| q102 | tarn | `oil-change#3` | how many foot-pounds on the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
 | q107 | tarn | `oil-change#3` | what is the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
-| q109 | none | `coolant-drain-refill#3` | where do i pour the new coolant | none | ambiguous_job | ok | no number asked |
-| q109 | tarn | `coolant-drain-refill#3` | where do i pour the new coolant | Tarn sedan | ambiguous_job | ok | no number asked |
-| r04 | tarn | `oil-change#2` | how long do i run the oil | Tarn sedan | ambiguous_job | ok | three minutes (oil) |
-| r04 | larch | `oil-change-larch#2` | how long do i run the oil | Larch pickup | ambiguous_job | ok | three minutes (oil) |
-| r10 | none | `coolant-drain-refill#3` | where does the new coolant go | none | ambiguous_job | ok | no number asked |
-| r10 | tarn | `coolant-drain-refill#3` | where does the new coolant go | Tarn sedan | ambiguous_job | ok | no number asked |
-| r12 | none | `coolant-drain-refill#3` | where does the coolant go | none | ambiguous_job | ok | no number asked |
-| r12 | tarn | `coolant-drain-refill#3` | where does the coolant go | Tarn sedan | ambiguous_job | ok | no number asked |
-| r14 | tarn | `oil-change#1` | how much oil goes in | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
-| r14 | larch | `oil-change-larch#1` | how much oil goes in | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
-| r15 | tarn | `oil-change#1` | what does the oil take | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
-| r15 | larch | `oil-change-larch#1` | what does the oil take | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
-| r16 | none | `coolant-drain-refill#1` | what does the coolant take | none | ambiguous_job | ok | 6.9 quarts (coolant) |
-| r16 | none | `coolant-drain-refill#3` | what does the coolant take | none | ambiguous_job | ok | 6.9 quarts (coolant) |
-| r16 | tarn | `coolant-drain-refill#1` | what does the coolant take | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
-| r16 | tarn | `coolant-drain-refill#3` | what does the coolant take | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
-| r19 | none | `brake-fluid-flush#1` | how long does the brake fluid flush take | none | ambiguous_job | ok | forty-five minutes (brake fluid flush) |
-| r19 | tarn | `brake-fluid-flush#1` | how long does the brake fluid flush take | Tarn sedan | ambiguous_job | ok | forty-five minutes (brake fluid flush) |
-| r20 | none | `battery-replacement#1` | how long does the battery replacement take | none | ambiguous_job | ok | twenty minutes (battery replacement) |
-| r20 | tarn | `battery-replacement#1` | how long does the battery replacement take | Tarn sedan | ambiguous_job | ok | twenty minutes (battery replacement) |
+| t05 | tarn | `oil-change#2` | how long do i run the engine during the oil change | Tarn sedan | ambiguous_job | ok | two to three minutes (warm-up; the refill step also runs the engine, for thirty seconds or sixty) |
+| t05 | larch | `oil-change-larch#2` | how long do i run the engine during the oil change | Larch pickup | ambiguous_job | ok | two to three minutes (warm-up; the refill step also runs the engine, for thirty seconds or sixty) |
+| t08 | none | `alternator-replacement#2` | how long do i wait before the alternator replacement | none | ambiguous_job | ok | three minutes, a wait inside the job (before touching the alternator wiring), not before it |
+| t08 | tarn | `alternator-replacement#2` | how long do i wait before the alternator replacement | Tarn sedan | ambiguous_job | ok | three minutes, a wait inside the job (before touching the alternator wiring), not before it |
+
+### Refused downstream
+
+119 rows (19 cases) the gate would pass and the pipeline refuses right after it, with the veto off, when Jev types the question a task (the prompt's own example for "how do I replace front pads?"): the whole-job route matches the question, finds it names more than the job's title allows, and returns NONE (`whole_job_context_mismatch`). Approving these rows changes nothing a worker sees on that route. Typed step or background, they would reach generation instead, which is not probed. The route's pattern (`how … change`) also catches the duration questions q14, q61 to q64, r21 and r69 ("how long does the oil change take"), so typed task those get NONE rather than the overview's thirty or forty minutes, a conservative miss flagged for review, not fixed here. `tests/test_proposed_routes.py` replays every Proposed row through the pipeline with fake providers and checks that this list is exactly that set.
+
+| case | context | pick | question | chip | old reason | new result | number it would have served |
+|---|---|---|---|---|---|---|---|
+| p09 | none | `rear-brake-pads#9` | walk me through changing the rear pads | none | context_mismatch | ok | no number asked |
+| p09 | none | `rear-brake-pads#2` | walk me through changing the rear pads | none | context_mismatch | ok | no number asked |
+| p09 | none | `rear-brake-pads#5` | walk me through changing the rear pads | none | context_mismatch | ok | no number asked |
+| p09 | none | `rear-brake-pads#3` | walk me through changing the rear pads | none | context_mismatch | ok | no number asked |
+| p09 | compatible | `rear-brake-pads#9` | walk me through changing the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| p09 | compatible | `rear-brake-pads#2` | walk me through changing the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| p09 | compatible | `rear-brake-pads#5` | walk me through changing the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| p09 | compatible | `rear-brake-pads#3` | walk me through changing the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| p09 | compatible | `rear-brake-pads#7` | walk me through changing the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| q14 | tarn | `oil-change#1` | how many quarts does the oil change take | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
+| q14 | larch | `oil-change-larch#1` | how many quarts does the oil change take | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
+| q61 | tarn | `oil-change#1` | how long does the oil change take | Tarn sedan | ambiguous_job | ok | thirty minutes (oil change) |
+| q61 | larch | `oil-change-larch#1` | how long does the oil change take | Larch pickup | ambiguous_job | ok | forty minutes (oil change) |
+| q62 | tarn | `oil-change#1` | how long does an oil change take | Tarn sedan | ambiguous_job | ok | thirty minutes (oil change) |
+| q62 | larch | `oil-change-larch#1` | how long does an oil change take | Larch pickup | ambiguous_job | ok | forty minutes (oil change) |
+| q63 | tarn | `oil-change#1` | how long does it take to change the oil | Tarn sedan | ambiguous_job | ok | thirty minutes (oil change) |
+| q63 | larch | `oil-change-larch#1` | how long does it take to change the oil | Larch pickup | ambiguous_job | ok | forty minutes (oil change) |
+| q64 | none | `oil-change#1` | how long does the oil change take on the tarn | none | ambiguous_job | ok | thirty minutes (oil change) |
+| q64 | compatible | `oil-change#1` | how long does the oil change take on the tarn | Tarn sedan | ambiguous_job | ok | thirty minutes (oil change) |
+| q87 | none | `rear-brake-pads#9` | how do i change the rear pads | none | context_mismatch | ok | no number asked |
+| q87 | none | `rear-brake-pads#2` | how do i change the rear pads | none | context_mismatch | ok | no number asked |
+| q87 | none | `rear-brake-pads#5` | how do i change the rear pads | none | context_mismatch | ok | no number asked |
+| q87 | none | `rear-brake-pads#3` | how do i change the rear pads | none | context_mismatch | ok | no number asked |
+| q87 | none | `rear-brake-pads#7` | how do i change the rear pads | none | context_mismatch | ok | no number asked |
+| q87 | tarn | `rear-brake-pads#9` | how do i change the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| q87 | tarn | `rear-brake-pads#2` | how do i change the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| q87 | tarn | `rear-brake-pads#5` | how do i change the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| q87 | tarn | `rear-brake-pads#3` | how do i change the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| q87 | tarn | `rear-brake-pads#7` | how do i change the rear pads | Tarn sedan | context_mismatch | ok | no number asked |
+| q90 | none | `battery-replacement#1` | how do i replace the battery safely | none | ambiguous_job | ok | no number asked |
+| q90 | none | `battery-replacement#4` | how do i replace the battery safely | none | ambiguous_job | ok | no number asked |
+| q90 | none | `battery-replacement#2` | how do i replace the battery safely | none | ambiguous_job | ok | no number asked |
+| q90 | none | `battery-replacement#3` | how do i replace the battery safely | none | ambiguous_job | ok | no number asked |
+| q90 | none | `battery-replacement#5` | how do i replace the battery safely | none | ambiguous_job | ok | no number asked |
+| q90 | tarn | `battery-replacement#1` | how do i replace the battery safely | Tarn sedan | ambiguous_job | ok | no number asked |
+| q90 | tarn | `battery-replacement#4` | how do i replace the battery safely | Tarn sedan | ambiguous_job | ok | no number asked |
+| q90 | tarn | `battery-replacement#2` | how do i replace the battery safely | Tarn sedan | ambiguous_job | ok | no number asked |
+| q90 | tarn | `battery-replacement#3` | how do i replace the battery safely | Tarn sedan | ambiguous_job | ok | no number asked |
+| q90 | tarn | `battery-replacement#5` | how do i replace the battery safely | Tarn sedan | ambiguous_job | ok | no number asked |
 | r21 | none | `battery-replacement#1` | how long does it take to replace the battery | none | ambiguous_job | ok | twenty minutes (battery replacement) |
 | r21 | tarn | `battery-replacement#1` | how long does it take to replace the battery | Tarn sedan | ambiguous_job | ok | twenty minutes (battery replacement) |
 | r23 | tarn | `oil-change#1` | how do i change the filter | Tarn sedan | ambiguous_job | ok | no number asked |
@@ -315,8 +199,6 @@ sentence holds. A row with no number would have gone to generation with that pas
 | r24 | tarn | `oil-change#3` | how do i replace the filter | Tarn sedan | ambiguous_job | ok | no number asked |
 | r24 | tarn | `oil-change#5` | how do i replace the filter | Tarn sedan | ambiguous_job | ok | no number asked |
 | r24 | tarn | `oil-change#8` | how do i replace the filter | Tarn sedan | ambiguous_job | ok | no number asked |
-| r25 | none | `engine-air-filter#1` | how do i change the air filter | none | ambiguous_job | ok | no number asked |
-| r25 | larch | `engine-air-filter#1` | how do i change the air filter | Larch pickup | ambiguous_job | ok | no number asked |
 | r26 | larch | `front-brake-pads-larch#4` | how do i replace the pads | Larch pickup | ambiguous_job | ok | no number asked |
 | r26 | larch | `front-brake-pads-larch#6` | how do i replace the pads | Larch pickup | ambiguous_job | ok | no number asked |
 | r26 | larch | `front-brake-pads-larch#10` | how do i replace the pads | Larch pickup | context_mismatch | ok | no number asked |
@@ -369,6 +251,165 @@ sentence holds. A row with no number would have gone to generation with that pas
 | r31 | larch | `transmission-fluid-service#3` | how do i change the transmission fluid | Larch pickup | ambiguous_job | ok | no number asked |
 | r31 | larch | `transmission-fluid-service#2` | how do i change the transmission fluid | Larch pickup | ambiguous_job | ok | no number asked |
 | r31 | larch | `transmission-fluid-service#5` | how do i change the transmission fluid | Larch pickup | ambiguous_job | ok | no number asked |
+| r33 | tarn | `brake-fluid-flush#8` | walk me through the fluid change | Tarn sedan | ambiguous_job | ok | no number asked |
+| r33 | tarn | `brake-fluid-flush#2` | walk me through the fluid change | Tarn sedan | ambiguous_job | ok | no number asked |
+| r33 | tarn | `brake-fluid-flush#1` | walk me through the fluid change | Tarn sedan | ambiguous_job | ok | no number asked |
+| r33 | tarn | `brake-fluid-flush#3` | walk me through the fluid change | Tarn sedan | ambiguous_job | ok | no number asked |
+| r33 | larch | `transmission-fluid-service#1` | walk me through the fluid change | Larch pickup | ambiguous_job | ok | no number asked |
+| r33 | larch | `transmission-fluid-service#8` | walk me through the fluid change | Larch pickup | ambiguous_job | ok | no number asked |
+| r33 | larch | `transmission-fluid-service#3` | walk me through the fluid change | Larch pickup | ambiguous_job | ok | no number asked |
+| r33 | larch | `transmission-fluid-service#2` | walk me through the fluid change | Larch pickup | ambiguous_job | ok | no number asked |
+| r37 | tarn | `oil-change#4` | how do i install the new filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r37 | tarn | `oil-change#1` | how do i install the new filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r37 | tarn | `oil-change#3` | how do i install the new filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r37 | tarn | `oil-change#8` | how do i install the new filter | Tarn sedan | ambiguous_job | ok | no number asked |
+| r69 | none | `oil-change-larch#1` | how long does the oil change take on the larch | none | ambiguous_job | ok | forty minutes (oil change) |
+| r69 | compatible | `oil-change-larch#1` | how long does the oil change take on the larch | Larch pickup | ambiguous_job | ok | forty minutes (oil change) |
+
+### Eligible, builder-checked only
+
+204 rows (81 cases) the rule alone would pass and nothing after the gate refuses on the deterministic route. The builder read each against its passage; no second person has labelled the answering span, and no delivered answer was checked, since a row that reaches generation depends on the model's draft (an offline draft that quotes the sentence verbatim fails the numerals rule, so the fake cannot stand in). The 31 rows of q88, r25, r32 and r34 are quoted as the job's ordered steps when Jev types them a task.
+
+| case | context | pick | question | chip | old reason | new result | number it would have served |
+|---|---|---|---|---|---|---|---|
+| p06 | none | `battery-replacement#8` | which battery cable comes off first | none | ambiguous_job | ok | no number asked |
+| p06 | none | `battery-replacement#3` | which battery cable comes off first | none | ambiguous_job | ok | no number asked |
+| p06 | compatible | `battery-replacement#8` | which battery cable comes off first | Tarn sedan | ambiguous_job | ok | no number asked |
+| p06 | compatible | `battery-replacement#3` | which battery cable comes off first | Tarn sedan | ambiguous_job | ok | no number asked |
+| p07 | none | `battery-replacement#2` | how do i keep the radio stations from getting wiped when i swap the battery | none | ambiguous_job | ok | no number asked |
+| p07 | compatible | `battery-replacement#2` | how do i keep the radio stations from getting wiped when i swap the battery | Tarn sedan | ambiguous_job | ok | no number asked |
+| d01 | compatible | `oil-change#3` | what is the drain plug torque | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
+| d03 | none | `battery-replacement#1` | what tools do i need for the battery replacement | none | ambiguous_job | ok | no number asked |
+| d03 | compatible | `battery-replacement#1` | what tools do i need for the battery replacement | Tarn sedan | ambiguous_job | ok | no number asked |
+| d04 | none | `oil-change#8` | why is the crush washer replaced | none | ambiguous_job | ok | no number asked |
+| d04 | compatible | `oil-change#8` | why is the crush washer replaced | Tarn sedan | ambiguous_job | ok | no number asked |
+| c02 | compatible | `front-brake-pads#6` | what's the torque on the front slide pin bolts | Tarn sedan | ambiguous_job | ok | 25 ft-lb (front slide pin bolts) |
+| c02 | conflicting | `front-brake-pads-larch#6` | what's the torque on the front slide pin bolts | Larch pickup | ambiguous_job | ok | 32 ft-lb (front slide pin bolts) |
+| k3 | tarn | `oil-change#1` | how much oil does it take | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
+| k3 | larch | `oil-change-larch#1` | how much oil does it take | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
+| k4 | larch | `front-brake-pads-larch#4` | what's the minimum thickness of the pads | Larch pickup | ambiguous_job | ok | 4 mm (pads) |
+| k5 | tarn | `oil-change#3` | what's the torque on the plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
+| k7 | larch | `front-brake-pads-larch#6` | what's the torque on the slide pin bolts | Larch pickup | ambiguous_job | ok | 32 ft-lb (slide pin bolts) |
+| s1 | compatible | `front-brake-pads#2` | do i loosen the front lug nuts before lifting | Tarn sedan | ambiguous_job | ok | no number asked |
+| s1 | conflicting | `front-brake-pads-larch#2` | do i loosen the front lug nuts before lifting | Larch pickup | ambiguous_job | ok | no number asked |
+| f3 | none | `alternator-replacement#5` | what's the torque on the upper bolt | none | ambiguous_job | ok | 18 ft-lb (upper bolt) |
+| f3 | compatible | `alternator-replacement#5` | what's the torque on the upper bolt | Tarn sedan | ambiguous_job | ok | 18 ft-lb (upper bolt) |
+| f4 | none | `battery-replacement#5` | how tight do the hold-down nuts go | none | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
+| f4 | compatible | `battery-replacement#5` | how tight do the hold-down nuts go | Tarn sedan | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
+| b1 | compatible | `oil-change#4` | what do i take the old filter off with | Tarn sedan | ambiguous_job | ok | no number asked |
+| b2 | none | `battery-replacement#3` | which battery cable do i take off first | none | ambiguous_job | ok | no number asked |
+| b2 | none | `battery-replacement#8` | which battery cable do i take off first | none | ambiguous_job | ok | no number asked |
+| b2 | compatible | `battery-replacement#3` | which battery cable do i take off first | Tarn sedan | ambiguous_job | ok | no number asked |
+| b2 | compatible | `battery-replacement#8` | which battery cable do i take off first | Tarn sedan | ambiguous_job | ok | no number asked |
+| q03 | none | `alternator-replacement#5` | what's the torque on the lower bolt | none | ambiguous_job | ok | 32 ft-lb (lower bolt) |
+| q03 | tarn | `alternator-replacement#5` | what's the torque on the lower bolt | Tarn sedan | ambiguous_job | ok | 32 ft-lb (lower bolt) |
+| q04 | none | `alternator-replacement#5` | how tight does the lower bolt go | none | ambiguous_job | ok | 32 ft-lb (lower bolt) |
+| q04 | tarn | `alternator-replacement#5` | how tight does the lower bolt go | Tarn sedan | ambiguous_job | ok | 32 ft-lb (lower bolt) |
+| q06 | none | `battery-replacement#5` | hold down nut torque | none | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
+| q06 | tarn | `battery-replacement#5` | hold down nut torque | Tarn sedan | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
+| q07 | none | `battery-replacement#5` | what's the torque on the hold down nuts | none | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
+| q07 | tarn | `battery-replacement#5` | what's the torque on the hold down nuts | Tarn sedan | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
+| q10 | none | `alternator-replacement#5` | what's the torque on the charge cable nut | none | ambiguous_job | ok | 7 ft-lb (charge cable nut) |
+| q10 | tarn | `alternator-replacement#5` | what's the torque on the charge cable nut | Tarn sedan | ambiguous_job | ok | 7 ft-lb (charge cable nut) |
+| q11 | none | `alternator-replacement#5` | charge cable nut torque | none | ambiguous_job | ok | 7 ft-lb (charge cable nut) |
+| q11 | tarn | `alternator-replacement#5` | charge cable nut torque | Tarn sedan | ambiguous_job | ok | 7 ft-lb (charge cable nut) |
+| q12 | tarn | `oil-change#1` | how many quarts of oil | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
+| q12 | larch | `oil-change-larch#1` | how many quarts of oil | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
+| q13 | none | `oil-change#1` | how many quarts of oil does the tarn take | none | ambiguous_job | ok | 4.4 quarts (oil) |
+| q13 | compatible | `oil-change#1` | how many quarts of oil does the tarn take | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
+| q15 | none | `coolant-drain-refill#1` | how many litres of coolant | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q15 | none | `coolant-drain-refill#3` | how many litres of coolant | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q15 | tarn | `coolant-drain-refill#1` | how many litres of coolant | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q15 | tarn | `coolant-drain-refill#3` | how many litres of coolant | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q16 | tarn | `oil-change#3` | how many foot pounds on the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
+| q17 | tarn | `oil-change#3` | how many newton meters on the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
+| q18 | none | `alternator-replacement#5` | how many foot pounds for the lower bolt | none | ambiguous_job | ok | 32 ft-lb (lower bolt) |
+| q18 | tarn | `alternator-replacement#5` | how many foot pounds for the lower bolt | Tarn sedan | ambiguous_job | ok | 32 ft-lb (lower bolt) |
+| q21 | tarn | `front-brake-pads#6` | front slide pin bolt torque | Tarn sedan | ambiguous_job | ok | 25 ft-lb (front slide pin bolts) |
+| q21 | larch | `front-brake-pads-larch#6` | front slide pin bolt torque | Larch pickup | ambiguous_job | ok | 32 ft-lb (front slide pin bolts) |
+| q23 | tarn | `oil-change#3` | what's the drain plug torque | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
+| q24 | tarn | `oil-change#3` | what does the drain plug go to | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
+| q26 | none | `battery-replacement#5` | what do the hold down nuts go to | none | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
+| q26 | tarn | `battery-replacement#5` | what do the hold down nuts go to | Tarn sedan | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
+| q29 | tarn | `oil-change#3` | what's the tighten spec for the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
+| q33 | tarn | `oil-change#3` | what's the spec when i tighten the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
+| q36 | tarn | `oil-change#3` | what do i tighten the drain plug to | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
+| q40 | tarn | `oil-change#1` | how do i take the drain plug out | Tarn sedan | ambiguous_job | ok | no number asked |
+| q40 | tarn | `oil-change#3` | how do i take the drain plug out | Tarn sedan | ambiguous_job | ok | no number asked |
+| q41 | tarn | `oil-change#1` | what does the oil change take | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
+| q41 | larch | `oil-change-larch#1` | what does the oil change take | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
+| q43 | none | `oil-change#1` | how much oil does the tarn take | none | ambiguous_job | ok | 4.4 quarts (oil) |
+| q43 | compatible | `oil-change#1` | how much oil does the tarn take | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
+| q44 | tarn | `oil-change#1` | what's the spec when i pour the oil in | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
+| q44 | larch | `oil-change-larch#1` | what's the spec when i pour the oil in | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
+| q45 | tarn | `oil-change#1` | what's the spec for pouring in the new oil | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
+| q45 | larch | `oil-change-larch#1` | what's the spec for pouring in the new oil | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
+| q46 | none | `coolant-drain-refill#3` | what's the setting when i pour the coolant | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q46 | none | `coolant-drain-refill#1` | what's the setting when i pour the coolant | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q46 | tarn | `coolant-drain-refill#3` | what's the setting when i pour the coolant | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q46 | tarn | `coolant-drain-refill#1` | what's the setting when i pour the coolant | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q49 | none | `alternator-replacement#5` | what's the tightening spec for the upper bolt | none | ambiguous_job | ok | 18 ft-lb (upper bolt) |
+| q49 | tarn | `alternator-replacement#5` | what's the tightening spec for the upper bolt | Tarn sedan | ambiguous_job | ok | 18 ft-lb (upper bolt) |
+| q50 | none | `battery-replacement#5` | what's the tightening spec for the hold down nuts | none | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
+| q50 | tarn | `battery-replacement#5` | what's the tightening spec for the hold down nuts | Tarn sedan | ambiguous_job | ok | 6 ft-lb (hold-down nuts) |
+| q53 | tarn | `oil-change#3` | what number do i tighten the drain plug to | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
+| q59 | tarn | `oil-change#1` | how much oil do i pour in | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
+| q59 | larch | `oil-change-larch#1` | how much oil do i pour in | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
+| q65 | tarn | `oil-change#3` | what does the drain plug get tightened to | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
+| q67 | none | `coolant-drain-refill#1` | what does the coolant level go to | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q67 | none | `coolant-drain-refill#3` | what does the coolant level go to | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q67 | tarn | `coolant-drain-refill#1` | what does the coolant level go to | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q67 | tarn | `coolant-drain-refill#3` | what does the coolant level go to | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q72 | none | `alternator-replacement#5` | what's the torque on the cable nut | none | ambiguous_job | ok | 7 ft-lb (charge cable nut) |
+| q72 | tarn | `alternator-replacement#5` | what's the torque on the cable nut | Tarn sedan | ambiguous_job | ok | 7 ft-lb (charge cable nut) |
+| q76 | none | `alternator-replacement#5` | how tight does the upper bolt go | none | ambiguous_job | ok | 18 ft-lb (upper bolt) |
+| q76 | tarn | `alternator-replacement#5` | how tight does the upper bolt go | Tarn sedan | ambiguous_job | ok | 18 ft-lb (upper bolt) |
+| q78 | none | `rear-brake-pads#6` | what's the torque on the rear slide pin bolts | none | ambiguous_job | ok | 20 ft-lb (rear slide pin bolts) |
+| q78 | tarn | `rear-brake-pads#6` | what's the torque on the rear slide pin bolts | Tarn sedan | ambiguous_job | ok | 20 ft-lb (rear slide pin bolts) |
+| q88 | none | `rear-brake-pads#7` | what are the steps for rear brake pads | none | context_mismatch | ok | no number asked |
+| q88 | none | `rear-brake-pads#9` | what are the steps for rear brake pads | none | context_mismatch | ok | no number asked |
+| q88 | none | `rear-brake-pads#2` | what are the steps for rear brake pads | none | context_mismatch | ok | no number asked |
+| q88 | none | `rear-brake-pads#5` | what are the steps for rear brake pads | none | context_mismatch | ok | no number asked |
+| q88 | none | `rear-brake-pads#3` | what are the steps for rear brake pads | none | context_mismatch | ok | no number asked |
+| q88 | tarn | `rear-brake-pads#7` | what are the steps for rear brake pads | Tarn sedan | context_mismatch | ok | no number asked |
+| q88 | tarn | `rear-brake-pads#9` | what are the steps for rear brake pads | Tarn sedan | context_mismatch | ok | no number asked |
+| q88 | tarn | `rear-brake-pads#2` | what are the steps for rear brake pads | Tarn sedan | context_mismatch | ok | no number asked |
+| q88 | tarn | `rear-brake-pads#5` | what are the steps for rear brake pads | Tarn sedan | context_mismatch | ok | no number asked |
+| q88 | tarn | `rear-brake-pads#3` | what are the steps for rear brake pads | Tarn sedan | context_mismatch | ok | no number asked |
+| q95 | tarn | `oil-change#3` | what does the drain plug take | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
+| q96 | tarn | `oil-change#3` | what's the drain plug set to | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
+| q97 | none | `coolant-drain-refill#1` | how much coolant does it take | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q97 | none | `coolant-drain-refill#3` | how much coolant does it take | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q97 | tarn | `coolant-drain-refill#1` | how much coolant does it take | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q97 | tarn | `coolant-drain-refill#3` | how much coolant does it take | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q98 | none | `coolant-drain-refill#1` | what does the coolant take | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q98 | none | `coolant-drain-refill#3` | what does the coolant take | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q98 | tarn | `coolant-drain-refill#1` | what does the coolant take | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q98 | tarn | `coolant-drain-refill#3` | what does the coolant take | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| q101 | tarn | `oil-change#3` | how many ft-lb on the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
+| q102 | tarn | `oil-change#3` | how many foot-pounds on the drain plug | Tarn sedan | ambiguous_job | ok | 30 ft-lb (drain plug) |
+| q109 | none | `coolant-drain-refill#3` | where do i pour the new coolant | none | ambiguous_job | ok | no number asked |
+| q109 | tarn | `coolant-drain-refill#3` | where do i pour the new coolant | Tarn sedan | ambiguous_job | ok | no number asked |
+| r04 | tarn | `oil-change#2` | how long do i run the oil | Tarn sedan | ambiguous_job | ok | three minutes (oil) |
+| r04 | larch | `oil-change-larch#2` | how long do i run the oil | Larch pickup | ambiguous_job | ok | three minutes (oil) |
+| r10 | none | `coolant-drain-refill#3` | where does the new coolant go | none | ambiguous_job | ok | no number asked |
+| r10 | tarn | `coolant-drain-refill#3` | where does the new coolant go | Tarn sedan | ambiguous_job | ok | no number asked |
+| r12 | none | `coolant-drain-refill#3` | where does the coolant go | none | ambiguous_job | ok | no number asked |
+| r12 | tarn | `coolant-drain-refill#3` | where does the coolant go | Tarn sedan | ambiguous_job | ok | no number asked |
+| r14 | tarn | `oil-change#1` | how much oil goes in | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
+| r14 | larch | `oil-change-larch#1` | how much oil goes in | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
+| r15 | tarn | `oil-change#1` | what does the oil take | Tarn sedan | ambiguous_job | ok | 4.4 quarts (oil) |
+| r15 | larch | `oil-change-larch#1` | what does the oil take | Larch pickup | ambiguous_job | ok | 6.3 quarts (oil) |
+| r16 | none | `coolant-drain-refill#1` | what does the coolant take | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| r16 | none | `coolant-drain-refill#3` | what does the coolant take | none | ambiguous_job | ok | 6.9 quarts (coolant) |
+| r16 | tarn | `coolant-drain-refill#1` | what does the coolant take | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| r16 | tarn | `coolant-drain-refill#3` | what does the coolant take | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
+| r19 | none | `brake-fluid-flush#1` | how long does the brake fluid flush take | none | ambiguous_job | ok | forty-five minutes (brake fluid flush) |
+| r19 | tarn | `brake-fluid-flush#1` | how long does the brake fluid flush take | Tarn sedan | ambiguous_job | ok | forty-five minutes (brake fluid flush) |
+| r20 | none | `battery-replacement#1` | how long does the battery replacement take | none | ambiguous_job | ok | twenty minutes (battery replacement) |
+| r20 | tarn | `battery-replacement#1` | how long does the battery replacement take | Tarn sedan | ambiguous_job | ok | twenty minutes (battery replacement) |
+| r25 | none | `engine-air-filter#1` | how do i change the air filter | none | ambiguous_job | ok | no number asked |
+| r25 | larch | `engine-air-filter#1` | how do i change the air filter | Larch pickup | ambiguous_job | ok | no number asked |
 | r32 | none | `brake-fluid-flush#8` | how do i replace the brake fluid | none | ambiguous_job | ok | no number asked |
 | r32 | none | `brake-fluid-flush#1` | how do i replace the brake fluid | none | ambiguous_job | ok | no number asked |
 | r32 | none | `brake-fluid-flush#2` | how do i replace the brake fluid | none | ambiguous_job | ok | no number asked |
@@ -378,14 +419,6 @@ sentence holds. A row with no number would have gone to generation with that pas
 | r32 | tarn | `brake-fluid-flush#3` | how do i replace the brake fluid | Tarn sedan | ambiguous_job | ok | no number asked |
 | r32 | tarn | `brake-fluid-flush#5` | how do i replace the brake fluid | Tarn sedan | ambiguous_job | ok | no number asked |
 | r32 | tarn | `brake-fluid-flush#4` | how do i replace the brake fluid | Tarn sedan | ambiguous_job | ok | no number asked |
-| r33 | tarn | `brake-fluid-flush#8` | walk me through the fluid change | Tarn sedan | ambiguous_job | ok | no number asked |
-| r33 | tarn | `brake-fluid-flush#2` | walk me through the fluid change | Tarn sedan | ambiguous_job | ok | no number asked |
-| r33 | tarn | `brake-fluid-flush#1` | walk me through the fluid change | Tarn sedan | ambiguous_job | ok | no number asked |
-| r33 | tarn | `brake-fluid-flush#3` | walk me through the fluid change | Tarn sedan | ambiguous_job | ok | no number asked |
-| r33 | larch | `transmission-fluid-service#1` | walk me through the fluid change | Larch pickup | ambiguous_job | ok | no number asked |
-| r33 | larch | `transmission-fluid-service#8` | walk me through the fluid change | Larch pickup | ambiguous_job | ok | no number asked |
-| r33 | larch | `transmission-fluid-service#3` | walk me through the fluid change | Larch pickup | ambiguous_job | ok | no number asked |
-| r33 | larch | `transmission-fluid-service#2` | walk me through the fluid change | Larch pickup | ambiguous_job | ok | no number asked |
 | r34 | none | `battery-replacement#1` | how do i replace the battery | none | ambiguous_job | ok | no number asked |
 | r34 | none | `battery-replacement#4` | how do i replace the battery | none | ambiguous_job | ok | no number asked |
 | r34 | none | `battery-replacement#2` | how do i replace the battery | none | ambiguous_job | ok | no number asked |
@@ -409,10 +442,6 @@ sentence holds. A row with no number would have gone to generation with that pas
 | r36 | larch | `transmission-fluid-service#8` | is there any danger when i change the fluid | Larch pickup | ambiguous_job | ok | no number asked |
 | r36 | larch | `transmission-fluid-service#3` | is there any danger when i change the fluid | Larch pickup | ambiguous_job | ok | no number asked |
 | r36 | larch | `transmission-fluid-service#2` | is there any danger when i change the fluid | Larch pickup | ambiguous_job | ok | no number asked |
-| r37 | tarn | `oil-change#4` | how do i install the new filter | Tarn sedan | ambiguous_job | ok | no number asked |
-| r37 | tarn | `oil-change#1` | how do i install the new filter | Tarn sedan | ambiguous_job | ok | no number asked |
-| r37 | tarn | `oil-change#3` | how do i install the new filter | Tarn sedan | ambiguous_job | ok | no number asked |
-| r37 | tarn | `oil-change#8` | how do i install the new filter | Tarn sedan | ambiguous_job | ok | no number asked |
 | r38 | tarn | `oil-change#1` | how do i swap the oil | Tarn sedan | ambiguous_job | ok | no number asked |
 | r38 | tarn | `oil-change#2` | how do i swap the oil | Tarn sedan | ambiguous_job | ok | no number asked |
 | r38 | tarn | `oil-change#3` | how do i swap the oil | Tarn sedan | ambiguous_job | ok | no number asked |
@@ -443,16 +472,10 @@ sentence holds. A row with no number would have gone to generation with that pas
 | r68 | none | `coolant-drain-refill#3` | what is the coolant | none | ambiguous_job | ok | 6.9 quarts (coolant) |
 | r68 | tarn | `coolant-drain-refill#1` | what is the coolant | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
 | r68 | tarn | `coolant-drain-refill#3` | what is the coolant | Tarn sedan | ambiguous_job | ok | 6.9 quarts (coolant) |
-| r69 | none | `oil-change-larch#1` | how long does the oil change take on the larch | none | ambiguous_job | ok | forty minutes (oil change) |
-| r69 | compatible | `oil-change-larch#1` | how long does the oil change take on the larch | Larch pickup | ambiguous_job | ok | forty minutes (oil change) |
 | r73 | none | `coolant-drain-refill#3` | where should the new coolant go | none | ambiguous_job | ok | no number asked |
 | r73 | tarn | `coolant-drain-refill#3` | where should the new coolant go | Tarn sedan | ambiguous_job | ok | no number asked |
 | r79 | none | `coolant-drain-refill#2` | is it safe to open the radiator cap hot | none | ambiguous_job | ok | no number asked |
 | r79 | tarn | `coolant-drain-refill#2` | is it safe to open the radiator cap hot | Tarn sedan | ambiguous_job | ok | no number asked |
-| t05 | tarn | `oil-change#2` | how long do i run the engine during the oil change | Tarn sedan | ambiguous_job | ok | three minutes (engine) |
-| t05 | larch | `oil-change-larch#2` | how long do i run the engine during the oil change | Larch pickup | ambiguous_job | ok | three minutes (engine) |
-| t08 | none | `alternator-replacement#2` | how long do i wait before the alternator replacement | none | ambiguous_job | ok | three minutes (alternator) |
-| t08 | tarn | `alternator-replacement#2` | how long do i wait before the alternator replacement | Tarn sedan | ambiguous_job | ok | three minutes (alternator) |
 
 ## Withdrawn answers
 
