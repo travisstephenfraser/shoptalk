@@ -6,13 +6,13 @@ An engineering spike for the CS 160 group project (Team 20/J): a backend that an
 
 It is a spike, not input to the team's idea selection. The remote is the private GitHub repo `travisstephenfraser/cs160-delightfully-ai` (branch `main`); the local folder keeps the name `group-backend`. Fetch right before any push, and push only when Travis asks.
 
-## This branch
+## Branches
 
-`web-app` (based on `uv-fastapi`) implements `docs/superpowers/plans/2026-11-09-shoptalk-web-app.md`; the design is `docs/superpowers/specs/2026-11-09-shoptalk-web-app-design.md`. Milestone 2 (corpus and question sets) is merged in. `docs/superpowers/plans/` and the progress ledger under `.superpowers/sdd/` hold the task order and rulings.
+`main` carries the web app (merged from `web-app` on 2026-11-10), built from `docs/superpowers/plans/2026-11-09-shoptalk-web-app.md` and `docs/superpowers/plans/2026-11-10-needs-gaps.md`; the design is `docs/superpowers/specs/2026-11-09-shoptalk-web-app-design.md`. Start new work on a branch off `main`. `web-app` is kept but tracks `origin/uv-fastapi`, so never bare-push from it. The hosted team demo is described in `docs/web-app.md` (Hosted team demo).
 
 ## State
 
-Milestone 1 (first signal) ran on 2026-10-08. Milestone 2 (131-passage corpus, 175-row question pool, anchor rows and checks) is merged into this branch; its split is **not locked** (the lock waits on Travis's two words, then his anchor check, recordings and write-up). As of 2026-11-09 the web-app plan is built through Task 14: the backend speaks protocol 2, the ShopTalk front end lives in `web/` (Svelte 5 + Vite), `python -m app.web` serves it in team or session mode, and `app/testing_app.py` plus `web/e2e/` give a browser acceptance over fake providers. What is still open (custodian tests, gate-flip review, the parked gate items, the script's approval, the Codex review, the human probe, the paid smoke and the voice test) is listed in `docs/HANDOFF.md`. `docs/web-app.md` is the web app's guide. Milestone-1 numbers are in `docs/results/` and `docs/historical-readme.md` carries them with their limits; when a number changes, change it in both.
+Milestone 1 (first signal) ran on 2026-10-08. Milestone 2 (131-passage corpus, 175-row question pool, anchor rows and checks) is merged; its split is **not locked** (the lock waits on Travis's two words, then his anchor check, recordings and write-up). As of 2026-11-10 the web app is built, reviewed (two Codex code reviews and a plan review, all P0/P1 fixed) and merged into `main`: the backend speaks protocol 2, the ShopTalk front end lives in `web/` (Svelte 5 + Vite), `python -m app.web` serves it in team or session mode, `app/testing_app.py` plus `web/e2e/` give a browser acceptance over fake providers, and the test app is hosted for the team on Vercel. What is still open (Patrick's gate-flip review and protocol decision, custodian tests, the parked gate items, the script's approval, the human probe, the paid smoke and the voice test) is listed in `docs/HANDOFF.md`. `docs/web-app.md` is the web app's guide. Milestone-1 numbers are in `docs/results/` and `docs/historical-readme.md` carries them with their limits; when a number changes, change it in both.
 
 ## Commands
 

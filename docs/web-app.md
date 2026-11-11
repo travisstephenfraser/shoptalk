@@ -174,6 +174,38 @@ microphone. The specs:
 Screenshots for Travis's side-by-side review with the mockups land in
 `web/test-results/screens/<viewport>/<mode>-<screen>.png` (ignored by git).
 
+## Hosted team demo (Vercel)
+
+The test app (fake providers, invented corpus) runs for the team at
+`https://shoptalk-mockups.vercel.app/app`, beside the unchanged mockup pages, behind a shared team
+code. Nothing reaches a model: both providers report not configured.
+
+- **Code:** `deploy/vercel_demo.py` (demo only, outside `app/`, never in the desktop package). Layers,
+  outermost first: the raw Host must be the public origin's host; `/app` shows a code form until the
+  browser holds the `shoptalk_demo` cookie (an HMAC of the code; HttpOnly, Secure, SameSite=Strict,
+  7 days); `/api/*` and `/assets/*` answer 401 without it; then the unchanged web app with
+  `create_web_app(..., public_origin=...)` (token, `X-ShopTalk`, Origin). The unlock POST accepts its
+  own Origin, or a missing/`null` Origin with `Sec-Fetch-Site: same-origin` (Chrome sends `null`).
+- **One token for all instances:** Vercel runs several instances; the launch token is an HMAC of the
+  team code, so a page from one works against the API of another.
+- **Board limit:** each instance keeps its own SQLite board in its temporary directory, so posts, tips
+  and notes reset when an instance is recycled and can differ between two people. The code page says
+  so. Shared storage would need a hosted database.
+- **Settings (Vercel project `shoptalk-mockups`, production):** `SHOPTALK_DEMO_CODE` (at least 12
+  characters; Travis holds it) and `SHOPTALK_DEMO_ORIGIN` (`https://shoptalk-mockups.vercel.app`).
+  Missing or weak settings refuse to start. Changing the code signs everyone out.
+- **Redeploy** after app changes:
+
+```bash
+pnpm --dir web build
+uv run --locked python -m deploy.build_vercel_demo --mockups ~/Developer/UID/shoptalk-codex-review/mockups
+cd build/vercel-demo && vercel link --yes --project shoptalk-mockups && vercel deploy --prod
+```
+
+The bundle (`build/vercel-demo/`, ignored by git) puts the mockups in `public/`, the only static
+output; everything else sits under `api/_demo/` behind the one function, with no `.env`, `evals/`,
+`data/` or native Whisper binding (`tests/test_build_vercel_demo.py`).
+
 ## Empty-key boundary smoke
 
 `tests/test_web_smoke.py` starts the real launcher (`python -m app.web`) as its own process with
