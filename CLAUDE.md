@@ -4,7 +4,7 @@
 
 An engineering spike for the CS 160 group project (Team 20/J): a backend that answers a shop worker's spoken question from the shop's own documents. The design and its review record are in `docs/design.md`; read that before changing the pipeline. The team's documents live in the sibling repo `../group`, which stays documents-only.
 
-It is a spike, not input to the team's idea selection. The remote is the private GitHub repo `travisstephenfraser/cs160-delightfully-ai` (branch `main`); the local folder keeps the name `group-backend`. Fetch right before any push, and push only when Travis asks.
+It is a spike, not input to the team's idea selection. The remote is the private GitHub repo `travisstephenfraser/cs160-delightfully-ai` (branch `main`); the local folder keeps the name `group-backend`. Fetch right before any push. Push to `main` only when Travis asks; teammates (and their agents) push their own branches and open a pull request.
 
 ## Branches
 
@@ -42,4 +42,4 @@ The venv is managed by uv (CPython 3.13). Dependencies are pinned in `uv.lock`; 
 - **Never read or print `.env`, credentials, held-out questions or real worker audio.** No paid or vendor calls without separate approval.
 - **`app/testing_app.py` is test-only.** Nothing under `app/` imports it and `packaging/backend.spec` excludes it; keep it that way.
 - **Board text never reaches Ask or a model payload.** Notes show in Docs only, in their own block.
-- **Never push** without Travis asking; fetch right before any push.
+- **Never push to `main`** without Travis asking; fetch right before any push. Teammates push only their own branches and open a PR.
