@@ -71,7 +71,7 @@
 >
   {#if live && latched}
     Tap to send
-    <small>Recording · tap again when you're done</small>
+    <small>Recording. Tap again when you're done</small>
   {:else if live}
     Release to ask
   {:else}

@@ -158,7 +158,6 @@
 
 <section class="confirm" aria-label={tip ? "Record a tip" : "Post to board"}>
   <div class="top">
-    <button type="button" class="back" onclick={onCancel}>‹ Cancel</button>
     <span class="st-status is-board">Simulated roles</span>
   </div>
   <h2>{tip ? "Record a tip" : "Post to board"}</h2>
@@ -205,7 +204,7 @@
 
   <div class="st-field">
     <span class="lbl">Posting as</span>
-    <div class="me">{employee.name}<small>{roleName(employee.role)} · ID {employee.id}</small></div>
+    <div class="me">{employee.name}<small>{roleName(employee.role)}, ID {employee.id}</small></div>
   </div>
 
   {#if offScript || (o.outcome?.kind === "not_in_script")}
@@ -231,7 +230,6 @@
 <style>
   .confirm { display: flex; flex-direction: column; gap: var(--space-3); }
   .top { display: flex; justify-content: space-between; align-items: center; }
-  .back { background: none; border: 0; padding: 0; min-height: var(--size-touch); font: 600 12px/1.2 var(--font-sans); color: var(--ink-muted); cursor: pointer; }
   h2 { margin: 0; font: 700 16px/1.3 var(--font-sans); color: var(--ink); }
   .helper { margin: 0; font: 400 12px/1.4 var(--font-sans); color: var(--ink-muted); }
   .q-row { display: flex; gap: var(--space-2); align-items: flex-start; }

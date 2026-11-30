@@ -38,7 +38,7 @@
 
 <div class="list">
   <button type="button" class="back" onclick={onBack}>‹ Docs</button>
-  <p class="crumb">Docs › <b>{system}</b>{vehicle ? ` · ${vehicle}` : ""}</p>
+  <p class="crumb">Docs › <b>{system}</b>{vehicle ? `, ${vehicle}` : ""}</p>
   <h2>{system}</h2>
   {#if jobs.length === 0}
     <p class="empty">No documents for this system and vehicle.</p>
@@ -58,7 +58,7 @@
   {/if}
   {#if posts.length}
     <section class="board-block" aria-label="On the board">
-      <h3 class="lbl">On the board · {system}</h3>
+      <h3 class="lbl">{system} on the board</h3>
       <span class="st-status is-board">Simulated roles</span>
       <div class="cards">
         {#each posts as p (p.id)}

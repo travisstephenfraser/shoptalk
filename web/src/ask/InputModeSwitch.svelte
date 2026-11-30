@@ -1,19 +1,18 @@
 <script lang="ts">
+  // One quiet toggle under the main input: the other way to ask.
   import type { InputMode } from "../lib/operation";
 
   let { mode, onChange }: { mode: InputMode; onChange: (m: InputMode) => void } = $props();
-  const MODES: [InputMode, string][] = [["voice", "Voice"], ["type", "Type"]];
+  const other = $derived<InputMode>(mode === "voice" ? "type" : "voice");
 </script>
 
-<div class="st-switch" role="group" aria-label="Input">
-  {#each MODES as [m, label] (m)}
-    <button type="button" aria-pressed={mode === m} onclick={() => mode !== m && onChange(m)}>
-      <span class:is-on={mode === m}>{label}</span>
-    </button>
-  {/each}
+<div class="toggle" role="group" aria-label="Input">
+  <button type="button" onclick={() => onChange(other)}>
+    {other === "type" ? "Type instead" : "Talk instead"}
+  </button>
 </div>
 
 <style>
-  button { background: none; border: 0; padding: 0; margin: 0; font: inherit; cursor: pointer; display: inline-flex; }
-  button span { display: inline-block; }
+  .toggle { display: flex; justify-content: center; }
+  button { min-height: var(--size-touch); padding: 0 var(--space-3); background: none; border: 0; font: 600 12px/1.2 var(--font-sans); color: var(--link); cursor: pointer; }
 </style>

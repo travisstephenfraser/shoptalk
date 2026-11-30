@@ -43,7 +43,7 @@
 
   const count = (d: DocDetail, t: string) => d.sections.filter((s) => s.type === t).length;
   const summary = $derived(
-    doc ? [plural(count(doc, "step"), "step"), plural(count(doc, "hazard"), "hazard"), `${count(doc, "train")} background`].join(" · ") : "",
+    doc ? [plural(count(doc, "step"), "step"), plural(count(doc, "hazard"), "hazard"), `${count(doc, "train")} background`].join(", ") : "",
   );
 </script>
 
@@ -53,7 +53,7 @@
     <TooLoud tone="outage" title="Couldn't open that document." body="Check that ShopTalk is running, then try again." onRetry={load} />
   {:else if doc}
     <h2>{doc.title}</h2>
-    <p class="scope">{doc.vehicle === "all vehicles" ? "Every vehicle" : doc.vehicle} · {doc.system}</p>
+    <p class="scope">{doc.vehicle === "all vehicles" ? "Every vehicle" : doc.vehicle}, {doc.system}</p>
     {#if doc.synthetic}<p class="synth">{SYNTHETIC_BANNER}</p>{/if}
     <p class="counts">{summary}</p>
     <div class="toc">
@@ -72,7 +72,7 @@
           <div class="note">
             <p class="text st-user-text">{n.text}</p>
             <p class="prov">
-              Answer by {n.author.name}, {roleName(n.author.role)} · approved by {n.approver.name}, {roleName(n.approver.role)} · added by {n.publisher.name}, {n.published_at.slice(0, 10)}
+              Answer by {n.author.name} ({roleName(n.author.role)}), approved by {n.approver.name} ({roleName(n.approver.role)}), added by {n.publisher.name} on {n.published_at.slice(0, 10)}
             </p>
           </div>
         {/each}

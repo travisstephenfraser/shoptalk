@@ -46,12 +46,12 @@
     {#each tiles as t (t.system)}
       <button type="button" class="st-tile" class:is-safety={t.safety} onclick={() => onOpenSystem(t.system)}>
         <b>{t.system}</b>
-        <span>{t.safety ? `${plural(t.count, "doc")} · every vehicle` : plural(t.count, "job")}</span>
+        <span>{t.safety ? `${plural(t.count, "doc")}, every vehicle` : plural(t.count, "job")}</span>
       </button>
     {/each}
   </div>
   <button type="button" class="contacts-row" onclick={onOpenContacts}>
-    <b>Contacts · who to call</b>
+    <b>Contacts: who to call</b>
     <span>{SYNTHETIC_CONTACTS}</span>
   </button>
 </div>

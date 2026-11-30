@@ -144,8 +144,8 @@
     if (op.show(e.question, e.response)) showHistory = false;
   }
 
+  // A chooser pick scopes this one question; the next question is matched afresh.
   function reask(q: SavedQuestion) {
-    session.setVehicle(q.context.vehicle);
     op.askWith({ ...q, context: { ...q.context, job: session.get().job } });
   }
 
@@ -173,16 +173,18 @@
 </script>
 
 <div class="ask">
-  <div class="top">
-    {#if pilot}
-      <p class="pilot">{pilot === "session" ? "Pilot session · scripted" : "Team mode"}</p>
-    {/if}
-    {#if s.history.length > 0}
-      <button type="button" class="hist" aria-pressed={showHistory} onclick={() => (showHistory = !showHistory)}>
-        {showHistory ? "Back to Ask" : `History · ${s.history.length}`}
-      </button>
-    {/if}
-  </div>
+  {#if pilot === "session" || s.history.length > 0}
+    <div class="top">
+      {#if pilot === "session"}
+        <p class="pilot">Pilot session, scripted</p>
+      {/if}
+      {#if s.history.length > 0}
+        <button type="button" class="hist" aria-pressed={showHistory} onclick={() => (showHistory = !showHistory)}>
+          {showHistory ? "Back to Ask" : `Recent (${s.history.length})`}
+        </button>
+      {/if}
+    </div>
+  {/if}
 
   <main class="body" aria-live="polite">
     {#if showHistory}
@@ -204,6 +206,7 @@
         posted={o.outcome.kind === "answer" ? (s.posted[o.outcome.response.request_id] ?? null) : null}
         pilot={pilot ?? "team"}
         onAskAgain={() => op.retry()}
+        onDone={() => op.dismiss()}
         onReask={reask}
         onChooseLine={() => setMode("type")}
         onOpenPassage={openPassage}
@@ -226,7 +229,22 @@
       {@const p = PROBLEMS[o.outcome.reason]}
       <TooLoud tone={p.tone} title={p.title} body={p.body} onType={() => setMode("type")} onRetry={() => op.dismiss()} />
     {:else}
-      <p class="prompt">{s.mode === "voice" ? "Ask about the job in front of you." : "Type your question."}</p>
+      <div class="guide">
+        <h2>What do you need to know?</h2>
+        <ol class="how">
+          {#if s.mode === "voice"}
+            <li>Hold the big button and ask out loud.</li>
+            <li>Let go when you're done.</li>
+          {:else if pilot === "session"}
+            <li>Choose one of the scripted lines below.</li>
+            <li>Send it with the arrow.</li>
+          {:else}
+            <li>Type the part or job, like <i>rear caliper bracket torque</i>.</li>
+            <li>Send it with the arrow.</li>
+          {/if}
+          <li>ShopTalk answers from your shop's manuals, or tells you it can't.</li>
+        </ol>
+      </div>
     {/if}
   </main>
 
@@ -287,6 +305,12 @@
   .body p { margin: 0; }
   .prompt { font: 400 15px/1.35 var(--font-sans); color: var(--ink-faint); }
   .prompt.live { color: var(--ink); }
+  .guide { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
+  .guide h2 { margin: 0; font: 700 22px/1.2 var(--font-sans); color: var(--ink); }
+  .how { margin: 0; padding: 0; list-style: none; counter-reset: how; display: flex; flex-direction: column; gap: var(--space-2); }
+  .how li { counter-increment: how; display: flex; gap: var(--space-2); align-items: baseline; font: 400 14px/1.4 var(--font-sans); color: var(--ink-muted); }
+  .how li::before { content: counter(how); flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--surface-raised); color: var(--ink); font: 800 11px/20px var(--font-sans); text-align: center; }
+  .how i { color: var(--ink); font-style: normal; font-weight: 600; }
   .input { display: flex; flex-direction: column; gap: var(--space-2); }
   .cancel { padding: 0 var(--space-4); }
   .switch { display: flex; justify-content: center; }

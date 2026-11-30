@@ -1,11 +1,12 @@
 <script lang="ts">
-  // The app shell: header (wordmark, Switch person, vehicle chip), the Ask/Board/Docs tabs with the
-  // Board badge, and the hand-offs from Ask and Docs into the board. Ask stays mounted while hidden so
-  // its answer and any question in flight survive a trip to the board; an unsent tip is kept here
-  // (memory only) while the Board tab is closed.
+  // The app shell. Ask is the home screen and the first thing anyone sees: no setup, no vehicle to
+  // pick (ShopTalk matches the question to a document and asks only when the match is ambiguous).
+  // Board and Docs are secondary screens opened from Ask's header, each with a single way back to
+  // Ask. A name is asked for only when someone posts or opens the board. Ask stays mounted while hidden so its answer and any question
+  // in flight survive a trip to the board; an unsent tip is kept here (memory only) while the Board
+  // screen is closed.
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import AskScreen from "./ask/AskScreen.svelte";
-  import VehicleChip from "./ask/VehicleChip.svelte";
   import Board from "./board/Board.svelte";
   import DebugDrawer from "./ask/DebugDrawer.svelte";
   import Docs from "./docs/Docs.svelte";
@@ -56,7 +57,7 @@
   let view = $state<BoardView>({ kind: "feed" });
   let docsView = $state<DocsView>({ kind: "home" });
   let debugOpen = $state(false);
-  let wordmark: HTMLButtonElement | undefined;
+  let wordmark = $state<HTMLButtonElement | undefined>();
   function closeDebug() {
     debugOpen = false;
     void tick().then(() => wordmark?.focus());
@@ -198,7 +199,21 @@
     api.signout();
     session.setEmployee(null); // the employee effect clears an unsent tip
     view = { kind: "feed" }; // nothing of the previous person's draft or thread carries over
-    tab = "board";
+    tab = "board"; // the board asks who is there
+  }
+  /** Cancel on a draft: back to wherever it came from (a tip, to the board). */
+  function leaveDraft() {
+    const wasTip = view.kind === "confirm" && view.draft.kind === "tip";
+    if (wasTip) keeper.set(null);
+    view = { kind: "feed" };
+    tab = wasTip ? "board" : returnTab;
+  }
+  /** The one way back from Board and Docs. */
+  function home() {
+    if (tab === "board" && view.kind === "confirm" && view.draft.kind === "tip") keeper.set(null);
+    view = { kind: "feed" };
+    docsView = { kind: "home" };
+    tab = "ask";
   }
   // The post is the Ask question's own thread only if it is the same question in the same scope;
   // after an edit or a removed tag it is a related thread, and the answer still offers Post to board.
@@ -217,43 +232,52 @@
     }
   }
 
-  const TABS: [Tab, string][] = [["ask", "Ask"], ["board", "Board"], ["docs", "Docs"]];
+  const TITLES: Record<Tab, string> = { ask: "Ask", board: "Shop board", docs: "Docs" };
 </script>
 
 <div class="app">
   <header class="head">
-    <!-- The debug drawer's opener: long-press with a pointer, or Enter or Space from the keyboard.
-         A plain click (a short tap) does nothing, so a tap on the wordmark never opens it. -->
-    <button
-      type="button"
-      class="wordmark"
-      bind:this={wordmark}
-      aria-haspopup="dialog"
-      onpointerdown={pressStart}
-      onpointerup={pressEnd}
-      onpointerleave={pressEnd}
-      onpointercancel={pressEnd}
-      onkeydown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          debugOpen = true;
-        }
-      }}
-      oncontextmenu={(e) => e.preventDefault()}>ShopTalk</button>
-    <div class="right">
-      {#if s.employee}
-        <button type="button" class="switch" title="Signed in as {s.employee.name}" onclick={switchPerson}>Switch person</button>
+    {#if tab === "ask"}
+      <!-- The debug drawer's opener: long-press with a pointer, or Enter or Space from the keyboard.
+           A plain click (a short tap) does nothing, so a tap on the wordmark never opens it. -->
+      <button
+        type="button"
+        class="wordmark"
+        bind:this={wordmark}
+        aria-haspopup="dialog"
+        onpointerdown={pressStart}
+        onpointerup={pressEnd}
+        onpointerleave={pressEnd}
+        onpointercancel={pressEnd}
+        onkeydown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            debugOpen = true;
+          }
+        }}
+        oncontextmenu={(e) => e.preventDefault()}>ShopTalk</button>
+      <nav class="nav" aria-label="More">
+        <button type="button" class="navbtn" onclick={() => select("board")}>
+          Board{#if badge > 0}<i class="st-badge" title="New answers on your posts">{badge}</i>{/if}
+        </button>
+        <button type="button" class="navbtn" onclick={() => select("docs")}>Docs</button>
+      </nav>
+    {:else}
+      {#if tab === "board" && view.kind === "confirm"}
+        <!-- A draft has one way out: its own Cancel or Post. Before it, the name step needs one too. -->
+        {#if !s.employee}
+          <button type="button" class="back" onclick={leaveDraft}>Cancel</button>
+        {/if}
+        <h1 class="title">{view.draft.kind === "tip" ? "Record a tip" : "Post to board"}</h1>
+      {:else if tab === "board" && view.kind === "posted"}
+        <!-- Posted carries its own next steps. -->
+        <h1 class="title">Shop board</h1>
+      {:else}
+        <button type="button" class="back" onclick={home}><span aria-hidden="true">←</span> Back to Ask</button>
+        <h1 class="title">{TITLES[tab]}</h1>
       {/if}
-      <VehicleChip vehicle={s.vehicle} {vehicles} onChange={(v) => session.setVehicle(v)} />
-    </div>
+    {/if}
   </header>
-  <div class="st-tabs" role="tablist" aria-label="Sections">
-    {#each TABS as [t, label] (t)}
-      <button type="button" role="tab" aria-selected={tab === t} onclick={() => select(t)}>
-        <span class:is-on={tab === t}>{label}{#if t === "board" && badge > 0}<i class="st-badge" title="New answers on your posts">{badge}</i>{/if}</span>
-      </button>
-    {/each}
-  </div>
 
   <div class="screen" hidden={tab !== "ask"}>
     <AskScreen
@@ -271,6 +295,9 @@
   </div>
   {#if tab === "board"}
     <main class="screen pad">
+      {#if s.employee && view.kind === "feed"}
+        <p class="me">Signed in as <b>{s.employee.name}</b> <button type="button" class="switch" onclick={switchPerson}>Switch person</button></p>
+      {/if}
       <Board
         {api}
         {recorder}
@@ -283,12 +310,7 @@
         {uuid}
         onView={(v) => (view = v)}
         onPosted={posted}
-        onLeave={() => {
-          const wasTip = view.kind === "confirm" && view.draft.kind === "tip";
-          if (wasTip) keeper.set(null);
-          view = { kind: "feed" };
-          tab = wasTip ? "board" : returnTab;
-        }}
+        onLeave={leaveDraft}
         onBackToJob={() => {
           const outline = view.kind === "posted" ? view.outline : undefined;
           view = { kind: "feed" };
@@ -325,12 +347,14 @@
   .app { display: flex; flex-direction: column; min-height: 100dvh; max-width: 480px; margin: 0 auto; background: var(--ground); }
   .head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-4) var(--space-2); }
   .wordmark { background: none; border: 0; padding: 0; margin: 0; cursor: default; font: 800 15px/1 var(--font-sans); color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
-  .right { display: flex; align-items: center; gap: var(--space-2); }
-  .switch { background: none; border: 0; padding: 0 4px; min-height: var(--size-touch); font: 600 11px/1.2 var(--font-sans); color: var(--ink-muted); cursor: pointer; }
-  .st-tabs { margin: 0 var(--space-3); }
-  .st-tabs button { flex: 1; display: flex; padding: 0; margin: 0; background: none; border: 0; font: inherit; cursor: pointer; min-height: 30px; }
-  .st-tabs button span { flex: 1; }
-  .st-badge { font-style: normal; }
+  .nav { display: flex; gap: var(--space-1); }
+  .navbtn { position: relative; min-height: var(--size-touch); padding: 0 var(--space-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-pill); font: 700 12px/1 var(--font-sans); color: var(--ink-muted); cursor: pointer; }
+  .navbtn .st-badge { top: -4px; right: -4px; font-style: normal; }
+  .back { display: inline-flex; align-items: center; gap: 6px; min-height: var(--size-touch); padding: 0; background: none; border: 0; font: 700 13px/1 var(--font-sans); color: var(--link); cursor: pointer; }
+  .title { margin: 0; font: 700 13px/1 var(--font-sans); color: var(--ink-muted); }
+  .me { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-2); font: 400 12px/1.3 var(--font-sans); color: var(--ink-muted); }
+  .me b { color: var(--ink); font-weight: 600; }
+  .switch { background: none; border: 0; padding: 0; min-height: 24px; font: 600 11px/1.2 var(--font-sans); color: var(--link); cursor: pointer; }
   .screen { flex: 1; display: flex; flex-direction: column; }
   .screen[hidden] { display: none; }
   .pad { padding: var(--space-3) var(--space-4) 0; }

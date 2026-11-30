@@ -97,7 +97,7 @@
   {#if loadFailed}
     <TooLoud tone="outage" title="Couldn't reach ShopTalk on this computer." body="Check that it's running, then try again." onRetry={load} />
   {:else if !s.employee}
-    <SignIn {api} onSignedIn={(e) => session.setEmployee(e)} />
+    <SignIn {api} title={view.kind === "confirm" ? "Who's posting this?" : "Who are you?"} onSignedIn={(e) => session.setEmployee(e)} />
   {:else if view.kind === "confirm"}
     {@const outline = view.draft.outline}
     {#key view.draft}
@@ -120,7 +120,7 @@
     {/key}
   {:else if view.kind === "posted"}
     {@const post = view.post}
-    <Posted {post} onViewBoard={() => onView({ kind: "feed" })} onViewTip={() => onView({ kind: "thread", id: post.id, tip: post.kind === "tip" })} {onBackToJob} />
+    <Posted {post} onViewBoard={() => onView({ kind: "feed" })} onViewTip={() => onView({ kind: "thread", id: post.id, tip: post.kind === "tip" })} {onBackToJob} backToDocs={!!view.outline} />
   {:else if view.kind === "thread"}
     {#key view.id}
       <ThreadView

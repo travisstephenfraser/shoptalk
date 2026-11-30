@@ -24,7 +24,7 @@
 
 <div class="chooser">
   <h2 class="chooser-q">{plan.heading}</h2>
-  <p class="st-source">Shop documents disagree on this. Tap the one you're working on.</p>
+  <p class="st-source">This is different for each one. Tap the one you're working on.</p>
   <div class="st-tiles">
     {#each plan.tiles as tile (tile.candidate.chunk_id)}
       <button
@@ -33,7 +33,7 @@
         onclick={() => (tile.reask ? onReask?.(tile.reask) : onOpenPassage?.(tile.candidate.chunk_id))}
       >
         <b>{tile.candidate.title}</b>
-        <span>{tile.candidate.vehicle} · {tile.candidate.section}</span>
+        <span>{tile.candidate.vehicle}, {tile.candidate.section}</span>
       </button>
     {/each}
   </div>

@@ -66,7 +66,7 @@
       <div class="st-history-q">
         {e.question.text}
         <small>
-          {e.question.context.vehicle ?? "Any vehicle"}{#if j} · {j}{/if}{#if e.sourceVehicle && e.sourceVehicle.toLowerCase() !== (e.question.context.vehicle ?? "").toLowerCase()} · Source: {e.sourceVehicle}{/if}
+          {[e.sourceVehicle ?? e.question.context.vehicle, j].filter((x) => x && x.toLowerCase() !== "all vehicles").join(", ")}
         </small>
         <span class="acts">
           {#if onOpen}

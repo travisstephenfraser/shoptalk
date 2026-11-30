@@ -111,7 +111,7 @@
         {#each targets as d (d.doc)}
           <label class="target">
             <input type="radio" name="note-target" value={d.doc} checked={target === d.doc} onchange={() => pick(d.doc)} />
-            <span>{d.title}<small>{d.vehicle} · {d.system}</small></span>
+            <span>{d.title}<small>{d.vehicle}, {d.system}</small></span>
           </label>
         {/each}
       </fieldset>

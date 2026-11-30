@@ -201,7 +201,7 @@
     <TooLoud tone="outage" title={isTip ? "Couldn't load this tip." : "Couldn't load this question."} body="Check that ShopTalk is running, then try again." onRetry={load} />
   {:else if thread}
     <h2 class="qd st-user-text">{thread.question}</h2>
-    <p class="who">{thread.author.name} · {roleName(thread.author.role)} · {ago(thread.created_at, at)}</p>
+    <p class="who">{thread.author.name}, {roleName(thread.author.role)}, {ago(thread.created_at, at)}</p>
     <div class="tags">
       {#if thread.kind === "tip"}
         <span class="st-tag is-tip">Tip</span>

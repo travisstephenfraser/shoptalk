@@ -34,7 +34,7 @@
 
 <article class="st-answer" class:is-lead={answer.approved}>
   <div class="st-answer-who">
-    <b>{answer.author.name} · {roleName(answer.author.role)}</b>
+    <b>{answer.author.name}, {roleName(answer.author.role)}</b>
     {#if answer.approved}
       <span class="st-tag is-lead">Lead OK</span>
     {:else}
@@ -43,7 +43,7 @@
   </div>
   <p class="text st-user-text">{answer.text}</p>
   <div class="st-actions" class:is-single={second === null}>
-    <button type="button" class="st-btn" disabled={busy} onclick={() => onVote(answer)}>Helpful · {answer.votes}</button>
+    <button type="button" class="st-btn" disabled={busy} onclick={() => onVote(answer)}>Helpful ({answer.votes})</button>
     {#if second === "approve"}
       <button type="button" class="st-btn" disabled={busy} onclick={() => onApprove(answer)}>Approve</button>
     {:else if second === "note"}
@@ -54,7 +54,7 @@
     <div class="note">
       <span class="st-status is-board">Simulated roles</span>
       <p>Added to <b>{docTitle(docs, note.target_doc)}</b> in Docs. Ask never uses it.</p>
-      <p class="prov">Added from the board by {note.publisher.name}, {note.published_at.slice(0, 10)} · answer by {note.author.name}, approved by {note.approver.name}</p>
+      <p class="prov">Added from the board by {note.publisher.name}, {note.published_at.slice(0, 10)}. Answer by {note.author.name}, approved by {note.approver.name}</p>
       {#if lead}
         <div class="st-actions is-single">
           <button type="button" class="st-btn" disabled={busy} onclick={() => onRemoveNote(note)}>Remove note</button>

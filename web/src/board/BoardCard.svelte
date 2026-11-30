@@ -12,7 +12,7 @@
 <button type="button" class="st-card" onclick={() => onOpen(post.id, post.kind === "tip")}>
   <span class="st-card-q st-user-text">{post.question}</span>
   <span class="st-card-meta">
-    <span>{post.author.name} · {ago(post.created_at, now)}</span>
+    <span>{post.author.name}, {ago(post.created_at, now)}</span>
     <span class="st-card-tags">
       {#if post.kind === "tip"}
         <span class="st-tag is-tip">Tip</span>

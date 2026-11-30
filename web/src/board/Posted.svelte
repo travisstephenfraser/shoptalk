@@ -9,7 +9,8 @@
     onViewBoard,
     onViewTip,
     onBackToJob,
-  }: { post: Post; onViewBoard: () => void; onViewTip?: () => void; onBackToJob: () => void } = $props();
+    backToDocs = false,
+  }: { post: Post; onViewBoard: () => void; onViewTip?: () => void; onBackToJob: () => void; backToDocs?: boolean } = $props();
 
   const tip = $derived(post.kind === "tip");
 </script>
@@ -19,19 +20,19 @@
   <div class="done">
     <div class="ck" aria-hidden="true">✓</div>
     {#if tip}
-      <h2>Tip saved · a lead checks it before it goes in the docs</h2>
+      <h2>Tip saved. A lead checks it before it goes in the docs.</h2>
       <p class="q st-user-text">"{post.question}"</p>
       <p>It's on the board as your tip. Coworkers can add to it.</p>
     {:else}
       <h2>Posted to the board</h2>
       <p class="q st-user-text">"{post.question}"</p>
-      <p>Anyone in the shop can answer. You'll see a badge on <b>Board</b> when they do.</p>
+      <p>Anyone in the shop can answer. You'll see a number on <b>Board</b>, top right, when they do.</p>
       <p class="sev">Severity, set when it was posted: <span class="st-tag {severityClass(post.severity)}">{SEVERITY[post.severity]}</span></p>
       {#if !post.severity_classified}
         <p class="sub">ShopTalk couldn't rate this one, so it counts as high.</p>
       {/if}
       {#if post.severity === "high"}
-        <p class="high">High severity · ask the simulated lead to review</p>
+        <p class="high">High severity: ask the simulated lead to review</p>
       {/if}
     {/if}
   </div>
@@ -41,7 +42,7 @@
     {:else}
       <button type="button" class="st-btn" onclick={onViewBoard}>View board</button>
     {/if}
-    <button type="button" class="st-btn is-primary" onclick={onBackToJob}>Back to job</button>
+    <button type="button" class="st-btn is-primary" onclick={onBackToJob}>{backToDocs ? "Back to the doc" : "Back to Ask"}</button>
   </div>
 </section>
 

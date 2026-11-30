@@ -71,7 +71,7 @@
         </section>
       {/if}
     {/each}
-    <p class="where">{doc.title} · {doc.vehicle === "all vehicles" ? "every vehicle" : doc.vehicle}</p>
+    <p class="where">{doc.title}, {doc.vehicle === "all vehicles" ? "every vehicle" : doc.vehicle}</p>
     <div class="st-actions is-single">
       <button type="button" class="st-btn" onclick={onOpenDoc}>Document outline</button>
     </div>
