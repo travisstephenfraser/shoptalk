@@ -4,11 +4,17 @@ Board text is metadata-only for everything outside this module: `identical` and 
 pointers (ids and scope), never question or answer text, and nothing here feeds retrieval or Ask.
 No vendor or network call happens here; every write is one transaction.
 
+Every write is logged in `activity` for the person who made it, and `undo` reverts one logged
+change by recording another (a withdrawn post or answer, a rejected answer, an approval taken back,
+a note removed or brought back): history is only ever added to. Each change to a document's notes
+saves the document's whole note list as a version in `doc_versions`, which a lead may restore.
+
 A post is a question or a tip. A tip is a worker's own knowledge: its text is stored in the post's
 `question` column, with one answer by the author carrying the same text, so the vote, lead approval
 and Docs-note path work unchanged. Tips are never an Ask pointer.
 """
 
+import json
 import re
 import sqlite3
 from contextlib import closing, contextmanager
@@ -59,7 +65,41 @@ create table if not exists notes (
     publisher_id text not null, publisher_name text not null, published_at text not null,
     unique (answer_id, target_doc)
 );
+create table if not exists activity (
+    id integer primary key autoincrement,
+    actor_id text not null, actor_name text not null,
+    kind text not null,
+    post_id integer, answer_id integer, note_id integer, doc text,
+    detail text not null default '{}',
+    created_at text not null,
+    undone_at text, undo_of integer
+);
+create table if not exists doc_versions (
+    id integer primary key autoincrement,
+    doc text not null,
+    notes text not null,
+    actor_id text not null, actor_name text not null,
+    change text not null, restored_from integer,
+    created_at text not null
+);
 """
+
+# Columns added after the first boards shipped: (table, column, declaration).
+ADDED_COLUMNS = (
+    ("posts", "kind", "text not null default 'question'"),
+    ("posts", "withdrawn_at", "text"),
+    ("answers", "withdrawn_at", "text"),
+    ("answers", "rejected_at", "text"),
+    ("answers", "rejected_by_id", "text"),
+    ("answers", "rejected_by_name", "text"),
+)
+# An answer that counts: not withdrawn by its author and not rejected by a lead.
+ACTIVE = "withdrawn_at is null and rejected_at is null"
+NOTE_COLUMNS = ("note_id", "post_id", "answer_id", "target_doc", "text", "author_id",
+                "author_name", "approver_id", "approver_name", "approved_at", "publisher_id",
+                "publisher_name", "published_at")
+# Why an activity entry can no longer be undone.
+BLOCKED = ("undone", "undo", "answered", "approved", "rejected", "changed")
 
 
 class DraftConflict(ValueError):
@@ -112,14 +152,13 @@ class SqliteBoardStore:
         self.path = Path(path)
         with closing(self._connect()) as conn, conn:
             conn.executescript(SCHEMA)
-        # A board from before tips has no `kind` column. Check and add it under one write lock so
-        # two stores opening the same old file cannot both try the ALTER.
+        # An older board lacks some columns. Check and add them under one write lock so two
+        # stores opening the same old file cannot both try the ALTER.
         with self._write() as conn:
-            columns = {r["name"] for r in conn.execute("pragma table_info(posts)")}
-            if "kind" not in columns:
-                conn.execute(
-                    "alter table posts add column kind text not null default 'question'"
-                )
+            for table, column, declaration in ADDED_COLUMNS:
+                columns = {r["name"] for r in conn.execute(f"pragma table_info({table})")}
+                if column not in columns:
+                    conn.execute(f"alter table {table} add column {column} {declaration}")
 
     def _connect(self):
         conn = sqlite3.connect(self.path)
@@ -147,18 +186,18 @@ class SqliteBoardStore:
     @staticmethod
     def _post(row, conn):
         count = conn.execute(
-            "select count(*) from answers where post_id = ?", (row["id"],)
+            f"select count(*) from answers where post_id = ? and {ACTIVE}", (row["id"],)
         ).fetchone()[0]
         approved = conn.execute(
             "select 1 from approvals where post_id = ?", (row["id"],)
         ).fetchone()
         latest = conn.execute(
-            "select max(created_at) from answers where post_id = ?", (row["id"],)
+            f"select max(created_at) from answers where post_id = ? and {ACTIVE}", (row["id"],)
         ).fetchone()[0]
         # The newest answer by someone other than the post's author (a tip's own answer is not a
         # reply), or None.
         latest_reply = conn.execute(
-            "select max(created_at) from answers where post_id = ? and author_id != ?",
+            f"select max(created_at) from answers where post_id = ? and author_id != ? and {ACTIVE}",
             (row["id"], row["author_id"]),
         ).fetchone()[0]
         return {
@@ -186,8 +225,10 @@ class SqliteBoardStore:
         if not question or not question.strip():
             raise ValueError("question is empty")
         with self._write() as conn:
-            row, _ = self._claim(conn, "question", author, question, severity,
-                                 severity_classified, vehicle, job, system, idempotency_key)
+            row, new = self._claim(conn, "question", author, question, severity,
+                                   severity_classified, vehicle, job, system, idempotency_key)
+            if new:
+                self._log(conn, author, "question", post_id=row["id"])
             return self._post(row, conn)
 
     def create_tip(self, author, text, vehicle, job, system, idempotency_key):
@@ -205,6 +246,7 @@ class SqliteBoardStore:
                     " values (?,?,?,?,?)",
                     (row["id"], author.id, author.name, text, row["created_at"]),
                 )
+                self._log(conn, author, "tip", post_id=row["id"])
             return self._post(row, conn)
 
     @staticmethod
@@ -239,16 +281,14 @@ class SqliteBoardStore:
     def list_posts(self, *, status=None, author_id=None, vehicle=None, system=None):
         if status is not None and status not in STATUSES:
             raise ValueError("status is open, answered or approved")
-        where, args = [], []
+        where, args = ["withdrawn_at is null"], []
         for col, val in (("author_id", author_id), ("vehicle", vehicle), ("system", system)):
             if val is not None:
                 where.append(f"{col} = ?")
                 args.append(val)
         with closing(self._connect()) as conn:
             rows = conn.execute(
-                "select * from posts"
-                + (" where " + " and ".join(where) if where else "")
-                + " order by id desc",
+                "select * from posts where " + " and ".join(where) + " order by id desc",
                 args,
             ).fetchall()
             posts = [self._post(r, conn) for r in rows]
@@ -258,7 +298,9 @@ class SqliteBoardStore:
 
     def get_post(self, post_id):
         with closing(self._connect()) as conn:
-            row = conn.execute("select * from posts where id = ?", (post_id,)).fetchone()
+            row = conn.execute(
+                "select * from posts where id = ? and withdrawn_at is null", (post_id,)
+            ).fetchone()
             if row is None:
                 raise KeyError(post_id)
             post = self._post(row, conn)
@@ -269,6 +311,7 @@ class SqliteBoardStore:
             rows = conn.execute(
                 "select a.*, (select count(*) from votes v where v.answer_id = a.id) as votes"
                 " from answers a where a.post_id = ?"
+                " and a.withdrawn_at is null and a.rejected_at is null"
                 " order by (a.id = ?) desc, votes desc, a.created_at asc, a.id asc",
                 (post_id, approved_id if approved_id is not None else -1),
             ).fetchall()
@@ -298,20 +341,25 @@ class SqliteBoardStore:
     def add_answer(self, post_id, author, text):
         if not text or not text.strip():
             raise ValueError("answer is empty")
-        with closing(self._connect()) as conn, conn:
-            if conn.execute("select 1 from posts where id = ?", (post_id,)).fetchone() is None:
+        with self._write() as conn:
+            if conn.execute(
+                "select 1 from posts where id = ? and withdrawn_at is null", (post_id,)
+            ).fetchone() is None:
                 raise KeyError(post_id)
             cur = conn.execute(
                 "insert into answers (post_id, author_id, author_name, text, created_at)"
                 " values (?,?,?,?,?)",
                 (post_id, author.id, author.name, text, _now()),
             )
+            self._log(conn, author, "answer", post_id=post_id, answer_id=cur.lastrowid)
             return {"id": cur.lastrowid, "post_id": post_id, "author": _person(author),
                     "text": text}
 
     def vote(self, answer_id, voter):
         with closing(self._connect()) as conn, conn:
-            if conn.execute("select 1 from answers where id = ?", (answer_id,)).fetchone() is None:
+            if conn.execute(
+                f"select 1 from answers where id = ? and {ACTIVE}", (answer_id,)
+            ).fetchone() is None:
                 raise KeyError(answer_id)
             conn.execute(
                 "insert or ignore into votes (answer_id, voter_id) values (?,?)",
@@ -321,20 +369,58 @@ class SqliteBoardStore:
                 "select count(*) from votes where answer_id = ?", (answer_id,)
             ).fetchone()[0]
 
-    def approve(self, answer_id, lead):
+    def approve(self, answer_id, lead, text=None):
+        """Approve one answer for its post. A lead may edit the text as they approve: the answer
+        takes the new text and the original is kept in the activity log, so undo can restore it."""
         _require_lead(lead)
+        if text is not None and not text.strip():
+            raise ValueError("answer is empty")
         with self._write() as conn:
-            row = conn.execute("select post_id from answers where id = ?", (answer_id,)).fetchone()
-            if row is None:
+            ans = conn.execute("select * from answers where id = ?", (answer_id,)).fetchone()
+            if ans is None:
                 raise KeyError(answer_id)
+            if ans["withdrawn_at"] is not None or ans["rejected_at"] is not None:
+                raise ValueError("a withdrawn or rejected answer cannot be approved")
+            prev = conn.execute(
+                "select * from approvals where post_id = ?", (ans["post_id"],)
+            ).fetchone()
+            edited = text is not None and text != ans["text"]
+            if edited:
+                conn.execute("update answers set text = ? where id = ?", (text, answer_id))
             at = _now()
             conn.execute(
                 "insert or replace into approvals (post_id, answer_id, lead_id, lead_name,"
                 " approved_at) values (?,?,?,?,?)",
-                (row["post_id"], answer_id, lead.id, lead.name, at),
+                (ans["post_id"], answer_id, lead.id, lead.name, at),
             )
-            return {"post_id": row["post_id"], "answer_id": answer_id,
+            self._log(conn, lead, "approve", post_id=ans["post_id"], answer_id=answer_id,
+                      detail={"approved_at": at, "edited": edited,
+                              "original_text": ans["text"] if edited else None,
+                              "prev": dict(prev) if prev else None})
+            return {"post_id": ans["post_id"], "answer_id": answer_id,
                     "approver": _person(lead), "approved_at": at}
+
+    def reject(self, answer_id, lead):
+        """A lead sends an answer back: it drops out of the thread and the post reopens."""
+        _require_lead(lead)
+        with self._write() as conn:
+            ans = conn.execute("select * from answers where id = ?", (answer_id,)).fetchone()
+            if ans is None:
+                raise KeyError(answer_id)
+            if ans["withdrawn_at"] is not None or ans["rejected_at"] is not None:
+                raise ValueError("this answer is already withdrawn or rejected")
+            if conn.execute(
+                "select 1 from approvals where answer_id = ?", (answer_id,)
+            ).fetchone():
+                raise ValueError("the approved answer cannot be rejected; undo the approval")
+            at = _now()
+            conn.execute(
+                "update answers set rejected_at = ?, rejected_by_id = ?, rejected_by_name = ?"
+                " where id = ?",
+                (at, lead.id, lead.name, answer_id),
+            )
+            self._log(conn, lead, "reject", post_id=ans["post_id"], answer_id=answer_id)
+            return {"post_id": ans["post_id"], "answer_id": answer_id, "rejected_at": at}
 
     # notes -------------------------------------------------------------------------------
     def add_note(self, answer_id, lead, target_doc, confirmed_scope, docs):
@@ -384,6 +470,9 @@ class SqliteBoardStore:
                  ans["author_name"], appr["lead_id"], appr["lead_name"], appr["approved_at"],
                  lead.id, lead.name, at),
             )
+            self._snapshot(conn, target_doc, lead, "note_added")
+            self._log(conn, lead, "note_added", post_id=post["id"], answer_id=answer_id,
+                      note_id=cur.lastrowid, doc=target_doc)
             return {
                 "note_id": cur.lastrowid,
                 "post_id": post["id"],
@@ -399,9 +488,15 @@ class SqliteBoardStore:
 
     def remove_note(self, note_id, lead):
         _require_lead(lead)
-        with closing(self._connect()) as conn, conn:
-            if conn.execute("delete from notes where note_id = ?", (note_id,)).rowcount == 0:
+        with self._write() as conn:
+            row = conn.execute("select * from notes where note_id = ?", (note_id,)).fetchone()
+            if row is None:
                 raise KeyError(note_id)
+            conn.execute("delete from notes where note_id = ?", (note_id,))
+            self._snapshot(conn, row["target_doc"], lead, "note_removed")
+            self._log(conn, lead, "note_removed", post_id=row["post_id"],
+                      answer_id=row["answer_id"], note_id=note_id, doc=row["target_doc"],
+                      detail={"note": dict(row)})
 
     def notes_for(self, doc):
         with closing(self._connect()) as conn:
@@ -435,7 +530,8 @@ class SqliteBoardStore:
         with closing(self._connect()) as conn:
             row = conn.execute(
                 "select * from posts where kind = 'question' and question_norm = ?"
-                " and vehicle is ? and job is ? and system is ? order by id desc limit 1",
+                " and vehicle is ? and job is ? and system is ? and withdrawn_at is null"
+                " order by id desc limit 1",
                 (normalise(question), vehicle, job, system),
             ).fetchone()
             return self._pointer(conn, row) if row else None
@@ -448,7 +544,7 @@ class SqliteBoardStore:
             best, best_n = None, 1
             for row in conn.execute(
                 "select * from posts where kind = 'question' and vehicle is ?"
-                " order by id desc",
+                " and withdrawn_at is null order by id desc",
                 (vehicle,),
             ):
                 theirs = set(terms(row["question"]))
@@ -456,3 +552,240 @@ class SqliteBoardStore:
                 if n > best_n:  # strict: on a tie the newer post, seen first, stays
                     best, best_n = row, n
             return self._pointer(conn, best) if best else None
+
+    # activity and undo --------------------------------------------------------------------
+    @staticmethod
+    def _log(conn, actor, kind, post_id=None, answer_id=None, note_id=None, doc=None,
+             detail=None, undo_of=None):
+        cur = conn.execute(
+            "insert into activity (actor_id, actor_name, kind, post_id, answer_id, note_id, doc,"
+            " detail, created_at, undo_of) values (?,?,?,?,?,?,?,?,?,?)",
+            (actor.id, actor.name, kind, post_id, answer_id, note_id, doc,
+             json.dumps(detail or {}), _now(), undo_of),
+        )
+        return cur.lastrowid
+
+    @staticmethod
+    def _blocked(conn, e):
+        """Why this entry can't be undone now (one of BLOCKED), or None."""
+        if e["kind"] == "undo":
+            return "undo"
+        if e["undone_at"] is not None:
+            return "undone"
+        detail = json.loads(e["detail"])
+        approval = (
+            conn.execute("select * from approvals where post_id = ?", (e["post_id"],)).fetchone()
+            if e["post_id"] is not None else None
+        )
+        kind = e["kind"]
+        if kind in ("question", "tip"):
+            if approval is not None:
+                return "approved"
+            if kind == "question" and conn.execute(
+                f"select 1 from answers where post_id = ? and author_id != ? and {ACTIVE}",
+                (e["post_id"], e["actor_id"]),
+            ).fetchone():
+                return "answered"
+            return None
+        if kind == "answer":
+            ans = conn.execute("select * from answers where id = ?", (e["answer_id"],)).fetchone()
+            if approval is not None and approval["answer_id"] == e["answer_id"]:
+                return "approved"
+            return "rejected" if ans["rejected_at"] is not None else None
+        if kind == "approve":
+            current = (approval is not None and approval["answer_id"] == e["answer_id"]
+                       and approval["approved_at"] == detail.get("approved_at"))
+            return None if current else "changed"
+        if kind == "reject":
+            ans = conn.execute("select * from answers where id = ?", (e["answer_id"],)).fetchone()
+            return None if ans["rejected_at"] is not None else "changed"
+        if kind == "note_added":
+            found = conn.execute(
+                "select 1 from notes where note_id = ?", (e["note_id"],)
+            ).fetchone()
+            return None if found else "changed"
+        if kind == "note_removed":
+            found = conn.execute(
+                "select 1 from notes where note_id = ? or (answer_id = ? and target_doc = ?)",
+                (e["note_id"], e["answer_id"], e["doc"]),
+            ).fetchone()
+            return "changed" if found else None
+        if kind == "restore":
+            latest = conn.execute(
+                "select max(id) from doc_versions where doc = ?", (e["doc"],)
+            ).fetchone()[0]
+            return None if latest == detail.get("version_id") else "changed"
+        return "changed"
+
+    def _entry(self, conn, e):
+        detail = json.loads(e["detail"])
+        post = (conn.execute("select * from posts where id = ?", (e["post_id"],))
+                .fetchone() if e["post_id"] is not None else None)
+        status = (self._post(post, conn)["status"]
+                  if post is not None and post["withdrawn_at"] is None else None)
+        ans = (conn.execute("select text from answers where id = ?", (e["answer_id"],))
+               .fetchone() if e["answer_id"] is not None else None)
+        text = ans["text"] if ans else None
+        if e["kind"] == "note_removed" and detail.get("note"):
+            text = detail["note"]["text"]
+        blocked = self._blocked(conn, e)
+        return {
+            "id": e["id"],
+            "kind": e["kind"],
+            "created_at": e["created_at"],
+            "post_id": e["post_id"],
+            "answer_id": e["answer_id"],
+            "note_id": e["note_id"],
+            "doc": e["doc"],
+            "question": post["question"] if post else None,
+            "status": status,
+            "text": text,
+            "edited": bool(detail.get("edited")),
+            "undone": e["undone_at"] is not None,
+            "undo_of": e["undo_of"],
+            "undoable": blocked is None,
+            "blocked": blocked,
+        }
+
+    def activity(self, actor_id):
+        """This person's activity, newest first, each with whether it can still be undone."""
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                "select * from activity where actor_id = ? order by id desc", (actor_id,)
+            ).fetchall()
+            return [self._entry(conn, r) for r in rows]
+
+    def undo(self, entry_id, actor):
+        """Revert one of this person's own logged changes, and log the undo."""
+        with self._write() as conn:
+            e = conn.execute("select * from activity where id = ?", (entry_id,)).fetchone()
+            if e is None:
+                raise KeyError(entry_id)
+            if e["actor_id"] != actor.id:
+                raise PermissionError("only the person who made a change may undo it")
+            if self._blocked(conn, e) is not None:
+                raise ValueError("this change can no longer be undone")
+            detail = json.loads(e["detail"])
+            now = _now()
+            kind = e["kind"]
+            if kind in ("question", "tip"):
+                conn.execute("update posts set withdrawn_at = ? where id = ?", (now, e["post_id"]))
+            elif kind == "answer":
+                conn.execute(
+                    "update answers set withdrawn_at = ? where id = ?", (now, e["answer_id"])
+                )
+            elif kind == "approve":
+                if detail.get("edited"):
+                    conn.execute("update answers set text = ? where id = ?",
+                                 (detail["original_text"], e["answer_id"]))
+                for note in conn.execute(
+                    "select * from notes where answer_id = ?", (e["answer_id"],)
+                ).fetchall():
+                    conn.execute("delete from notes where note_id = ?", (note["note_id"],))
+                    self._snapshot(conn, note["target_doc"], actor, "note_removed")
+                prev = detail.get("prev")
+                if prev:
+                    conn.execute(
+                        "insert or replace into approvals (post_id, answer_id, lead_id,"
+                        " lead_name, approved_at) values (?,?,?,?,?)",
+                        (prev["post_id"], prev["answer_id"], prev["lead_id"], prev["lead_name"],
+                         prev["approved_at"]),
+                    )
+                else:
+                    conn.execute("delete from approvals where post_id = ?", (e["post_id"],))
+            elif kind == "reject":
+                conn.execute(
+                    "update answers set rejected_at = null, rejected_by_id = null,"
+                    " rejected_by_name = null where id = ?",
+                    (e["answer_id"],),
+                )
+            elif kind == "note_added":
+                conn.execute("delete from notes where note_id = ?", (e["note_id"],))
+                self._snapshot(conn, e["doc"], actor, "note_removed")
+            elif kind == "note_removed":
+                self._insert_note(conn, detail["note"])
+                self._snapshot(conn, e["doc"], actor, "note_added")
+            elif kind == "restore":
+                self._apply_version(conn, e["doc"], detail["prev_version_id"])
+                self._snapshot(conn, e["doc"], actor, "restored",
+                               restored_from=detail["prev_version_id"])
+            conn.execute("update activity set undone_at = ? where id = ?", (now, entry_id))
+            new_id = self._log(conn, actor, "undo", post_id=e["post_id"],
+                               answer_id=e["answer_id"], note_id=e["note_id"], doc=e["doc"],
+                               undo_of=entry_id)
+            row = conn.execute("select * from activity where id = ?", (new_id,)).fetchone()
+            return self._entry(conn, row)
+
+    # Docs note versions --------------------------------------------------------------------
+    @staticmethod
+    def _insert_note(conn, note):
+        conn.execute(
+            f"insert into notes ({', '.join(NOTE_COLUMNS)})"
+            f" values ({', '.join('?' for _ in NOTE_COLUMNS)})",
+            tuple(note[c] for c in NOTE_COLUMNS),
+        )
+
+    def _apply_version(self, conn, doc, version_id):
+        row = conn.execute(
+            "select notes from doc_versions where id = ? and doc = ?", (version_id, doc)
+        ).fetchone()
+        if row is None:
+            raise KeyError(version_id)
+        conn.execute("delete from notes where target_doc = ?", (doc,))
+        for note in json.loads(row["notes"]):
+            self._insert_note(conn, note)
+
+    @staticmethod
+    def _snapshot(conn, doc, actor, change, restored_from=None):
+        """Save the document's whole note list, after a change, as a new version."""
+        rows = conn.execute(
+            "select * from notes where target_doc = ? order by note_id", (doc,)
+        ).fetchall()
+        cur = conn.execute(
+            "insert into doc_versions (doc, notes, actor_id, actor_name, change, restored_from,"
+            " created_at) values (?,?,?,?,?,?,?)",
+            (doc, json.dumps([dict(r) for r in rows]), actor.id, actor.name, change,
+             restored_from, _now()),
+        )
+        return cur.lastrowid
+
+    def _version(self, r):
+        return {
+            "id": r["id"],
+            "doc": r["doc"],
+            "created_at": r["created_at"],
+            "actor": {"id": r["actor_id"], "name": r["actor_name"]},
+            "change": r["change"],
+            "restored_from": r["restored_from"],
+            "notes": [self._note(n) for n in json.loads(r["notes"])],
+        }
+
+    def doc_history(self, doc):
+        """Every saved version of a document's notes, newest first."""
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                "select * from doc_versions where doc = ? order by id desc", (doc,)
+            ).fetchall()
+        return [self._version(r) for r in rows]
+
+    def restore(self, doc, version_id, lead):
+        """A lead brings back an older version of a document's notes, as a new version."""
+        _require_lead(lead)
+        with self._write() as conn:
+            found = conn.execute(
+                "select 1 from doc_versions where id = ? and doc = ?", (version_id, doc)
+            ).fetchone()
+            if found is None:
+                raise KeyError(version_id)
+            latest = conn.execute(
+                "select max(id) from doc_versions where doc = ?", (doc,)
+            ).fetchone()[0]
+            if version_id == latest:
+                raise ValueError("that version is already the current one")
+            self._apply_version(conn, doc, version_id)
+            new_id = self._snapshot(conn, doc, lead, "restored", restored_from=version_id)
+            self._log(conn, lead, "restore", doc=doc,
+                      detail={"prev_version_id": latest, "version_id": new_id,
+                              "restored_from": version_id})
+            row = conn.execute("select * from doc_versions where id = ?", (new_id,)).fetchone()
+            return self._version(row)

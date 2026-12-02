@@ -112,6 +112,14 @@ export function createSession(storage: Storage | null = defaultStorage()) {
         history: state.history.map((h) => (h.response.request_id === requestId ? { ...h, posted: pointer } : h)),
       });
     },
+    /** The post made from that answer was withdrawn (Undo): the answer can be sent again. */
+    unmarkPosted(requestId: string) {
+      const { [requestId]: _gone, ...rest } = state.posted;
+      set({
+        posted: rest,
+        history: state.history.map((h) => (h.response.request_id === requestId ? { ...h, posted: null } : h)),
+      });
+    },
     postedFor: (requestId: string): BoardPointer | null => state.posted[requestId] ?? null,
     setEmployee(employee: Employee | null) {
       try {

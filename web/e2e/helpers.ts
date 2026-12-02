@@ -33,44 +33,80 @@ export const LARCH = "Larch pickup";
 export async function shot(page: Page, info: TestInfo, name: string) {
   const path = join(info.config.rootDir, "..", "test-results", "screens", info.project.name, `${name}.png`);
   mkdirSync(dirname(path), { recursive: true });
-  await page.screenshot({ path, fullPage: true });
+  // Finite animations (a sheet sliding in) are finished first, so a screen is never caught mid-fade.
+  await page.screenshot({ path, fullPage: true, animations: "disabled" });
 }
 
 export async function open(page: Page, mode: Mode) {
   await page.goto(base(mode) + "/");
-  await expect(page.getByText(mode === "team" ? "Team mode" : "Pilot session · scripted")).toBeVisible();
+  await expect(page.getByRole("button", { name: "ShopTalk" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Type instead" })).toBeVisible();
+  if (mode === "session") await expect(page.getByText("Pilot session, scripted")).toBeVisible();
 }
 
 export async function typeMode(page: Page) {
-  await page.getByRole("group", { name: "Input" }).getByRole("button", { name: "Type" }).click();
+  await page.getByRole("button", { name: "Type instead" }).click();
   await expect(page.getByRole("textbox", { name: "Question" })).toBeVisible();
 }
 
-export async function setVehicle(page: Page, vehicle: string | null) {
-  await page.getByRole("button", { name: /^Vehicle:/ }).click();
-  await page.getByRole("option", { name: vehicle ?? "Any vehicle" }).click();
-  await expect(page.getByRole("button", { name: `Vehicle: ${vehicle ?? "Any vehicle"}` })).toBeVisible();
-}
+/** The newest card in the Ask feed: an answer, a miss, or a question already sent to the shop. */
+export const latest = (page: Page) =>
+  page.locator('section[aria-label="Answer"], section[aria-label="Not in the manuals"], button.track').first();
 
-/** Types (team) or chooses (session) the line and sends it; waits for the answer. */
+/** Types (team) or chooses (session) the line and sends it; waits for the answer. Ask has no vehicle
+ * picker (a chooser tile sets the vehicle for one re-ask), so a vehicle here is put on this one
+ * request on its way out, as a chooser tile would. */
 export async function ask(page: Page, mode: Mode, text: string, vehicle: string | null = null) {
-  await setVehicle(page, vehicle);
+  if (vehicle) {
+    await page.route("**/api/ask", (route) => {
+      const body = JSON.parse(route.request().postData() ?? "{}");
+      return route.continue({ postData: JSON.stringify({ ...body, vehicle }) });
+    });
+  }
   if (mode === "team") {
     await page.getByRole("textbox", { name: "Question" }).fill(text);
   } else {
     await page.getByRole("group", { name: "Scripted lines" }).getByRole("button", { name: text, exact: true }).click();
   }
+  const answered = page.waitForResponse((r) => r.url().endsWith("/api/ask"));
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Answer" })).toBeVisible();
+  await answered;
+  if (vehicle) await page.unroute("**/api/ask");
+  await expect(latest(page)).toBeVisible();
+}
+
+/** Tap a person on the open sign-in sheet's roster: that signs them in straight away. */
+export async function pickPerson(page: Page, id: string) {
+  await page.getByRole("group", { name: "People on the roster" }).getByRole("button", { name: new RegExp(`ID ${id}`) }).click();
+  await expect(page.getByRole("dialog", { name: "Sign in" })).toHaveCount(0);
 }
 
 export async function signIn(page: Page, id: string) {
-  await page.getByRole("tab", { name: /^Board/ }).click();
-  await page.getByRole("group", { name: "People on the roster" }).getByRole("button", { name: new RegExp(`ID ${id}`) }).click();
-  await page.getByRole("button", { name: "Look up" }).click();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("region", { name: "Board" })).toBeVisible();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await pickPerson(page, id);
+  await expect(page.getByRole("button", { name: /, your activity$/ })).toBeVisible();
 }
+
+/** Switch person from the activity sheet, then sign in as `id`. */
+export async function switchTo(page: Page, id: string) {
+  await page.getByRole("button", { name: /, your activity$/ }).click();
+  await page.getByRole("button", { name: "Switch person" }).click();
+  await pickPerson(page, id);
+}
+
+/** A bottom tab: Ask, Answer or Approve (their counts follow the name). */
+export const tab = (page: Page, name: "Ask" | "Answer" | "Approve") =>
+  page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: new RegExp(`^${name}`) });
+
+/** Wait until finite animations (a sheet sliding in) have finished, so positions are final. */
+export async function settled(page: Page) {
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity),
+  );
+}
+
+/** The toast after a change, and its Undo. */
+export const toast = (page: Page) => page.locator(".toast");
 
 // --- measurements ---------------------------------------------------------------------------
 
@@ -98,17 +134,32 @@ export async function overflow(page: Page): Promise<string[]> {
     const out: string[] = [];
     const scroller = document.scrollingElement!;
     if (scroller.scrollWidth > scroller.clientWidth) out.push(`document scrollWidth ${scroller.scrollWidth} > ${scroller.clientWidth}`);
+    // Only a real horizontal scroller (a chip row: overflow-x auto or scroll, never scrolling
+    // vertically) may hold content past the edge. The shell's own clip (.app, a sheet, a
+    // vertically scrolling body) hides overflow, it doesn't excuse it.
     const clipped = (el: Element) => {
       for (let p = el.parentElement; p; p = p.parentElement) {
-        const ox = getComputedStyle(p).overflowX;
-        if (ox !== "visible") return p !== document.body && p !== document.documentElement;
+        const s = getComputedStyle(p);
+        if ((s.overflowX === "auto" || s.overflowX === "scroll") && (s.overflowY === "hidden" || s.overflowY === "clip")) return true;
       }
       return false;
     };
     for (const el of document.querySelectorAll("body *")) {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
-      if ((r.right > width + 0.5 || r.left < -0.5) && !clipped(el)) {
+      // Text that doesn't wrap spills out of its block without widening it: the element's own
+      // text runs past its right edge.
+      const texts = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? "").trim());
+      let spills = false;
+      const cs = getComputedStyle(el);
+      const srOnly = r.width <= 1 || r.height <= 1 || cs.clip !== "auto" || cs.clipPath !== "none"; // screen-reader text
+      if (texts.length && cs.display !== "inline" && !srOnly) {
+        const range = document.createRange();
+        range.setStartBefore(texts[0]);
+        range.setEndAfter(texts[texts.length - 1]);
+        spills = [...range.getClientRects()].some((t) => t.right > r.right + 1);
+      }
+      if ((r.right > width + 0.5 || r.left < -0.5 || spills) && !clipped(el)) {
         out.push(`${el.tagName.toLowerCase()}.${[...el.classList].join(".")} [${Math.round(r.left)}, ${Math.round(r.right)}] "${(el.textContent ?? "").trim().slice(0, 40)}"`);
       }
     }
@@ -166,12 +217,14 @@ export async function edgeAccents(page: Page): Promise<string[]> {
   });
 }
 
-/** Paired buttons (an .st-actions grid with two) and single action buttons: outer size. */
+/** Action rows (.st-actions grids, the Ask cards' .choice rows and sheet footers) and their buttons'
+ * outer size. */
 export async function actionButtons(page: Page) {
   return page.evaluate(() =>
-    [...document.querySelectorAll(".st-actions")]
+    [...document.querySelectorAll(".st-actions, .choice, .sfoot")]
       .filter((g) => g.getBoundingClientRect().height > 0)
       .map((g) => ({
+        paired: g.classList.contains("st-actions"),
         where: (g.closest("[aria-label]")?.getAttribute("aria-label") ?? "") + " " + (g.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 50),
         buttons: [...g.querySelectorAll(":scope > button, :scope > .st-btn")].map((b) => {
           const r = b.getBoundingClientRect();
@@ -181,12 +234,13 @@ export async function actionButtons(page: Page) {
   );
 }
 
+/** Every action button is at least a 44px touch target; an .st-actions pair is two equal halves. */
 export async function expectButtonGeometry(page: Page) {
   const groups = await actionButtons(page);
   expect(groups.length, "no action buttons measured").toBeGreaterThan(0);
   for (const g of groups) {
-    for (const b of g.buttons) expect(b.height, `${g.where}: "${b.text}" height`).toBe(46);
-    if (g.buttons.length === 2) {
+    for (const b of g.buttons) expect(b.height, `${g.where}: "${b.text}" height`).toBeGreaterThanOrEqual(44);
+    if (g.paired && g.buttons.length === 2) {
       expect(Math.abs(g.buttons[0].width - g.buttons[1].width), `${g.where}: paired widths ${g.buttons.map((b) => b.width)}`).toBeLessThanOrEqual(0.5);
     }
   }

@@ -1,4 +1,5 @@
 import type {
+  ActivityEntry, ActivityResponse, DocHistoryResponse, DocVersion, RejectResponse,
   Answer, AnswerRequest, ApproveResponse, AskRequest, AskResponse, CancelResponse, ContactFilter, ContactsResponse, DocDetail, DocFilter,
   DocsResponse, Employee, ErrorCode, HealthResponse, ModeResponse, Note, NoteRemoved, NoteRequest, Post,
   PostFilter, PostRequest, PostsResponse, RosterResponse, ScriptResponse, SearchResponse, Thread, TipRequest, VehiclesResponse,
@@ -106,9 +107,21 @@ export function createApi(fetchImpl: typeof fetch = (...a) => fetch(...a), doc: 
     answer: (postId: number, text: string) =>
       post<Answer>(`/api/board/posts/${id(postId)}/answers`, { text } satisfies AnswerRequest),
     vote: (answerId: number) => post<VoteResponse>(`/api/board/answers/${id(answerId)}/vote`),
-    approve: (answerId: number) => post<ApproveResponse>(`/api/board/answers/${id(answerId)}/approve`),
+    /** Approve an answer; a lead may pass edited text (team mode only). */
+    approve: (answerId: number, text?: string) =>
+      post<ApproveResponse>(`/api/board/answers/${id(answerId)}/approve`, text === undefined ? undefined : { text }),
+    /** A lead sends an answer back: it leaves the thread and the post reopens. */
+    reject: (answerId: number) => post<RejectResponse>(`/api/board/answers/${id(answerId)}/reject`),
     addNote: (answerId: number, b: NoteRequest) => post<Note>(`/api/board/answers/${id(answerId)}/note`, b),
     removeNote: (noteId: number) => request<NoteRemoved>("DELETE", `/api/board/notes/${id(noteId)}`),
+    /** The signed-in person's own changes, newest first. */
+    activity: () => get<ActivityResponse>("/api/activity"),
+    /** Revert one of my changes; the server records the undo as a new entry. */
+    undo: (entryId: number) => post<ActivityEntry>(`/api/activity/${id(entryId)}/undo`),
+    docHistory: (docId: string) => get<DocHistoryResponse>(`/api/docs/${id(docId)}/history`),
+    /** A lead restores an older version of a document's notes, as a new version. */
+    restore: (docId: string, versionId: number) =>
+      post<DocVersion>(`/api/docs/${id(docId)}/restore`, { version_id: versionId }),
   };
 }
 

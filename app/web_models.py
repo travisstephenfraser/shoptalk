@@ -77,6 +77,16 @@ class NoteRequest(WireModel):
     confirmed_scope: Scope
 
 
+class ApproveRequest(WireModel):
+    """Optional: a lead may edit the answer's text as they approve it (team mode only)."""
+
+    text: Reply | None = None
+
+
+class RestoreRequest(WireModel):
+    version_id: int = Field(ge=1)
+
+
 # --- responses -------------------------------------------------------------------------
 
 
@@ -288,6 +298,61 @@ class NoteRemoved(WireModel):
     removed: Literal[True]
 
 
+class RejectResponse(WireModel):
+    post_id: int
+    answer_id: int
+    rejected_at: str
+
+
+ActivityKind = Literal[
+    "question", "tip", "answer", "approve", "reject", "note_added", "note_removed", "restore",
+    "undo",
+]
+Blocked = Literal["undone", "undo", "answered", "approved", "rejected", "changed"]
+
+
+class ActivityEntry(WireModel):
+    """One change a person made, and whether they can still undo it (and if not, why)."""
+
+    id: int
+    kind: ActivityKind
+    created_at: str
+    post_id: int | None
+    answer_id: int | None
+    note_id: int | None
+    doc: str | None
+    question: str | None
+    # The post's status now, or None when there is no post or it was withdrawn.
+    status: Status | None
+    text: str | None
+    edited: bool
+    undone: bool
+    undo_of: int | None
+    undoable: bool
+    blocked: Blocked | None
+
+
+class ActivityResponse(WireModel):
+    entries: list[ActivityEntry]
+
+
+class DocVersion(WireModel):
+    """A document's whole note list as it stood after one change."""
+
+    id: int
+    doc: str
+    created_at: str
+    actor: Person
+    change: Literal["note_added", "note_removed", "restored"]
+    restored_from: int | None
+    notes: list[Note]
+
+
+class DocHistoryResponse(WireModel):
+    doc: str
+    versions: list[DocVersion]
+
+
 # Fixture name -> the model its JSON validates against. Several fixtures may share a model.
 RESPONSES: dict[str, type[WireModel]] = {
     "health": HealthResponse,
@@ -316,6 +381,11 @@ RESPONSES: dict[str, type[WireModel]] = {
     "approve": ApproveResponse,
     "note": Note,
     "note-removed": NoteRemoved,
+    "reject": RejectResponse,
+    "activity": ActivityResponse,
+    "undo": ActivityEntry,
+    "doc-history": DocHistoryResponse,
+    "restore": DocVersion,
     "error": WebErrorResponse,
     "error-not-in-script": WebErrorResponse,
 }

@@ -97,6 +97,9 @@ describe("session", () => {
     s.markPosted("r1", { post_id: 9, severity: "low", status: "open", identical: true });
     expect(s.postedFor("r1")).toEqual({ post_id: 9, severity: "low", status: "open", identical: true });
     expect(s.get().history.map((h) => h.posted?.post_id ?? null)).toEqual([null, 9]);
+    s.unmarkPosted("r1"); // the post was withdrawn with Undo
+    expect(s.postedFor("r1")).toBeNull();
+    expect(s.get().history.map((h) => h.posted)).toEqual([null, null]);
   });
 
   it("notifies subscribers", () => {

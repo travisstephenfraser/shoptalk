@@ -104,5 +104,5 @@
   .line .k { display: inline-block; min-width: 92px; color: var(--ink-faint); font-weight: 700; }
   .none { color: var(--ink-faint); }
   .st-readout { white-space: normal; }
-  .row { white-space: pre; overflow-x: auto; }
+  .row { white-space: pre; overflow-x: auto; overflow-y: hidden; }
 </style>

@@ -1,10 +1,12 @@
 // The detectors first (planted defects must be caught, so a clean result means something), then
-// the measurements no single state covers: the last filter chip reachable by real input, and
-// keyboard navigation with a visible focus ring.
+// the measurements no single state covers: the last filter chip reachable by real input, people's
+// own long words wrapping on every screen they reach, and keyboard navigation with a visible focus
+// ring.
 
 import { expect, test, type Page } from "@playwright/test";
 import {
-  actionButtons, edgeAccents, expectButtonGeometry, expectClean, open, overflow, shot, signIn, token,
+  actionButtons, ask, edgeAccents, settled, expectButtonGeometry, expectClean, open, overflow, shot, signIn, switchTo, tab, toast,
+  token, typeMode,
 } from "./helpers";
 
 async function plant(page: Page, css: string) {
@@ -14,34 +16,58 @@ async function plant(page: Page, css: string) {
 test.describe("detectors catch planted defects", () => {
   // The page's CSP (default-src 'self') blocks injected styles; the plant needs it bypassed.
   test.use({ bypassCSP: true });
+
   test("one-sided coloured border on a card", async ({ page }) => {
     await open(page, "team");
-    await signIn(page, "4417");
+    await tab(page, "Answer").click();
+    await expect(page.locator(".ask-card").first()).toBeVisible();
     expect(await edgeAccents(page)).toEqual([]);
-    await plant(page, ".st-card { border-left: 4px solid var(--signal) !important; }");
+    await plant(page, ".ask-card { border-left: 4px solid var(--signal) !important; }");
     const found = await edgeAccents(page);
-    expect(found.some((f) => /^button\.st-card[^:]*: one-sided left 4px/.test(f)), found.join("\n")).toBe(true);
+    expect(found.some((f) => /^div\.ask-card[^:]*: one-sided left 4px/.test(f)), found.join("\n")).toBe(true);
   });
 
-  test("a long unbroken token in a board tip wraps; with the wrap removed, overflow sees it", async ({ page }, info) => {
+  test("a long unbroken token in a question wraps on every screen; with the wrap removed, overflow sees it", async ({ page }, info) => {
     const long = `PN${"7Z34471BRKPADSLIDEPIN".repeat(4)}`;
     await open(page, "team");
     await signIn(page, "4417");
-    await page.getByRole("button", { name: "Record a tip" }).click();
-    await page.getByRole("textbox", { name: "Tip" }).fill(`Order kit ${long} (${info.project.name} ${Date.now()}).`);
-    await page.getByRole("button", { name: "Save tip" }).click();
-    await page.getByRole("button", { name: "View tip" }).click();
-    await expect(page.locator(".thread h2.qd")).toContainText(long);
-    await expect(page.locator(".st-answer .text")).toContainText(long);
-    expect(await overflow(page), "horizontal overflow").toEqual([]);
+    await typeMode(page);
+    await ask(page, "team", `Which kit is ${long} for (${info.project.name} ${Date.now()})`);
+    await expect(page.locator(".qbig")).toContainText(long);
+    expect(await overflow(page), "miss card").toEqual([]);
+    await page.getByRole("button", { name: "Send to the shop" }).click();
+    await expect(page.locator("button.track")).toContainText(long);
+    expect(await overflow(page), "track card").toEqual([]);
+    await page.locator("button.track").click();
+    await expect(page.getByRole("dialog").locator(".stitle")).toContainText(long);
+    expect(await overflow(page), "tracker").toEqual([]);
+    await page.locator(".sheet .back").click();
+
+    // A coworker sees it in Answer, and in the composer.
+    await switchTo(page, "3301");
+    await tab(page, "Answer").click();
+    const card = page.locator(".ask-card", { hasText: long });
+    await expect(card).toBeVisible();
+    expect(await overflow(page), "answer tab").toEqual([]);
+    await card.getByRole("button", { name: "Answer" }).click();
+    expect(await overflow(page), "composer").toEqual([]);
     await plant(page, ".st-user-text { overflow-wrap: normal !important; }");
     expect((await overflow(page)).length, "the unwrapped token is seen").toBeGreaterThan(0);
+    await shot(page, info, "team-long-token-unwrapped");
+
+    // Take the question back off the board, so the seeded board stays as it was.
+    await page.locator(".sheet .back").click();
+    await switchTo(page, "4417");
+    await page.getByRole("button", { name: "Jordan R., your activity" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Undo: You asked the shop" }).first().click();
+    await expect(page.getByRole("dialog").getByText("Undone").first()).toBeVisible();
   });
 
   test("inset shadow and a thin ::before bar", async ({ page }) => {
     await open(page, "team");
-    await signIn(page, "4417");
-    await plant(page, ".st-card { box-shadow: inset 3px 0 0 var(--caution) !important; } .st-card::before { content: ''; display: block; width: 3px; height: 30px; background: var(--signal); }");
+    await tab(page, "Answer").click();
+    await expect(page.locator(".ask-card").first()).toBeVisible();
+    await plant(page, ".ask-card { box-shadow: inset 3px 0 0 var(--caution) !important; } .ask-card::before { content: ''; display: block; width: 3px; height: 30px; background: var(--signal); }");
     const found = await edgeAccents(page);
     expect(found.some((f) => f.includes("inset shadow"))).toBe(true);
     expect(found.some((f) => f.includes("::before: edge bar"))).toBe(true);
@@ -54,75 +80,66 @@ test.describe("detectors catch planted defects", () => {
     expect((await overflow(page)).length).toBeGreaterThan(0);
   });
 
-  test("unequal or short paired buttons", async ({ page }) => {
+  test("short action buttons", async ({ page }) => {
     await open(page, "team");
-    await page.getByRole("tab", { name: "Docs" }).click();
-    await page.locator(".st-tile").filter({ hasText: "Brakes" }).click();
-    await page.getByRole("button", { name: /Front brake pad replacement/ }).first().click();
-    await expect(page.getByRole("heading", { name: "Front brake pad replacement" })).toBeVisible();
+    await typeMode(page);
+    await ask(page, "team", "weather zeppelin radar");
     await expectButtonGeometry(page);
-    await plant(page, ".st-actions { grid-template-columns: 2fr 1fr !important; } .st-btn { height: 40px !important; }");
+    await plant(page, ".choice .btn { min-height: 0 !important; height: 40px !important; }");
     const groups = await actionButtons(page);
-    const pair = groups.find((g) => g.buttons.length === 2)!;
-    expect(Math.abs(pair.buttons[0].width - pair.buttons[1].width)).toBeGreaterThan(0.5);
-    expect(pair.buttons[0].height).toBe(40);
+    const row = groups.find((g) => g.buttons.some((b) => b.text === "Send to the shop"))!;
+    expect(row.buttons.map((b) => b.height)).toEqual([40, 40]);
   });
 });
 
-test.describe("the last filter chip is reachable by real input", () => {
+test.describe("the last vehicle chip in Docs is reachable by real input", () => {
   // The plant of a too-narrow row needs the page's CSP bypassed.
   test.use({ bypassCSP: true });
-  /** Where a viewport shows every chip, a controlled overflowing row stands in, so the scroll
-   * tests run at every size instead of skipping. `planted` says which one was measured. */
-  async function feed(page: Page) {
+  /** Where a viewport shows every chip, a narrowed row stands in, so the scroll tests run at every
+   * size instead of skipping. */
+  async function row(page: Page) {
     await open(page, "team");
-    await signIn(page, "4417");
-    const row = page.getByRole("group", { name: "Filters" });
-    const chips = row.getByRole("button");
+    await page.getByRole("button", { name: "Docs", exact: true }).click();
+    await settled(page);
+    const group = page.getByRole("dialog").getByRole("group", { name: "Vehicle" });
+    const chips = group.getByRole("button");
     const last = chips.last();
-    const overflows = () => row.evaluate((e) => e.scrollWidth > e.clientWidth);
-    let planted = false;
-    if (!(await overflows())) {
-      await plant(page, ".st-chips { width: 200px; }");
-      planted = true;
-    }
-    const scrolls = await overflows();
-    return { row, chips, last, scrolls, planted };
+    const overflows = () => group.evaluate((e) => e.scrollWidth > e.clientWidth);
+    if (!(await overflows())) await plant(page, '.sheet [aria-label="Vehicle"] { width: 120px !important; }');
+    return { group, chips, last, scrolls: await overflows() };
   }
 
-  // Fully inside the row's visible box and clear of the fade at its right edge.
-  async function inView(page: Page, last: ReturnType<Page["locator"]>) {
+  // Fully inside the row's visible box.
+  async function inView(last: ReturnType<Page["locator"]>) {
     return last.evaluate((chip) => {
-      const row = chip.parentElement!;
+      const box = chip.parentElement!.getBoundingClientRect();
       const r = chip.getBoundingClientRect();
-      const box = row.getBoundingClientRect();
-      const fade = parseFloat(getComputedStyle(row, "::after").width) || 0;
-      return r.left >= box.left - 0.5 && r.right <= box.right - fade + 0.5 && r.right <= document.documentElement.clientWidth;
+      return r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.right <= document.documentElement.clientWidth;
     });
   }
 
   test("wheel (trackpad sideways)", async ({ page }, info) => {
-    const { row, last, scrolls } = await feed(page);
+    const { group, last, scrolls } = await row(page);
     expect(scrolls, "the chip row overflows (real or planted), so reaching the end is a real test").toBe(true);
-    expect(await inView(page, last)).toBe(false);
-    const box = (await row.boundingBox())!;
+    expect(await inView(last)).toBe(false);
+    const box = (await group.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    for (let i = 0; i < 10 && !(await inView(page, last)); i++) await page.mouse.wheel(200, 0);
-    expect(await inView(page, last)).toBe(true);
+    for (let i = 0; i < 10 && !(await inView(last)); i++) await page.mouse.wheel(200, 0);
+    expect(await inView(last)).toBe(true);
     await last.click();
     await expect(last).toHaveAttribute("aria-pressed", "true");
-    await shot(page, info, "team-board-chips-end");
+    await shot(page, info, "team-docs-chips-end");
   });
 
   test("touch swipe", async ({ page }) => {
-    const { row, last, scrolls } = await feed(page);
-    expect(scrolls, "the chip row overflows (real or planted), so reaching the end is a real test").toBe(true);
-    expect(await inView(page, last)).toBe(false);
-    const box = (await row.boundingBox())!;
+    const { group, last, scrolls } = await row(page);
+    expect(scrolls).toBe(true);
+    expect(await inView(last)).toBe(false);
+    const box = (await group.boundingBox())!;
     const cdp = await page.context().newCDPSession(page);
-    for (let i = 0; i < 6 && !(await inView(page, last)); i++) {
+    for (let i = 0; i < 6 && !(await inView(last)); i++) {
       await cdp.send("Input.synthesizeScrollGesture", {
-        x: Math.round(box.x + box.width - 40),
+        x: Math.round(box.x + box.width - 10),
         y: Math.round(box.y + box.height / 2),
         xDistance: -250,
         yDistance: 0,
@@ -130,45 +147,37 @@ test.describe("the last filter chip is reachable by real input", () => {
         speed: 1200,
       });
     }
-    expect(await inView(page, last)).toBe(true);
+    expect(await inView(last)).toBe(true);
   });
 
   test("keyboard: Tab reaches it and the browser scrolls it into view", async ({ page }) => {
-    const { chips, last, scrolls } = await feed(page);
-    expect(scrolls, "the chip row overflows (real or planted)").toBe(true);
-    expect(await inView(page, last)).toBe(false);
+    const { chips, last, scrolls } = await row(page);
+    expect(scrolls).toBe(true);
+    expect(await inView(last)).toBe(false);
     const n = await chips.count();
     await chips.first().focus();
     for (let i = 1; i < n; i++) await page.keyboard.press("Tab");
     await expect(last).toBeFocused();
-    expect(await inView(page, last)).toBe(true);
+    const where = await last.evaluate((c) => ({ c: [c.getBoundingClientRect().left, c.getBoundingClientRect().right], row: [c.parentElement!.getBoundingClientRect().left, c.parentElement!.getBoundingClientRect().right], sl: c.parentElement!.scrollLeft, sw: c.parentElement!.scrollWidth }));
+    expect(await inView(last), JSON.stringify(where)).toBe(true);
     await page.keyboard.press("Enter");
     await expect(last).toHaveAttribute("aria-pressed", "true");
   });
 });
 
-test("every chip row on Docs and Ask: the last chip clears the fade when reached", async ({ page }) => {
+test("Ask's part-name chips: the last one is inside the row when reached", async ({ page }) => {
   await open(page, "team");
-  await page.getByRole("group", { name: "Input" }).getByRole("button", { name: "Type" }).click();
+  await typeMode(page);
   await page.getByRole("textbox", { name: "Question" }).fill("b");
-  const rows = [page.getByRole("group", { name: "Part names" })];
-  for (const row of rows) await checkRow(page, row);
-  await page.getByRole("tab", { name: "Docs" }).click();
-  await checkRow(page, page.locator(".home").getByRole("group", { name: "Vehicle" }));
-});
-
-async function checkRow(page: Page, row: ReturnType<Page["locator"]>) {
-  const last = row.getByRole("button").last();
+  const last = page.getByRole("group", { name: "Part names" }).getByRole("button").last();
   await last.focus();
   const clear = await last.evaluate((chip) => {
     const box = chip.parentElement!.getBoundingClientRect();
     const r = chip.getBoundingClientRect();
-    const after = getComputedStyle(chip.parentElement!, "::after");
-    const fade = after.display === "none" || after.content === "none" ? 0 : parseFloat(after.width) || 0;
-    return { ok: r.right <= box.right - fade + 0.5 && r.left >= box.left - 0.5, r: [r.left, r.right], box: [box.left, box.right], fade };
+    return { ok: r.right <= box.right + 0.5 && r.left >= box.left - 0.5, r: [r.left, r.right], box: [box.left, box.right] };
   });
   expect(clear.ok, JSON.stringify(clear)).toBe(true);
-}
+});
 
 test.describe("keyboard", () => {
   async function ring(page: Page) {
@@ -193,14 +202,32 @@ test.describe("keyboard", () => {
       expect(r.color, `${r.tag} "${r.text}" outline colour`).toBe(focus);
     }
     expect(seen.length).toBeGreaterThan(4);
-    // To the Docs tab by keyboard.
-    await page.getByRole("tab", { name: "Ask" }).focus();
+    // To the Answer tab by keyboard.
+    await tab(page, "Ask").focus();
     await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await expect(page.getByRole("tab", { name: "Docs" })).toBeFocused();
+    await expect(tab(page, "Answer")).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("tab", { name: "Docs" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("searchbox", { name: "Search the documents" })).toBeVisible();
+    await expect(tab(page, "Answer")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { name: "Help your shop" })).toBeVisible();
+  });
+
+  test("a sheet takes focus, Escape closes it and nothing behind it is reachable meanwhile", async ({ page }) => {
+    await open(page, "team");
+    const docs = page.getByRole("button", { name: "Docs", exact: true });
+    await docs.focus();
+    await page.keyboard.press("Enter");
+    const sheet = page.getByRole("dialog", { name: "Docs" });
+    await expect(sheet).toBeVisible();
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press("Tab");
+      const inside = await page.evaluate(() => {
+        const a = document.activeElement;
+        return !a || a === document.body || !!a.closest(".sheet");
+      });
+      expect(inside, "focus stays out of the inert screen").toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
   });
 
   test("debug drawer by keyboard: the wordmark opens it, Tab stays inside, Escape returns focus", async ({ page }) => {
@@ -225,12 +252,12 @@ test.describe("keyboard", () => {
 
   test("ask by keyboard alone: type, send, and read the answer", async ({ page }) => {
     await open(page, "team");
-    await page.getByRole("group", { name: "Input" }).getByRole("button", { name: "Type" }).focus();
+    await page.getByRole("button", { name: "Type instead" }).focus();
     await page.keyboard.press("Enter");
     await page.getByRole("textbox", { name: "Question" }).focus();
     await page.keyboard.type("what's the torque on the rear caliper bracket bolts");
     await page.keyboard.press("Enter");
-    await expect(page.locator(".st-hero-line")).toHaveText("Tighten the rear caliper bracket bolts to 58 ft-lb.");
+    await expect(page.locator('section[aria-label="Answer"] .detail')).toHaveText("Tighten the rear caliper bracket bolts to 58 ft-lb.");
   });
 
   test("hold-to-ask by keyboard: Space held records, release sends", async ({ page }) => {
@@ -240,15 +267,26 @@ test.describe("keyboard", () => {
     await expect(page.locator(".st-ptt")).toContainText("Release to ask");
     await page.waitForTimeout(700);
     await page.keyboard.up(" ");
-    await expect(page.locator(".st-hero-line")).toHaveText("Tighten the rear caliper bracket bolts to 58 ft-lb.");
+    await expect(page.locator('section[aria-label="Answer"] .detail')).toHaveText("Tighten the rear caliper bracket bolts to 58 ft-lb.");
   });
 });
 
-test("every first screen is clean at this size", async ({ page }) => {
+test("every first screen is clean at this size", async ({ page }, info) => {
   await open(page, "team");
   await expectClean(page);
-  await page.getByRole("tab", { name: /^Board/ }).click();
+  await shot(page, info, "team-ask-empty");
+  await tab(page, "Answer").click();
   await expectClean(page);
-  await page.getByRole("tab", { name: "Docs" }).click();
+  await shot(page, info, "team-answer-tab");
+  await page.getByRole("button", { name: "Docs", exact: true }).click();
   await expectClean(page);
+  await page.locator(".sheet .back").click();
+  await signIn(page, "5120");
+  await tab(page, "Approve").click();
+  await expect(page.locator(".scard.top")).toBeVisible();
+  await expectClean(page);
+  await page.getByRole("button", { name: "Dana M., your activity" }).click();
+  await expectClean(page);
+  await shot(page, info, "team-activity");
+  await expect(toast(page)).toHaveCount(0);
 });
