@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import AnswerView from "./AnswerView.svelte";
 import type { AskContext, FailReason, SavedQuestion } from "../lib/operation";
 import type { Shown } from "./answer";
-import type { AskResponse, BoardPointer, Candidate, Source, Thread } from "../lib/types";
+import type { AskResponse, Candidate, Source, Thread } from "../lib/types";
 
 const FIXTURES = import.meta.glob("../../../tests/fixtures/web/*.json", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const fx = <T>(name: string): T => JSON.parse(FIXTURES[`../../../tests/fixtures/web/${name}.json`]);
@@ -25,51 +25,45 @@ function answer(over: Partial<AskResponse>, question = q(over.heard ?? pass.hear
   return { kind: "answer", question, response: { ...pass, ...over } };
 }
 function show(outcome: Shown, extra: Record<string, unknown> = {}) {
-  const handlers = {
-    onAskAgain: vi.fn(), onReask: vi.fn(), onOpenPassage: vi.fn(), onPostToBoard: vi.fn(),
-    onBrowseDocs: vi.fn(), onOpenBoard: vi.fn(), onChooseLine: vi.fn(),
-  };
+  const handlers = { onAskAgain: vi.fn(), onDone: vi.fn(), onReask: vi.fn(), onOpenPassage: vi.fn(), onChooseLine: vi.fn() };
   const r = render(AnswerView, { props: { outcome, pilot: "team", ...handlers, ...extra } });
   return { ...r, ...handlers, el: r.container };
 }
 const text = (el: Element) => el.textContent ?? "";
 const buttons = (el: Element) => [...el.querySelectorAll("button")].map((b) => text(b).trim());
+const heroText = (el: Element) => text(el.querySelector(".hero")!).replace(/\s+/g, " ").trim();
 
 // Every answer text the board fixtures carry; none may ever render in Ask.
 const thread = fx<Thread>("thread");
 const BOARD_TEXT = [...thread.answers.map((a) => a.text), fx<{ text: string }>("answer").text];
 
 describe("PASS / RERUN_PASS", () => {
-  it("shows the hero number and unit, the response's context vehicle, the synthetic label and warnings on yellow stripes", () => {
+  it("shows what was asked, the document's vehicle, the hero value, the synthetic label and the warnings", () => {
     for (const verdict of ["PASS", "RERUN_PASS"] as const) {
       const { el } = show(answer({ verdict, answer: "Tighten the front caliper bracket bolts to 79 ft-lb, 2 of them." }));
-      const hero = el.querySelector(".st-hero")!;
-      expect(text(hero.querySelector(".st-hero-number")!).replace(/\s+/g, " ").trim()).toBe("79 ft-lb");
-      expect(hero.querySelector(".st-hero-number span")!.textContent!.trim()).toBe("ft-lb");
-      expect(text(hero)).toContain("Invented test value");
-      expect(text(el.querySelector(".scope")!)).toContain("Tarn sedan");
-      const warnings = el.querySelectorAll(".st-panel.is-signal");
-      expect(warnings.length).toBe(2);
+      expect(text(el.querySelector(".asked")!)).toBe(`You asked "${pass.heard}"`);
+      expect(heroText(el)).toBe("79 ft-lb");
+      expect(el.querySelector(".hero span")!.textContent!.trim()).toBe("ft-lb");
+      expect(text(el.querySelector(".for")!)).toBe(`For the ${step.vehicle}`);
+      expect(text(el)).toContain("Invented test value");
+      const warnings = el.querySelectorAll(".panel.signal");
+      expect(warnings.length).toBe(pass.warnings.length);
       expect(text(warnings[0])).toContain(pass.warnings[0]);
-      expect(text(el)).toContain("Heard:");
-      expect(text(el)).toContain(`"${pass.heard}"`);
-      expect(text(el)).toContain("Front brake pad replacement › 5. Fit new pads and torque");
       cleanup();
     }
   });
 
-  it("the hero is the single checked value of the fixture answer, wherever it sits in the text", () => {
+  it("the hero is the single checked value, and the full answer sits under it", () => {
     const { el } = show(answer({}));
-    expect(pass.answer).toMatch(/^Tighten the front caliper bracket bolts to 79 ft-lb/);
-    expect(text(el.querySelector(".st-hero-number")!).replace(/\s+/g, " ").trim()).toBe("79 ft-lb");
-    expect(text(el.querySelector(".st-hero-line")!)).toBe(pass.answer);
+    expect(heroText(el)).toBe("79 ft-lb");
+    expect(text(el.querySelector(".detail")!)).toBe(pass.answer);
   });
 
-  it("no hero with two distinct values, or with a count that is not a unit", () => {
+  it("no hero with two distinct values, or with a count that is not a unit: the answer is shown large", () => {
     for (const a of ["Tighten to 79 ft-lb, then to 90 ft-lb.", "Tighten the 2 bolts evenly."]) {
       const { el } = show(answer({ answer: a }));
-      expect(el.querySelector(".st-hero-number")).toBeNull();
-      expect(text(el.querySelector(".st-hero-line")!)).toBe(a);
+      expect(el.querySelector(".hero")).toBeNull();
+      expect(text(el.querySelector(".big")!)).toBe(a);
       cleanup();
     }
   });
@@ -77,7 +71,7 @@ describe("PASS / RERUN_PASS", () => {
   it("FAIL and QUOTED never show a hero, even when the text holds one value", () => {
     for (const verdict of ["FAIL", "QUOTED"] as const) {
       const { el } = show(answer({ verdict, answer: "Tighten the bolts to 79 ft-lb." }));
-      expect(el.querySelector(".st-hero-number")).toBeNull();
+      expect(el.querySelector(".hero")).toBeNull();
       cleanup();
     }
   });
@@ -88,33 +82,40 @@ describe("PASS / RERUN_PASS", () => {
     expect(h.onOpenPassage).toHaveBeenCalledWith("front-brake-pads#6");
   });
 
-  it("shows the request scope and the source's vehicle separately when they differ", () => {
+  it("a shop-wide document names no vehicle", () => {
     const { el } = show(answer({ vehicle: null, sources: [src({ vehicle: "all vehicles" })] }, q("jack", ctx(null))));
-    const scope = text(el.querySelector(".scope")!);
-    expect(scope).toContain("Any vehicle");
-    expect(scope).toContain("all vehicles");
+    expect(el.querySelector(".for")).toBeNull();
   });
 
   it("a real (non-synthetic) source carries no synthetic label", () => {
     const { el } = show(answer({ answer: "22 mm.", sources: [src({ synthetic: false })] }));
     expect(text(el)).not.toContain("Invented test value");
   });
+
+  it("no board answer text renders", () => {
+    for (const o of [answer({}), answer({ ...fx<AskResponse>("ask-none-board") })]) {
+      const { el } = show(o);
+      for (const t of BOARD_TEXT) expect(text(el)).not.toContain(t);
+      cleanup();
+    }
+  });
 });
 
 describe("QUOTED", () => {
   it("a hazard and a step job get different labels; steps are an ordered list", () => {
     const hz = show(answer({ verdict: "QUOTED", type: "hazard", answer: hazard.section_body, sources: [hazard], warnings: [hazard.section_body] }));
-    expect(screen.getByText("Safety rule · read word for word")).toBeTruthy();
-    expect(screen.queryByText("Steps from the document, word for word")).toBeNull();
-    const quoted = hz.el.querySelector(".st-panel.is-signal")!;
-    expect(text(quoted)).toContain(hazard.section_body);
-    expect(hz.el.querySelectorAll(".st-panel.is-signal").length).toBe(1); // its own warning is not repeated
+    expect(text(hz.el)).toContain("Safety rule, read word for word");
+    expect(text(hz.el)).not.toContain("Steps from the document");
+    const panels = hz.el.querySelectorAll(".panel.signal");
+    expect(panels.length).toBe(1); // its own warning is not repeated
+    expect(hz.el.querySelector(".badge")!.classList.contains("signal")).toBe(true); // definitive: yellow
+    expect(text(panels[0])).toContain(hazard.section_body);
     cleanup();
 
     const steps = [1, 2, 3].map((n) => src({ chunk_id: `rear-brake-pads#${n}`, section: `${n}. Step ${n}`, section_body: `Do step ${n}.` }));
     const st = show(answer({ verdict: "QUOTED", type: "task", answer: "x", sources: steps, warnings: [] }));
     expect(screen.getByText("Steps from the document, word for word")).toBeTruthy();
-    expect(screen.queryByText("Safety rule · read word for word")).toBeNull();
+    expect(text(st.el)).not.toContain("Safety rule");
     const items = [...st.el.querySelectorAll("ol > li")].map(text);
     expect(items.length).toBe(3);
     expect(items[0]).toContain("Do step 1.");
@@ -122,87 +123,11 @@ describe("QUOTED", () => {
 });
 
 describe("FAIL", () => {
-  it("shows the closest passage on orange caution stripes", () => {
+  it("shows the closest passage on a caution panel", () => {
     const { el } = show(answer({ verdict: "FAIL", answer: step.section_body }));
-    expect(screen.getByText("Unconfirmed · closest passage")).toBeTruthy();
-    expect(text(el.querySelector(".st-panel.is-caution")!)).toContain(step.section_body);
-    expect(el.querySelector(".st-hero-number")).toBeNull();
-  });
-});
-
-describe("NONE", () => {
-  const none = (board: BoardPointer | null) =>
-    answer({ verdict: "NONE", answer: "", sources: [], warnings: [], board, heard: "rear wheel bearing nut torque" });
-  const pointer = (status: BoardPointer["status"], identical: boolean): BoardPointer => ({ post_id: 2, severity: "high", status, identical });
-
-  it("plain: Post to board and Browse docs, equal, in one .st-actions", () => {
-    const { el } = show(none(null));
-    expect(screen.getByText("Not in your shop's documents")).toBeTruthy();
-    const rows = el.querySelectorAll(".st-actions");
-    expect(rows.length).toBe(1);
-    expect(rows[0].classList.contains("is-single")).toBe(false);
-    expect(buttons(rows[0])).toEqual(["Post to board", "Browse docs"]);
-  });
-
-  it("an identical pointer replaces Post with Open on board and says the thread's state", async () => {
-    const lines = {
-      open: "On the board · no answer yet",
-      answered: "On the board · answered, not approved",
-      approved: "On the board · a lead approved an answer",
-    } as const;
-    for (const status of ["open", "answered", "approved"] as const) {
-      const h = show(none(pointer(status, true)));
-      expect(screen.getByText(lines[status])).toBeTruthy();
-      for (const other of Object.values(lines)) if (other !== lines[status]) expect(screen.queryByText(other)).toBeNull();
-      const row = h.el.querySelector(".st-actions")!;
-      expect(buttons(row)).toEqual(["Open on board", "Browse docs"]);
-      expect(screen.queryByText("Post to board")).toBeNull();
-      await fireEvent.click(screen.getByText("Open on board"));
-      expect(h.onOpenBoard).toHaveBeenCalledWith(2);
-      cleanup();
-    }
-  });
-
-  it("the shipped identical fixture renders as an approved thread", () => {
-    show(answer({ ...fx<AskResponse>("ask-none-board") }, q("weather zeppelin radar")));
-    expect(screen.getByText("On the board · a lead approved an answer")).toBeTruthy();
-  });
-
-  it("a post made from this answer turns Post to board into Open on board for that post", async () => {
-    const posted: BoardPointer = { post_id: 7, severity: "high", status: "open", identical: true };
-    const h = show(none(pointer("approved", false)), { posted });
-    expect(screen.getByText("On the board · no answer yet")).toBeTruthy();
-    expect(screen.queryByText("A related question is on the board")).toBeNull();
-    expect(buttons(h.el.querySelector(".st-actions")!)).toEqual(["Open on board", "Browse docs"]);
-    await fireEvent.click(screen.getByText("Open on board"));
-    expect(h.onOpenBoard).toHaveBeenCalledWith(7);
-  });
-
-  it("a related pointer keeps Post to board", async () => {
-    const h = show(none(pointer("approved", false)));
-    expect(screen.getByText("A related question is on the board")).toBeTruthy();
-    expect(buttons(h.el.querySelector(".st-actions")!)).toEqual(["Post to board", "Browse docs"]);
-    await fireEvent.click(screen.getByText("Post to board"));
-    expect(h.onPostToBoard).toHaveBeenCalledTimes(1);
-    expect(h.onPostToBoard.mock.calls[0][0]).toMatchObject({ text: "rear wheel bearing nut torque" });
-  });
-
-  it("Browse docs passes the missed question and its vehicle", async () => {
-    const h = show(none(null));
-    await fireEvent.click(screen.getByText("Browse docs"));
-    expect(h.onBrowseDocs.mock.calls[0][0]).toMatchObject({ text: "rear wheel bearing nut torque", context: { vehicle: "Tarn sedan" } });
-  });
-
-  it("no board answer text renders in any fixture", () => {
-    const outcomes: Shown[] = [
-      none(pointer("open", true)), none(pointer("answered", true)), none(pointer("approved", true)),
-      none(pointer("approved", false)), answer({ ...fx<AskResponse>("ask-none-board") }), answer({}),
-    ];
-    for (const o of outcomes) {
-      const { el } = show(o);
-      for (const t of BOARD_TEXT) expect(text(el)).not.toContain(t);
-      cleanup();
-    }
+    expect(screen.getByText("Unconfirmed, closest passage").classList.contains("caution")).toBe(true); // not definitive: orange
+    expect(text(el.querySelector(".panel.caution")!)).toContain(step.section_body);
+    expect(el.querySelector(".hero")).toBeNull();
   });
 });
 
@@ -303,25 +228,24 @@ describe("ERROR and cancelled", () => {
   const neutral: [string, Shown, string, RegExp][] = [
     ["cancellation", failed("cancelled"), "Cancelled", /You stopped this question/],
     ["cancelled response", answer({ verdict: "NONE", cancelled: true, answer: "", sources: [] }, q("lug nut torque")), "Cancelled", /You stopped this question/],
-    ["busy", failed("busy"), "Busy, try again in a moment.", /still finishing another question/],
+    ["busy", failed("busy"), "Busy, try again in a moment", /still finishing another question/],
   ];
   const common = async (h: ReturnType<typeof show>) => {
     expect(text(h.el)).toContain('"lug nut torque"');
     expect(text(h.el)).toContain("Your question is kept.");
-    const rows = h.el.querySelectorAll(".st-actions");
-    expect(rows.length).toBe(1);
-    expect(rows[0].classList.contains("is-single")).toBe(true);
-    expect(buttons(h.el)).toEqual(["Ask again"]);
-    expect(text(h.el)).not.toMatch(/Post to board|Browse docs|Open on board|On the board/);
+    expect(buttons(h.el)).toEqual(["Dismiss", "Ask again"]);
+    expect(text(h.el)).not.toMatch(/Send to the shop|board/i);
     await fireEvent.click(screen.getByText("Ask again"));
     expect(h.onAskAgain).toHaveBeenCalledTimes(1);
+    await fireEvent.click(screen.getByText("Dismiss"));
+    expect(h.onDone).toHaveBeenCalledTimes(1);
   };
   for (const [name, outcome] of outages) {
-    it(`${name}: red outage, keeps the question, one full-width Ask again, no board actions`, async () => {
+    it(`${name}: red outage, keeps the question, Dismiss and Ask again, no board actions`, async () => {
       const h = show(outcome);
       expect(screen.getByText("Couldn't reach the answer service")).toBeTruthy();
       expect(screen.getByText("This isn't a no, it just didn't finish. Your question is kept.")).toBeTruthy();
-      expect(h.el.querySelector(".st-status.is-danger")).toBeTruthy();
+      expect(h.el.querySelector(".badge.danger")).toBeTruthy();
       await common(h);
     });
   }
@@ -331,7 +255,7 @@ describe("ERROR and cancelled", () => {
       expect(screen.getByText(label)).toBeTruthy();
       expect(screen.getByText(body)).toBeTruthy();
       expect(screen.queryByText("Couldn't reach the answer service")).toBeNull();
-      expect(h.el.querySelector(".is-danger")).toBeNull();
+      expect(h.el.querySelector(".danger")).toBeNull();
       await common(h);
     });
   }

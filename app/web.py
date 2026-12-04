@@ -60,15 +60,20 @@ from app.schemas import (
 from app.server import PrivateBoundary, Refusal, read_upload
 from app.services import NoSpeechError, RealServices, ServiceError
 from app.web_models import (
+    ActivityEntry,
+    ActivityResponse,
     Answer,
     AnswerRequest,
     Approval,
+    ApproveRequest,
     ApproveResponse,
     Contact,
     ContactsResponse,
     DocDetail,
+    DocHistoryResponse,
     DocsResponse,
     DocSummary,
+    DocVersion,
     Employee,
     ModeResponse,
     Note,
@@ -78,6 +83,8 @@ from app.web_models import (
     Post,
     PostRequest,
     PostsResponse,
+    RejectResponse,
+    RestoreRequest,
     RosterResponse,
     ScriptResponse,
     SearchResponse,
@@ -325,6 +332,7 @@ def create_web_app(
             approver=who(n["approver"]),
             publisher=who(n["publisher"]),
             published_at=n["published_at"],
+            edited_by=who(n["edited_by"]) if n.get("edited_by") else None,
             simulated=True,
         )
 
@@ -590,6 +598,8 @@ def create_web_app(
                     votes=a["votes"],
                     approved=a["approved"],
                     created_at=a["created_at"],
+                    edited_by=who(a["edited_by"]) if a.get("edited_by") else None,
+                    edited_at=a.get("edited_at"),
                 )
                 for a in p["answers"]
             ],
@@ -627,9 +637,15 @@ def create_web_app(
         return VoteResponse(answer_id=answer_id, votes=votes)
 
     @app.post("/api/board/answers/{answer_id}/approve", response_model=ApproveResponse)
-    async def approve(answer_id: int, request: Request):
+    async def approve(
+        answer_id: int, request: Request, body: ApproveRequest | None = None
+    ):
         lead = employee(request)
-        done = await board_call(board.approve, answer_id, lead)
+        text = body.text if body else None
+        if session and text is not None:
+            # Session mode only takes approved script lines; a free-text edit is refused.
+            raise not_in_script()
+        done = await board_call(board.approve, answer_id, lead, text=text)
         return ApproveResponse(
             post_id=done["post_id"],
             answer_id=done["answer_id"],
@@ -656,6 +672,65 @@ def create_web_app(
         lead = employee(request)
         await board_call(board.remove_note, note_id, lead)
         return NoteRemoved(note_id=note_id, removed=True)
+
+    @app.post("/api/board/answers/{answer_id}/reject", response_model=RejectResponse)
+    async def reject(answer_id: int, request: Request):
+        lead = employee(request)
+        done = await board_call(
+            board.reject, answer_id, lead,
+            invalid="This answer is approved, withdrawn or already rejected.",
+        )
+        return RejectResponse(**done)
+
+    # --- activity and undo (each person sees and undoes only their own changes) ----------
+    def as_entry(e) -> ActivityEntry:
+        return ActivityEntry(**{k: e[k] for k in ActivityEntry.model_fields})
+
+    @app.get("/api/activity", response_model=ActivityResponse)
+    async def activity(request: Request):
+        person = employee(request)
+        entries = await board_call(board.activity, person.id)
+        return ActivityResponse(entries=[as_entry(e) for e in entries])
+
+    @app.post("/api/activity/{entry_id}/undo", response_model=ActivityEntry)
+    async def undo(entry_id: int, request: Request):
+        person = employee(request)
+        done = await board_call(
+            board.undo, entry_id, person, invalid="This change can no longer be undone."
+        )
+        return as_entry(done)
+
+    # --- Docs note history -----------------------------------------------------------------
+    def known_doc(doc):
+        if doc not in documents:
+            raise Refused(404, "invalid_input", "No such document.")
+
+    def as_version(v) -> DocVersion:
+        return DocVersion(
+            id=v["id"],
+            doc=v["doc"],
+            created_at=v["created_at"],
+            actor=who(v["actor"]),
+            change=v["change"],
+            restored_from=v["restored_from"],
+            notes=[as_note(n) for n in v["notes"]],
+        )
+
+    @app.get("/api/docs/{doc}/history", response_model=DocHistoryResponse)
+    async def doc_history(doc: str):
+        known_doc(doc)
+        versions = await board_call(board.doc_history, doc)
+        return DocHistoryResponse(doc=doc, versions=[as_version(v) for v in versions])
+
+    @app.post("/api/docs/{doc}/restore", response_model=DocVersion)
+    async def restore(doc: str, body: RestoreRequest, request: Request):
+        lead = employee(request)
+        known_doc(doc)
+        version = await board_call(
+            board.restore, doc, body.version_id, lead,
+            invalid="That version is already the current one.",
+        )
+        return as_version(version)
 
     return app
 

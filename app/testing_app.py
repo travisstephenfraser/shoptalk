@@ -272,6 +272,15 @@ def backdate(board_path: Path) -> None:
                     " where id = ?",
                     (f"-{h} hours", row_id),
                 )
+        # Each seeded write's activity entry takes its post's or answer's new time.
+        conn.execute(
+            "update activity set created_at = (select created_at from answers"
+            " where answers.id = activity.answer_id) where kind = 'answer'"
+        )
+        conn.execute(
+            "update activity set created_at = (select created_at from posts"
+            " where posts.id = activity.post_id) where kind in ('question', 'tip')"
+        )
 
 
 @dataclass(frozen=True)

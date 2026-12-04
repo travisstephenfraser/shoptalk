@@ -56,6 +56,13 @@ function fakeApi(mode: ModeResponse["mode"] = "team") {
       return d.promise;
     }),
     cancel: vi.fn(async (id: string): Promise<CancelResponse> => ({ request_id: id, cancelled: false })),
+    // The shell around Ask reads the board and the docs list on mount.
+    posts: vi.fn(async () => ({ posts: [] })),
+    docs: vi.fn(async () => ({ documents: [] })),
+    post: vi.fn(async () => { throw new ApiError("invalid_input", "gone", 404); }),
+    signin: vi.fn(async () => { throw new ApiError("unauthorized", "no", 401); }),
+    setEmployee: vi.fn(),
+    signout: vi.fn(),
   };
   return { api, asks, transcribes };
 }
@@ -117,14 +124,14 @@ async function say(s: Screen, ms = 800) {
   await fireEvent.lostPointerCapture(ptt());
   await flush();
 }
-async function chooseVehicle(name: string) {
-  await fireEvent.click(screen.getByRole("button", { name: /^Vehicle:/ }));
-  await fireEvent.click(screen.getByRole("option", { name }));
+/** The vehicle changes while a question is in flight (Ask has no vehicle chip; the session does). */
+async function chooseVehicle(s: Screen, name: string) {
+  s.session.setVehicle(name);
   await flush();
 }
 async function typeAndSend(s: Screen, value: string) {
   if (!screen.queryByRole("textbox")) {
-    await fireEvent.click(screen.getByRole("button", { name: "Type" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Type instead" }));
     await flush();
   }
   await fireEvent.input(screen.getByRole("textbox"), { target: { value } });
@@ -190,7 +197,7 @@ describe("voice", () => {
   it("a chip change from Tarn to Larch during transcription still asks with Tarn", async () => {
     const s = await mount();
     await say(s);
-    await chooseVehicle("Larch pickup");
+    await chooseVehicle(s, "Larch pickup");
     s.transcribes[0].d.resolve(heard("how tight do the front caliper bracket bolts go"));
     await flush();
     expect(s.asks[0].req.vehicle).toBe("Tarn sedan");
@@ -199,12 +206,12 @@ describe("voice", () => {
   it("a late Tarn response after switching renders with Tarn sedan, while the chip says Larch", async () => {
     const s = await mount();
     await typeAndSend(s, "how tight do the front caliper bracket bolts go");
-    await chooseVehicle("Larch pickup");
+    await chooseVehicle(s, "Larch pickup");
     s.asks[0].d.resolve(PASS);
     await flush();
     expect(text(answerRegion(s.el))).toContain("Tarn sedan");
     expect(text(answerRegion(s.el))).not.toContain("Larch pickup");
-    expect(text(screen.getByRole("button", { name: /^Vehicle:/ }))).toContain("Larch pickup");
+    expect(s.session.get().vehicle).toBe("Larch pickup");
     // history keeps the saved scope and the source vehicle
     expect(s.session.get().history[0]).toMatchObject({ question: { context: { vehicle: "Tarn sedan" } }, sourceVehicle: "Tarn sedan" });
   });
@@ -273,7 +280,7 @@ describe("voice", () => {
     const s = await mount();
     await fireEvent.pointerDown(ptt());
     await flush();
-    await fireEvent.click(screen.getByRole("button", { name: "Type" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Type instead" }));
     await flush();
     expect(s.m.track.stop).toHaveBeenCalled();
     expect(s.api.transcribe).not.toHaveBeenCalled();
@@ -282,7 +289,7 @@ describe("voice", () => {
   it("switching Voice/Type during transcription neither cancels nor shows an outage", async () => {
     const s = await mount();
     await say(s);
-    await fireEvent.click(screen.getByRole("button", { name: "Type" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Type instead" }));
     await flush();
     expect(s.api.cancel).not.toHaveBeenCalled();
     expect(screen.queryByText("Couldn't reach the answer service")).toBeNull();
@@ -297,7 +304,7 @@ describe("voice", () => {
   it("switching Voice/Type while asking neither cancels nor shows an outage", async () => {
     const s = await mount();
     await typeAndSend(s, "lug nut torque");
-    await fireEvent.click(screen.getByRole("button", { name: "Voice" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Talk instead" }));
     await flush();
     expect(s.api.cancel).not.toHaveBeenCalled();
     expect(screen.queryByText("Couldn't reach the answer service")).toBeNull();
@@ -376,23 +383,23 @@ describe("cancel, stale and retry", () => {
     expect(screen.queryByText("Couldn't reach the answer service")).toBeNull();
   });
 
-  it("a chooser tile sets the vehicle and re-asks with it", async () => {
+  it("a chooser tile re-asks with its vehicle, for that one question only", async () => {
     const s = await mount({ vehicle: null });
     await typeAndSend(s, "how tight do the front caliper bracket bolts go");
     s.asks[0].d.resolve(fx<AskResponse>("ask-candidates"));
     await flush();
     expect(screen.getByText("Which vehicle are you on?")).toBeTruthy();
-    await fireEvent.click(screen.getByRole("button", { name: /Larch pickup · 5\. Fit/ }));
+    await fireEvent.click(screen.getByRole("button", { name: /Larch pickup, 5\. Fit/ }));
     await flush();
     expect(s.asks[1].req).toMatchObject({ text: "how tight do the front caliper bracket bolts go", vehicle: "Larch pickup" });
-    expect(s.session.get().vehicle).toBe("Larch pickup");
+    expect(s.session.get().vehicle).toBeNull(); // the next question is matched afresh
   });
 });
 
 describe("session mode", () => {
   it("out-of-script transcripts never call ask and ask for the scripted line again", async () => {
     const s = await mount({ mode: "session" });
-    expect(screen.getByText("Pilot session · scripted")).toBeTruthy();
+    expect(screen.getByText("Pilot session, scripted")).toBeTruthy();
     await say(s);
     s.transcribes[0].d.resolve(heard("how much does a pizza cost"));
     await flush();
@@ -404,7 +411,7 @@ describe("session mode", () => {
 
   it("typed input offers the catalog lines as choices, and only those are sent", async () => {
     const s = await mount({ mode: "session" });
-    await fireEvent.click(screen.getByRole("button", { name: "Type" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Type instead" }));
     await flush();
     const script = fx<ScriptResponse>("script");
     for (const line of script.questions) expect(screen.getByRole("button", { name: line.text })).toBeTruthy();
@@ -428,7 +435,7 @@ describe("session mode", () => {
 
   it("session mode's typed field asks for a scripted line, not free text", async () => {
     await mount({ mode: "session" });
-    await fireEvent.click(screen.getByRole("button", { name: "Type" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Type instead" }));
     await flush();
     const field = screen.getByRole("textbox") as HTMLInputElement;
     expect(field.placeholder).toMatch(/scripted line/i);
@@ -437,17 +444,16 @@ describe("session mode", () => {
 
   it("team mode does not fetch the script", async () => {
     const s = await mount();
-    expect(screen.getByText("Team mode")).toBeTruthy();
     expect(s.api.script).not.toHaveBeenCalled();
   });
 });
 
-describe("type mode and the vehicle chip", () => {
+describe("type mode", () => {
   it("type mode shows up to four vocabulary chips, narrowed by the word being typed", async () => {
     const s = await mount();
-    await fireEvent.click(screen.getByRole("button", { name: "Type" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Type instead" }));
     await flush();
-    const chips = () => [...s.el.querySelectorAll(".st-chips .st-chip")].map((c) => text(c).trim());
+    const chips = () => [...s.el.querySelectorAll(".chips .chip")].map((c) => text(c).trim());
     expect(chips().length).toBe(4);
     await fireEvent.input(screen.getByRole("textbox"), { target: { value: "front br" } });
     await flush();
@@ -459,23 +465,9 @@ describe("type mode and the vehicle chip", () => {
 
   it("the mode is remembered in the session", async () => {
     const s = await mount();
-    await fireEvent.click(screen.getByRole("button", { name: "Type" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Type instead" }));
     await flush();
     expect(s.session.get().mode).toBe("type");
   });
 
-  it("the vehicle chip lists vehicles() plus Any vehicle", async () => {
-    const s = await mount();
-    const chip = screen.getByRole("button", { name: /^Vehicle:/ });
-    expect(chip.classList.contains("st-vehicle")).toBe(true);
-    await fireEvent.click(chip);
-    const options = screen.getAllByRole("option").map((o) => text(o).trim());
-    expect(options).toEqual(["Larch pickup", "Tarn sedan", "Any vehicle"]);
-    await fireEvent.click(screen.getByRole("option", { name: "Any vehicle" }));
-    await flush();
-    expect(s.session.get().vehicle).toBeNull();
-    const unset = screen.getByRole("button", { name: /^Vehicle:/ });
-    expect(unset.classList.contains("is-unset")).toBe(true);
-    expect(text(unset)).toContain("Any vehicle");
-  });
 });

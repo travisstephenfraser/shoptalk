@@ -254,6 +254,8 @@ export interface Note {
   approver: Person;
   publisher: Person;
   published_at: string;
+  /** The lead who changed the answer's text as they approved it; null when it is as written. */
+  edited_by?: Person | null;
   simulated: true;
 }
 export interface DocDetail {
@@ -322,6 +324,9 @@ export interface Answer {
   votes: number;
   approved: boolean;
   created_at: string;
+  /** The lead who changed this text as they approved it; null when it is as written. */
+  edited_by?: Person | null;
+  edited_at?: string | null;
 }
 export interface Approval {
   answer_id: number;
@@ -347,6 +352,51 @@ export interface ApproveResponse {
 export interface NoteRemoved {
   note_id: number;
   removed: true;
+}
+export interface RejectResponse {
+  post_id: number;
+  answer_id: number;
+  rejected_at: string;
+}
+export type ActivityKind =
+  | "question" | "tip" | "answer" | "approve" | "reject" | "note_added" | "note_removed" | "restore" | "undo";
+/** Why an entry can no longer be undone. */
+export type Blocked = "undone" | "undo" | "answered" | "approved" | "rejected" | "changed";
+/** One change a person made, and whether they can still undo it. */
+export interface ActivityEntry {
+  id: number;
+  kind: ActivityKind;
+  created_at: string;
+  post_id: number | null;
+  answer_id: number | null;
+  note_id: number | null;
+  doc: string | null;
+  question: string | null;
+  /** The post's status now; null when there is no post or it was withdrawn. */
+  status: Status | null;
+  text: string | null;
+  edited: boolean;
+  undone: boolean;
+  undo_of: number | null;
+  undoable: boolean;
+  blocked: Blocked | null;
+}
+export interface ActivityResponse {
+  entries: ActivityEntry[];
+}
+/** A document's whole note list as it stood after one change. */
+export interface DocVersion {
+  id: number;
+  doc: string;
+  created_at: string;
+  actor: Person;
+  change: "note_added" | "note_removed" | "restored";
+  restored_from: number | null;
+  notes: Note[];
+}
+export interface DocHistoryResponse {
+  doc: string;
+  versions: DocVersion[];
 }
 
 export interface PostFilter {

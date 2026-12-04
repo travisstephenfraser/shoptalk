@@ -1,0 +1,17 @@
+{
+  "id": 3,
+  "kind": "undo",
+  "created_at": "2026-12-01T20:12:11.891916+00:00",
+  "post_id": 1,
+  "answer_id": 1,
+  "note_id": null,
+  "doc": null,
+  "question": "What's the torque on the rear wheel bearing nut?",
+  "status": "open",
+  "text": "Torque them to spec, then recheck after ten miles.",
+  "edited": false,
+  "undone": false,
+  "undo_of": 2,
+  "undoable": false,
+  "blocked": "undo"
+}

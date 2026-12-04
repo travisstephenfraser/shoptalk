@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Phase } from "../lib/operation";
+  import { ICON } from "../app/icons";
 
   let {
     phase,
@@ -71,11 +72,11 @@
 >
   {#if live && latched}
     Tap to send
-    <small>Recording · tap again when you're done</small>
+    <small>Recording. Tap again when you're done</small>
   {:else if live}
     Release to ask
   {:else}
-    Hold to ask
+    <span class="row">{@html ICON.mic}Hold to ask</span>
     {#if phase === "requesting"}
       <small>Opening the microphone</small>
     {:else if working}
@@ -94,4 +95,5 @@
 <style>
   .st-ptt { cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .st-ptt:disabled { cursor: default; opacity: .6; }
+  .row { display: inline-flex; align-items: center; gap: 10px; }
 </style>

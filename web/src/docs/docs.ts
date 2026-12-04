@@ -6,7 +6,7 @@ import type { Citation, DocSummary, SourceType } from "../lib/types";
 export const SHOP_SAFETY = "Shop safety";
 export const ALL_VEHICLES = "all vehicles";
 export const SYNTHETIC_CONTACTS = "Synthetic contacts";
-export const SYNTHETIC_BANNER = "Synthetic test document · invented values";
+export const SYNTHETIC_BANNER = "Synthetic test document with invented values";
 
 /** Where the Docs tab is. The shell owns it so Ask can open a passage or a search directly. */
 export type DocsView =
@@ -57,7 +57,7 @@ export function systemTiles(docs: DocSummary[], vehicle: string | null): SystemT
 }
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-export const docCounts = (d: DocSummary) => `${plural(d.steps, "step")} · ${plural(d.hazards, "hazard")}`;
+export const docCounts = (d: DocSummary) => `${plural(d.steps, "step")}, ${plural(d.hazards, "hazard")}`;
 
 /** The vehicle a hand-off from this document uses: its own, or the current one for an all-vehicles document. */
 export function handoffVehicle(docVehicle: string, current: string | null): string | null {

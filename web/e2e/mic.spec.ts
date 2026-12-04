@@ -3,7 +3,9 @@
 // fixed catalog line), the answer shows, and every track the page opened is stopped afterwards.
 
 import { expect, test, type Page } from "@playwright/test";
-import { REAR, TARN, expectClean, open, setVehicle, shot, signIn, type Mode } from "./helpers";
+import { REAR, expectClean, latest, open, shot, signIn, tab, type Mode } from "./helpers";
+
+const ANSWER = 'section[aria-label="Answer"] .detail';
 
 // Records every stream the page opens, so the spec can see that each one is released.
 async function watchStreams(page: Page) {
@@ -29,7 +31,6 @@ for (const mode of ["team", "session"] as Mode[]) {
 
     test("hold, speak, release: transcribed, answered, mic released", async ({ page }, info) => {
       await open(page, mode);
-      await setVehicle(page, TARN);
       const ptt = page.locator(".st-ptt");
       await expect(ptt).toContainText("Hold to ask");
       const box = (await ptt.boundingBox())!;
@@ -42,8 +43,8 @@ for (const mode of ["team", "session"] as Mode[]) {
       await shot(page, info, `${mode}-ask-recording`);
       await page.waitForTimeout(900);
       await page.mouse.up();
-      await expect(page.locator(".st-heard").first()).toContainText(REAR);
-      await expect(page.locator(".st-hero-line")).toHaveText("Tighten the rear caliper bracket bolts to 58 ft-lb.");
+      await expect(latest(page)).toContainText(REAR);
+      await expect(page.locator(ANSWER)).toHaveText("Tighten the rear caliper bracket bolts to 58 ft-lb.");
       await expect.poll(() => tracks(page)).toEqual(["ended"]);
     });
 
@@ -54,7 +55,7 @@ for (const mode of ["team", "session"] as Mode[]) {
       await expect(ptt).toContainText("Tap to send");
       await page.waitForTimeout(800);
       await ptt.click();
-      await expect(page.locator(".st-hero-line")).toHaveText("Tighten the rear caliper bracket bolts to 58 ft-lb.");
+      await expect(page.locator(ANSWER)).toHaveText("Tighten the rear caliper bracket bolts to 58 ft-lb.");
       await expect.poll(() => tracks(page)).toEqual(["ended"]);
     });
 
@@ -78,16 +79,17 @@ for (const mode of ["team", "session"] as Mode[]) {
       const ptt = page.locator(".st-ptt");
       await ptt.click();
       await expect(ptt).toContainText("Tap to send");
-      await page.getByRole("tab", { name: "Docs" }).click();
+      await tab(page, "Answer").click();
       await expect.poll(() => tracks(page)).toEqual(["ended"]);
-      await page.getByRole("tab", { name: "Ask" }).click();
+      await tab(page, "Ask").click();
       await expect(ptt).toContainText("Hold to ask");
     });
 
     test("the board composer's mic writes the transcript into the answer box only", async ({ page }) => {
       await open(page, mode);
       await signIn(page, "4417");
-      await page.locator(".st-card").first().click();
+      await tab(page, "Answer").click();
+      await page.locator(".ask-card").first().getByRole("button", { name: "Answer" }).click();
       const mic = page.getByRole("button", { name: "Hold to say your answer" });
       const box = (await mic.boundingBox())!;
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

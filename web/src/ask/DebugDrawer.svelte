@@ -41,7 +41,7 @@
 <div class="scrim" role="presentation"></div>
 <div class="drawer" bind:this={drawer} tabindex="-1" role="dialog" aria-label="Debug" aria-modal="true">
   <header>
-    <b>Debug <span>· team only</span></b>
+    <b>Debug <span>(team only)</span></b>
     <button type="button" class="st-btn" onclick={onClose}>Close</button>
   </header>
   {#if !response}
@@ -104,5 +104,5 @@
   .line .k { display: inline-block; min-width: 92px; color: var(--ink-faint); font-weight: 700; }
   .none { color: var(--ink-faint); }
   .st-readout { white-space: normal; }
-  .row { white-space: pre; overflow-x: auto; }
+  .row { white-space: pre; overflow-x: auto; overflow-y: hidden; }
 </style>

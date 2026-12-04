@@ -1,0 +1,1335 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Clickable UX prototype of the Ask / Answer / Approve design. Open in a browser; no build step. All values are invented. -->
+<title>ShopTalk Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<style>
+/* Layout: a guide panel beside one phone on wide screens; on a phone the guide sits above and the app fills the screen. */
+:root {
+  color-scheme: dark;
+  --ground: #121212;
+  --page: #0b0b0b;
+  --surface: #1a1a1a;
+  --raised: #262626;
+  --line: #2a2a2a;
+  --line-strong: #3a3a3a;
+  --ink: #f2f2f2;
+  --muted: #a8a8a8;
+  --faint: #8a8a8a;
+  --signal: #ffd400;
+  --on-signal: #121212;
+  --signal-dim: #5a4e00;
+  --caution: #ff8a5c;
+  --caution-soft: #3a2414;
+  --ok: #8fe0a8;
+  --ok-text: #a8e8bc;
+  --ok-soft: #16301f;
+  --on-ok: #0f2216;
+  --stash: #6cb4ff;
+  --stash-soft: #14263d;
+  --font: "Inter", -apple-system, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--page); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+p { margin: 0; }
+
+.wrap { min-height: 100%; display: flex; justify-content: center; align-items: center; gap: 48px; padding-block: 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* Guide panel */
+.guide { width: 330px; display: flex; flex-direction: column; gap: 22px; }
+.guide h1 { margin: 0; font-size: 30px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; }
+.guide .lede { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.label { font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.roles { display: flex; flex-direction: column; gap: 8px; }
+.seg { display: flex; padding: 4px; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.seg button { flex: 1; min-height: 52px; border: 0; border-radius: 10px; background: transparent; text-align: left; padding: 6px 12px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.seg button b { font-size: 14px; font-weight: 700; }
+.seg button small { font-size: 11px; color: var(--faint); }
+.seg button[aria-pressed="true"] { background: var(--raised); }
+.seg button[aria-pressed="true"] b { color: var(--signal); }
+.steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.steps li { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.steps li .n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--raised); color: var(--ink); font-size: 11px; font-weight: 800; display: grid; place-items: center; margin-top: -1px; }
+.steps li.done { color: var(--faint); }
+.steps li.done .n { background: var(--signal); color: var(--on-signal); }
+.steps li b { color: var(--ink); font-weight: 600; }
+.steps li.done b { color: var(--muted); }
+.reset { align-self: flex-start; background: none; border: 1px solid var(--line-strong); border-radius: 10px; min-height: 40px; padding: 0 14px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.fine { font-size: 11px; line-height: 1.5; color: var(--faint); }
+
+/* Phone */
+.phone { position: relative; width: 390px; max-width: 100%; height: min(820px, calc(100dvh - 64px)); min-height: 640px; background: radial-gradient(circle, rgba(255,255,255,.08) 1px, transparent 1.4px) 0 0 / 16px 16px, var(--ground); border: 10px solid #1f1f1f; border-radius: 48px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+.phead { display: flex; align-items: center; justify-content: space-between; padding: 22px 20px 12px; flex: none; border-bottom: 1px solid var(--line); background: var(--ground); }
+.wordmark { font-weight: 800; font-size: 17px; letter-spacing: -0.01em; }
+.phead .right { display: flex; gap: 8px; align-items: center; }
+.pill { height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 700; color: var(--muted); }
+.avatar { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--raised); font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+.avatar.lead { background: var(--ok-soft); color: var(--ok); }
+.screen { flex: 1; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; min-height: 0; }
+.screen::-webkit-scrollbar { width: 0; }
+.feed { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 16px 14px; }
+
+/* Feed cards */
+.card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); text-align: left; width: 100%; }
+button.card:hover { border-color: var(--line-strong); }
+.card .body { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.card .q { font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--ink); }
+.status { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--faint); }
+.dot.ok { background: var(--ok); } .dot.sig { background: var(--signal); } .dot.cau { background: var(--caution); }
+.val { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: var(--signal); flex: none; font-variant-numeric: tabular-nums; }
+.val span { font-size: 12px; letter-spacing: 0; }
+.chev { flex: none; color: var(--faint); }
+.tag { flex: none; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; background: var(--signal); color: var(--on-signal); }
+
+/* Expanded latest answer */
+.latest { display: flex; flex-direction: column; gap: 8px; padding: 12px 4px 0; }
+.asked { font-size: 13px; color: var(--muted); line-height: 1.4; }
+.asked b { color: var(--ink); font-weight: 600; }
+.for { font-size: 12px; font-weight: 600; color: var(--ink); }
+.hero { font-size: 56px; line-height: 1; font-weight: 800; letter-spacing: -0.03em; color: var(--signal); font-variant-numeric: tabular-nums; }
+.hero span { font-size: 22px; letter-spacing: 0; }
+.big { font-size: 21px; line-height: 1.35; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); text-wrap: pretty; }
+.detail { font-size: 14px; line-height: 1.45; color: var(--muted); }
+.src { align-self: flex-start; background: none; border: 0; padding: 0; font-size: 12px; font-weight: 500; color: var(--signal); text-decoration: underline; text-decoration-color: var(--signal-dim); text-underline-offset: 3px; }
+.badge { align-self: flex-start; padding: 4px 8px; border-radius: 6px; background: var(--caution-soft); color: var(--caution); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.credit { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--ok-soft); color: var(--ok-text); font-size: 13px; line-height: 1.4; }
+.credit .dot { margin-top: 5px; width: 8px; height: 8px; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--raised); font-size: 14px; font-weight: 700; color: var(--ink); width: 100%; }
+.btn.primary { background: var(--signal); border-color: var(--signal); color: var(--on-signal); }
+.btn.ok { background: var(--ok); border-color: var(--ok); color: var(--on-ok); }
+.btn.outline { background: transparent; border-color: var(--signal); color: var(--signal); }
+.btn:disabled { opacity: .45; cursor: default; }
+.sub { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.4; }
+.thinking { font-size: 15px; color: var(--muted); padding: 12px 4px 0; display: flex; flex-direction: column; gap: 6px; }
+.thinking b { color: var(--ink); font-weight: 600; }
+
+/* Tracker card */
+.track { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); text-align: left; width: 100%; }
+.track.hot { border-color: var(--signal); }
+.track .top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.bars { display: flex; gap: 4px; }
+.bars div { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.bars i { display: block; height: 4px; border-radius: 2px; background: var(--line-strong); }
+.bars i.on { background: var(--signal); }
+.bars span { font-size: 11px; font-weight: 600; color: var(--faint); }
+.bars span.on { color: var(--ink); font-weight: 700; }
+.reply { display: flex; gap: 10px; }
+.mini { width: 28px; height: 28px; border-radius: 50%; background: var(--raised); font-size: 10px; font-weight: 800; display: grid; place-items: center; flex: none; }
+.reply b { display: block; font-size: 12px; font-weight: 700; margin-bottom: 2px; }
+.reply p { font-size: 13px; line-height: 1.4; color: var(--muted); }
+
+/* Ask dock and tab bar */
+.dock { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 0 16px 12px; }
+.ptt { display: flex; align-items: center; justify-content: center; gap: 10px; height: 64px; border-radius: 18px; border: 0; background: var(--signal); color: var(--on-signal); font-size: 17px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ptt.live { background: var(--caution); }
+.ptt small { display: block; font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0; opacity: .75; }
+.meter { display: flex; gap: 3px; align-items: center; height: 22px; }
+.meter i { width: 4px; border-radius: 2px; background: currentColor; animation: bar .7s ease-in-out infinite alternate; }
+@keyframes bar { from { height: 5px; } to { height: 22px; } }
+.linkbtn { background: none; border: 0; min-height: 32px; font-size: 12px; font-weight: 600; color: var(--signal); }
+.typerow { display: flex; gap: 8px; }
+.typerow input { flex: 1; min-width: 0; min-height: 50px; border-radius: 12px; border: 2px solid var(--signal); background: var(--surface); color: var(--ink); font: 400 15px var(--font); padding: 0 14px; }
+.typerow input::placeholder { color: var(--faint); }
+.send { width: 50px; flex: none; border-radius: 12px; border: 0; background: var(--signal); color: var(--on-signal); display: grid; place-items: center; }
+.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; white-space: nowrap; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--raised); color: var(--muted); font-size: 12px; }
+.tabs { flex: none; display: flex; padding: 8px 12px 18px; border-top: 1px solid var(--line); background: #161616; }
+.tab { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; min-height: 52px; font-size: 11px; font-weight: 600; color: var(--faint); }
+.tab.on { color: var(--signal); font-weight: 700; }
+.count { position: absolute; top: 0; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--ok); color: var(--on-ok); font-size: 10px; font-weight: 800; line-height: 18px; text-align: center; }
+
+/* Answer tab */
+.page { display: flex; flex-direction: column; gap: 10px; padding: 6px 16px 16px; }
+.ptitle { font-size: 28px; line-height: 1.15; font-weight: 800; letter-spacing: -0.025em; margin: 4px 0 0; text-wrap: balance; }
+.pnote { font-size: 14px; color: var(--muted); line-height: 1.45; margin-bottom: 6px; }
+.ask-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.ask-card .meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--faint); }
+.ask-card .meta b { color: var(--muted); font-weight: 600; }
+.ask-card .q { font-size: 16px; font-weight: 600; line-height: 1.35; }
+.empty { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 40px 20px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.empty .ring { width: 56px; height: 56px; border-radius: 50%; background: var(--ok-soft); color: var(--ok); display: grid; place-items: center; margin-bottom: 4px; }
+.empty b { color: var(--ink); font-size: 16px; }
+.helped { font-size: 12px; color: var(--ok-text); text-align: center; padding-top: 6px; }
+
+/* Approve tab */
+.stack-wrap { flex: 1; display: flex; flex-direction: column; padding: 16px 16px 14px; gap: 14px; min-height: 0; }
+.stack { position: relative; flex: none; margin: auto 20px; }
+.side .lbl { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 700; white-space: nowrap; pointer-events: none; text-shadow: 0 1px 6px rgba(0,0,0,.9); }
+.round.no .lbl { color: var(--caution); }
+.round.yes .lbl { color: var(--ok); }
+.round.later .lbl { color: var(--stash); }
+.scard { position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; gap: 16px; padding: 22px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line-strong); touch-action: none; user-select: none; -webkit-user-select: none; will-change: transform; }
+.scard.behind { transform: translateY(14px) scale(.95); filter: brightness(.55); pointer-events: none; }
+.scard.behind2 { transform: translateY(26px) scale(.9); filter: brightness(.3); pointer-events: none; }
+.scard.top { position: relative; min-height: 360px; cursor: grab; z-index: 2; box-shadow: 0 18px 40px rgba(0,0,0,.45); }
+.scard.dragging { cursor: grabbing; }
+.scard .kind { font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--signal); }
+.scard .kind.tip { color: var(--ok); }
+.scard .sq { font-size: 26px; line-height: 1.2; font-weight: 800; letter-spacing: -0.015em; text-wrap: balance; }
+.scard .ans { padding: 14px 16px; border-radius: 14px; background: var(--ground); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.scard .ans b { font-size: 12px; font-weight: 700; color: var(--muted); }
+.scard .ans p { font-size: 18px; line-height: 1.45; color: var(--ink); }
+.scard .smeta { margin-top: auto; font-size: 12px; color: var(--faint); line-height: 1.4; }
+.stamp { position: absolute; z-index: 1; top: 22px; padding: 6px 12px; border-radius: 8px; border: 3px solid; background: var(--surface); font-size: 18px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; opacity: 0; pointer-events: none; }
+.stamp.save { right: 20px; color: var(--ok); border-color: var(--ok); transform: rotate(10deg); }
+.stamp.back { left: 20px; color: var(--caution); border-color: var(--caution); transform: rotate(-10deg); }
+.stamp.later { top: auto; bottom: 22px; left: 50%; transform: translateX(-50%); color: var(--stash); border-color: var(--stash); }
+.ans-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mini-edit { width: 36px; height: 36px; flex: none; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--raised); color: var(--ink); display: grid; place-items: center; padding: 0; }
+.mini-edit svg { width: 15px; height: 15px; }
+.actions { display: flex; justify-content: center; align-items: center; gap: 22px; flex: none; }
+.round { width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--surface); display: grid; place-items: center; }
+.round.small { width: 52px; height: 52px; }
+.round.no { color: var(--caution); border-color: var(--caution-soft); }
+.round.yes { color: var(--on-ok); background: var(--ok); border-color: var(--ok); }
+.round.edit { color: var(--ink); }
+.hint { font-size: 12px; color: var(--faint); text-align: center; flex: none; margin: 0 0 auto; text-wrap: balance; }
+.left { font-size: 13px; color: var(--muted); }
+
+.round.later { color: var(--stash); border-color: var(--stash-soft); }
+.later-chip { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--stash-soft); background: var(--surface); color: var(--stash); font-size: 12px; font-weight: 700; }
+.choice { display: flex; gap: 8px; }
+.choice .btn.primary { flex: 1; }
+.btn.ghost { background: transparent; border-color: var(--line-strong); color: var(--muted); width: auto; flex: none; padding: 0 18px; }
+.later-item { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.later-item .q { font-size: 15px; font-weight: 600; line-height: 1.35; }
+.later-item p { font-size: 13px; color: var(--muted); line-height: 1.4; }
+
+.side { position: absolute; z-index: 3; box-shadow: 0 6px 18px rgba(0,0,0,.5); transition: opacity .2s ease-out; }
+.side-l { left: -22px; top: 50%; transform: translateY(-50%); }
+.side-r { right: -22px; top: 50%; transform: translateY(-50%); }
+.side-b { left: 50%; bottom: -22px; transform: translateX(-50%); }
+.stack .round { width: 44px; height: 44px; }
+.stack .round svg { width: 18px; height: 18px; }
+.stack .round.small { width: 44px; height: 44px; }
+.round.no { background: var(--surface); }
+.round.later { background: var(--surface); }
+.scard .mini-edit { width: 26px; height: 26px; }
+.scard .mini-edit svg { width: 12px; height: 12px; }
+.qrow { display: flex; align-items: flex-start; gap: 10px; }
+.qbig { flex: 1; min-width: 0; margin: 0; font-size: 24px; line-height: 1.25; font-weight: 800; letter-spacing: -0.015em; color: var(--ink); text-wrap: pretty; }
+textarea.qbig { min-height: 0; resize: none; padding: 8px 10px; border: 2px solid var(--signal); border-radius: 12px; background: var(--surface); font: 800 22px/1.25 var(--font); }
+.qrow .mini-edit { margin-top: 2px; }
+.toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.undo { flex: none; background: none; border: 0; min-height: 32px; padding: 0 4px; font-size: 13px; font-weight: 800; color: var(--ground); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Profile and activity */
+.avatar.big { width: 52px; height: 52px; font-size: 16px; }
+.prof { display: flex; align-items: center; gap: 12px; }
+.prof .who { display: flex; flex-direction: column; gap: 2px; }
+.prof .who b { font-size: 17px; font-weight: 800; }
+.prof .who span { font-size: 12px; color: var(--muted); }
+.day { font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); margin-top: 8px; }
+.act { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.act .ic { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--raised); color: var(--muted); }
+.act .ic svg { width: 14px; height: 14px; }
+.ic.ok { background: var(--ok-soft); color: var(--ok); }
+.ic.cau { background: var(--caution-soft); color: var(--caution); }
+.ic.sig { background: var(--signal); color: var(--on-signal); }
+.ic.stash { background: var(--stash-soft); color: var(--stash); }
+.act .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.act .tx b { font-size: 14px; font-weight: 600; line-height: 1.35; }
+.act .tx span { font-size: 13px; color: var(--muted); line-height: 1.4; }
+.act .tx small { font-size: 11px; color: var(--faint); }
+.act.undone .tx b, .act.undone .tx span { text-decoration: line-through; color: var(--faint); }
+.pill-btn { flex: none; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); font-size: 12px; font-weight: 700; color: var(--ink); }
+.tag.muted { background: var(--raised); color: var(--muted); }
+.undo-btn { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); display: grid; place-items: center; padding: 0; }
+.act-btns { flex: none; display: flex; align-items: center; gap: 8px; }
+.undo-btn svg { width: 16px; height: 16px; }
+.undo-btn.done { color: var(--ok); background: var(--ok-soft); border-color: var(--ok-soft); }
+.undo-btn.wait { color: var(--muted); }
+.act .see { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; min-height: 28px; margin-top: 2px; padding: 0; background: none; border: 0; font-size: 12px; font-weight: 700; color: var(--signal); }
+.act .see .chev { width: 7px; height: 11px; color: currentColor; }
+.nope { flex: none; max-width: 92px; text-align: right; font-size: 11px; line-height: 1.3; color: var(--faint); padding-top: 2px; }
+
+/* Docs and version history */
+.search { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--faint); }
+.search:focus-within { border-color: var(--signal); }
+.search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--ink); font: 400 15px var(--font); }
+.search input::placeholder { color: var(--faint); }
+.chip.on { background: var(--signal); border-color: var(--signal); color: var(--on-signal); font-weight: 700; }
+.doc-tools { display: flex; gap: 8px; }
+.sel { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.sel select { min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: 600 13px var(--font); letter-spacing: 0; text-transform: none; }
+.doc-results { display: flex; flex-direction: column; gap: 8px; }
+.doc-count { display: flex; justify-content: space-between; align-items: center; min-height: 32px; font-size: 12px; color: var(--muted); }
+.doc-card .hit { font-size: 12px; line-height: 1.4; color: var(--muted); }
+.doc-card .hit b { color: var(--ink); font-weight: 600; }
+.doc-card .meta-row { font-size: 11px; color: var(--faint); }
+mark { background: var(--signal); color: var(--on-signal); border-radius: 3px; padding: 0 2px; }
+.hist-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); font-size: 12px; font-weight: 700; color: var(--ink); }
+.edited { font-size: 12px; color: var(--faint); }
+.manual h3, .notes-box h3, .preview h3 { margin: 0; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.manual { display: flex; flex-direction: column; gap: 8px; }
+.manual ol, .manual ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; color: var(--ink); }
+.notes-box { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; background: var(--ok-soft); }
+.notes-box h3 { color: var(--ok); }
+.note-item { display: flex; flex-direction: column; gap: 2px; }
+.note-item p { font-size: 14px; line-height: 1.45; color: var(--ink); }
+.note-item small { font-size: 11px; color: var(--ok-text); }
+.preview { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line-strong); }
+.preview .ph { display: flex; flex-direction: column; gap: 2px; padding-bottom: 10px; margin-bottom: 2px; border-bottom: 1px solid var(--line); }
+.preview .ph b { font-size: 14px; }
+.preview .ph span { font-size: 12px; color: var(--muted); }
+.chg { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border-radius: 10px; border-left: 3px solid var(--line-strong); font-size: 14px; line-height: 1.45; }
+.chg.add { background: var(--ok-soft); border-left-color: var(--ok); }
+.chg.del { background: var(--caution-soft); border-left-color: var(--caution); }
+.chg.del .t { text-decoration: line-through; color: var(--muted); }
+.chg .lbl { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.chg.add .lbl { color: var(--ok); }
+.chg.del .lbl { color: var(--caution); }
+.chg .by { font-size: 11px; color: var(--muted); }
+.chg .was { font-size: 12px; color: var(--muted); text-decoration: line-through; }
+.vlist { display: flex; flex-direction: column; gap: 6px; }
+.ver { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: transparent; text-align: left; }
+.ver.sel { border-color: var(--signal); background: var(--surface); }
+.ver .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ver .tx b { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+.ver .tx span { font-size: 12px; color: var(--muted); }
+.ver .tag { padding: 2px 6px; font-size: 9px; }
+.mini.lead { background: var(--ok-soft); color: var(--ok); }
+
+/* Sheets */
+.sheet { position: absolute; inset: 0; z-index: 5; background: var(--ground); display: flex; flex-direction: column; animation: up .22s ease-out; }
+@keyframes up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet .shead { display: flex; justify-content: space-between; align-items: center; padding: 22px 20px 8px; flex: none; }
+.sheet .back { background: none; border: 0; min-height: 40px; padding: 0; font-size: 14px; font-weight: 700; color: var(--signal); }
+.sheet .sbody { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 6px 20px 16px; min-height: 0; }
+.sheet .sbody > * { flex-shrink: 0; }
+.sheet .sfoot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 0 20px 22px; }
+.eyebrow { font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ok); }
+.stitle { font-size: 26px; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+textarea { width: 100%; min-height: 130px; resize: vertical; border-radius: 12px; border: 2px solid var(--ok); background: var(--surface); color: var(--ink); font: 400 16px/1.5 var(--font); padding: 12px 14px; }
+textarea::placeholder { color: var(--faint); }
+.rec { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; border-radius: 14px; border: 0; background: var(--ok); color: var(--on-ok); font-size: 15px; font-weight: 800; touch-action: none; user-select: none; -webkit-user-select: none; }
+.rec.live { background: var(--caution); color: var(--on-signal); }
+.timeline { display: flex; flex-direction: column; margin-top: 6px; }
+.tl { display: flex; gap: 14px; }
+.tl .rail { display: flex; flex-direction: column; align-items: center; width: 22px; flex: none; }
+.tl .mark { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-strong); display: grid; place-items: center; flex: none; }
+.tl.done .mark { background: var(--signal); border-color: var(--signal); color: var(--on-signal); }
+.tl.now .mark { border: 6px solid var(--signal); }
+.tl .line { width: 2px; flex: 1; min-height: 18px; background: var(--line-strong); }
+.tl.done .line { background: var(--signal); }
+.tl .txt { display: flex; flex-direction: column; gap: 3px; padding-bottom: 18px; flex: 1; min-width: 0; }
+.tl .txt b { font-size: 15px; font-weight: 700; }
+.tl:not(.done):not(.now) .txt b { color: var(--muted); }
+.tl .txt span { font-size: 13px; line-height: 1.4; color: var(--muted); }
+.quote { margin-top: 6px; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; line-height: 1.45; color: var(--ink); }
+
+.toast { position: absolute; left: 16px; right: 16px; bottom: 96px; z-index: 6; padding: 12px 14px; border-radius: 12px; background: var(--ink); color: var(--ground); font-size: 13px; font-weight: 600; line-height: 1.4; animation: up .2s ease-out; }
+
+@media (max-width: 760px) {
+  .wrap { flex-direction: column; align-items: stretch; gap: 16px; padding-block: 12px 0; }
+  .guide { width: auto; gap: 14px; }
+  .guide h1 { font-size: 22px; }
+  .guide .lede, .guide .fine { display: none; }
+  .try { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--surface); }
+  .try summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--ink); }
+  .try[open] summary { margin-bottom: 10px; }
+  .phone { width: auto; height: calc(100dvh - 40px); min-height: 600px; border: 0; border-radius: 0; margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px))); box-shadow: none; max-width: none; }
+}
+@media (min-width: 761px) { .try summary { list-style: none; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); margin-bottom: 10px; pointer-events: none; } .try summary::-webkit-details-marker { display: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <aside class="guide" aria-label="About this prototype">
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <h1>ShopTalk prototype</h1>
+      <p class="lede">Everyone can <b>ask</b> and <b>answer</b>. Leads can also <b>approve</b>. Most questions are answered by the manuals right away; people only fill the gaps, and what a lead approves is saved so nobody has to ask twice.</p>
+    </div>
+    <div class="roles">
+      <span class="label">Use the app as</span>
+      <div class="seg" role="group" aria-label="Person">
+        <button type="button" id="role-jordan" data-role="jordan"><b>Jordan</b><small>Technician</small></button>
+        <button type="button" id="role-dana" data-role="dana"><b>Dana</b><small>Lead</small></button>
+      </div>
+    </div>
+    <details class="try" id="try" open>
+      <summary>Try this</summary>
+      <ol class="steps" id="steps"></ol>
+    </details>
+    <button type="button" class="reset" id="reset">Start over</button>
+    <p class="fine">Voice is simulated: hold the button and the prototype "hears" a sample question. All values and answers are made up for the demo.</p>
+  </aside>
+
+  <div class="phone" id="phone" aria-label="ShopTalk app"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- data ----------
+  const PEOPLE = {
+    jordan: { name: "Jordan", full: "Jordan R.", initials: "JR", lead: false },
+    dana: { name: "Dana", full: "Dana M.", initials: "DM", lead: true },
+    chris: { name: "Chris", initials: "CP" },
+    priya: { name: "Priya", initials: "PS" },
+    sam: { name: "Sam", initials: "SK" },
+  };
+
+  // The shop's manuals (invented values).
+  const MANUAL = [
+    { id: "oil", title: "How much oil does the Tarn take?", keys: [["oil", "much"], ["oil", "capacity"], ["oil", "take"], ["oil", "quart"]], value: "4.5", unit: "qt", vehicle: "Tarn sedan", detail: "With a new filter.", source: "Oil change, step 5" },
+    { id: "socket", title: "What socket for the drain plug?", keys: [["socket"], ["drain", "plug"]], value: "17", unit: "mm", vehicle: "Tarn sedan", detail: "Turn it counterclockwise to loosen.", source: "Oil change, step 2" },
+    { id: "tire", title: "Tire pressure for the Larch?", keys: [["tire"], ["tyre"], ["pressure"]], value: "35", unit: "psi", vehicle: "Larch pickup", detail: "Check when the tires are cold.", source: "Tires, step 1" },
+    { id: "wiper", title: "Wiper blade size for the Tarn?", keys: [["wiper"]], value: "22", unit: "in", vehicle: "Tarn sedan", detail: "Same size on both sides.", source: "Wipers, step 1" },
+    { id: "coolant", title: "What coolant does the Larch use?", keys: [["coolant"], ["antifreeze"]], value: null, unit: null, vehicle: "Larch pickup", text: "Green coolant, mixed half and half with water.", source: "Coolant refill, step 3" },
+  ];
+
+  // What the simulated mic "hears", in turn.
+  const SPOKEN = {
+    jordan: ["what socket for the drain plug", "where do the used oil filters go", "what tire pressure for the larch", "which key opens the parts cage"],
+    dana: ["what coolant does the larch use", "who has the shop truck keys today", "how much oil does the tarn take"],
+  };
+  const CHIPS = ["how much oil does the tarn take", "where do used oil filters go", "what coolant does the larch use", "who has the shop truck keys"];
+
+  // What the simulated mic "hears" when someone answers.
+  const SPOKEN_ANSWERS = [
+    { keys: ["cage"], text: "The blue key on the hook by the front desk. Put it back after." },
+    { keys: ["truck"], text: "Sam has them until noon. After that they hang on the board by the door." },
+    { keys: ["filter"], text: "In the red drum by the back door. Let them drain first." },
+    { keys: ["inspection"], text: "Yes, the lift inspection is due on the 28th. The form is in the office binder." },
+    { keys: ["jack"], text: "On the back wall, next to the air compressor." },
+    { keys: ["creeper"], text: "Bay 3, under the workbench." },
+  ];
+
+  // Documents. The manual steps never change here; the shop notes on each keep every version.
+  const DOCS = {
+    oil: { title: "Oil change", vehicle: "Tarn sedan", system: "Engine", steps: ["Raise the car and put a pan under the drain plug.", "Remove the drain plug with a 17 mm socket.", "Swap the oil filter.", "Refit the drain plug.", "Fill with 4.5 qt of oil."] },
+    oillarch: { title: "Oil change", vehicle: "Larch pickup", system: "Engine", steps: ["Raise the truck and put a pan under the drain plug.", "Remove the drain plug with a 15 mm socket.", "Swap the oil filter.", "Refit the drain plug.", "Fill with 6 qt of oil."] },
+    tires: { title: "Tire rotation", vehicle: "Larch pickup", system: "Wheels", steps: ["Loosen the lug nuts before lifting.", "Move the front tires to the back, same side.", "Set the pressure to 35 psi when the tires are cold."] },
+    wipers: { title: "Wiper blades", vehicle: "Tarn sedan", system: "Body", steps: ["Lift the arm off the glass.", "Press the tab and slide the old blade off.", "Fit the 22 in blade until it clicks."] },
+    coolant: { title: "Coolant refill", vehicle: "Larch pickup", system: "Engine", steps: ["Wait until the engine is cold.", "Open the coolant cap slowly.", "Fill with green coolant, mixed half and half with water."] },
+    battery: { title: "Battery replacement", vehicle: "All vehicles", system: "Electrical", steps: ["Turn the car off and take the key out.", "Disconnect the black cable first.", "Lift out the old battery and fit the new one.", "Connect the red cable first."] },
+    lift: { title: "Lift operation", vehicle: "All vehicles", system: "Shop", steps: ["Set the arms on the marked lift points.", "Raise until the wheels clear the floor, then check the car is steady.", "Lower all the way before moving the arms."] },
+    shop: { title: "Around the shop", vehicle: "Shop info", system: "Shop", steps: [] },
+  };
+  const SHOP_NAME = "Harbor Auto"; // invented for the prototype
+  const docFor = (text) => (/oil|filter|drain/i.test(text) ? "oil" : /lift|bay|inspection/i.test(text) ? "lift" : "shop");
+
+  const STOP = new Set("a an the is are was do does did i we you my our your to of on in at for it its this that what whats which who whom how where when why can could should would will be have has get got go goe there here any some with and or me us they them he she his her from by today now".split(" "));
+
+  function words(text) {
+    return text.toLowerCase().replace(/[^a-z0-9.]+/g, " ").split(" ")
+      .filter((w) => w.length > 1 && !STOP.has(w))
+      .map((w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w));
+  }
+  function manualMatch(text) {
+    const set = new Set(words(text));
+    return MANUAL.find((m) => m.keys.some((k) => k.every((w) => set.has(w)))) || null;
+  }
+  function noteMatch(text) {
+    const set = new Set(words(text));
+    let best = null, bestScore = 0;
+    for (const n of state.notes) {
+      const nw = [...new Set(words(n.question))];
+      const hit = nw.filter((w) => set.has(w)).length;
+      if (nw.length && hit >= Math.min(2, nw.length) && hit > bestScore) { best = n; bestScore = hit; }
+    }
+    return best;
+  }
+
+  // ---------- state ----------
+  let seq = 100;
+  const id = () => "x" + (++seq);
+  let state;
+  function fresh() {
+    seq = 100;
+    return {
+      role: "jordan",
+      tab: { jordan: "ask", dana: "ask" },
+      typeMode: { jordan: false, dana: false },
+      spokenIndex: { jordan: 0, dana: 0 },
+      notes: [],
+      helped: { jordan: 4, dana: 9 },
+      // Every question someone sent to the shop.
+      questions: [
+        { id: "q1", text: "Where's the spare jack?", asker: "jordan", time: "9:12", status: "answered", answer: "On the back wall, next to the air compressor.", answerer: "sam", answeredAt: "9:31" },
+        { id: "q2", text: "Where do used oil filters go?", asker: "chris", time: "8:50", status: "answered", answer: "In the red drum by the back door. Let them drain first.", answerer: "priya", answeredAt: "9:05" },
+        { id: "q3", text: "When does the parts delivery come?", asker: "priya", time: "8:40", status: "answered", answer: "Around 10 every morning. Sign for it at the front desk.", answerer: "chris", answeredAt: "8:58" },
+        { id: "q4", text: "Which key opens the parts cage?", asker: "chris", time: "9:40", status: "sent" },
+        { id: "q5", text: "Who has the shop truck keys today?", asker: "priya", time: "9:22", status: "sent" },
+        { id: "q6", text: "Is the lift inspection due this month?", asker: "dana", time: "9:02", status: "sent" },
+        { id: "q7", text: "Where did the floor creeper go?", asker: "jordan", time: "9:05", status: "sent" },
+      ],
+      tips: [{ id: "t1", text: "The Bay 2 lift sticks. Press the button twice.", by: "jordan", time: "8:30" }],
+      feed: {
+        jordan: [
+          { id: "f1", kind: "manual", ref: "oil", asked: "how much oil does the tarn take" },
+          { id: "f2", kind: "manual", ref: "tire", asked: "tire pressure for the larch" },
+          { id: "f6", kind: "question", ref: "q7" },
+          { id: "f3", kind: "question", ref: "q1" },
+        ],
+        dana: [
+          { id: "f4", kind: "manual", ref: "coolant", asked: "what coolant does the larch use" },
+          { id: "f5", kind: "question", ref: "q6" },
+        ],
+      },
+      pending: null, // { text } while "checking"
+      listening: false,
+      sheet: null,
+      toast: null,
+      later: [], // approve items the lead set aside
+      focus: null, // a set-aside item brought back to the top of the stack
+      versions: {
+        oil: [
+          { id: "v1", t: 1127, at: "Nov 27, 3:40", by: "dana", summary: "Added a note", notes: [{ id: "n1", text: "Use a new drain plug washer every time.", by: "sam" }] },
+          { id: "v2", t: 1128, at: "Nov 28, 10:15", by: "dana", summary: "Edited a note", notes: [{ id: "n1", text: "Use a new drain plug washer every time. They're in the top drawer of the red cart.", by: "sam" }] },
+          { id: "v3", t: 1130, at: "Yesterday, 4:10", by: "dana", summary: "Added a note", notes: [{ id: "n1", text: "Use a new drain plug washer every time. They're in the top drawer of the red cart.", by: "sam" }, { id: "n2", text: "Hand-tighten the filter, then a quarter turn more.", by: "jordan" }] },
+        ],
+        oillarch: [{ id: "v6", t: 1120, at: "Nov 20, 9:00", by: "dana", summary: "Published the doc", notes: [] }],
+        tires: [
+          { id: "v7", t: 1112, at: "Nov 12, 9:00", by: "dana", summary: "Published the doc", notes: [] },
+          { id: "v8", t: 1129, at: "Nov 29, 1:20", by: "dana", summary: "Added a note", notes: [{ id: "n5", text: "The Larch lug nuts seize in winter. Use the long breaker bar.", by: "sam" }] },
+        ],
+        wipers: [{ id: "v9", t: 1118, at: "Nov 18, 9:00", by: "dana", summary: "Published the doc", notes: [] }],
+        coolant: [{ id: "v10", t: 1122, at: "Nov 22, 9:00", by: "dana", summary: "Published the doc", notes: [] }],
+        battery: [{ id: "v11", t: 1124, at: "Nov 24, 3:15", by: "dana", summary: "Added a note", notes: [{ id: "n6", text: "Old batteries go on the pallet by the back door.", by: "chris" }] }],
+        lift: [{ id: "v4", t: 1125, at: "Nov 25, 2:05", by: "dana", summary: "Added a note", notes: [{ id: "n3", text: "The lift inspection form is in the office binder.", by: "chris" }] }],
+        shop: [{ id: "v5", t: 1126, at: "Nov 26, 11:30", by: "dana", summary: "Added a note", notes: [{ id: "n4", text: "Cardboard goes in the blue bin out back.", by: "priya" }] }],
+      },
+      docsUi: { q: "", vehicle: "All", system: "All", sort: "az" },
+      // Every action, oldest first. Undo adds an entry; it never removes one.
+      activity: [
+        { id: "a1", who: "dana", day: "Yesterday", time: "4:10", kind: "approve", text: "You approved Jordan's answer", sub: "Hand-tighten the filter, then a quarter turn more.", data: { doc: "oil", noteId: "n2" } },
+        { id: "a2", who: "dana", day: "Today", time: "9:02", kind: "ask", text: "You asked the shop", sub: "Is the lift inspection due this month?", data: { qid: "q6" } },
+        { id: "a3", who: "jordan", day: "Today", time: "8:30", kind: "tip", text: "You recorded a tip", sub: "The Bay 2 lift sticks. Press the button twice.", data: { tipId: "t1" } },
+        { id: "a5", who: "jordan", day: "Today", time: "9:05", kind: "ask", text: "You asked the shop", sub: "Where did the floor creeper go?", data: { qid: "q7" } },
+        { id: "a4", who: "jordan", day: "Today", time: "9:12", kind: "ask", text: "You asked the shop", sub: "Where's the spare jack?", data: { qid: "q1" } },
+      ],
+      done: { asked: false, sent: false, approved: false, later: false, instant: false, answered: false, activity: false, history: false },
+    };
+  }
+  state = fresh();
+
+  const me = () => PEOPLE[state.role];
+  const q = (qid) => state.questions.find((x) => x.id === qid);
+  const feedItem = (fid) => state.feed[state.role].find((x) => x.id === fid);
+  const openForMe = () => state.questions.filter((x) => x.status === "sent" && x.asker !== state.role);
+  const allPending = () => [
+    ...state.questions.filter((x) => x.status === "answered").map((x) => ({ type: "answer", id: x.id, q: x })),
+    ...state.tips.map((t) => ({ type: "tip", id: t.id, t })),
+  ];
+  const approveQueue = () => {
+    const list = allPending().filter((x) => !state.later.includes(x.id));
+    const i = list.findIndex((x) => x.id === state.focus);
+    if (i > 0) list.unshift(list.splice(i, 1)[0]);
+    return list;
+  };
+  const laterItems = () => allPending().filter((x) => state.later.includes(x.id));
+  const current = (doc) => state.versions[doc][state.versions[doc].length - 1].notes;
+  const whose = (p) => (p === state.role ? "your own" : PEOPLE[p].name + "'s");
+  function addVersion(doc, summary, notes) {
+    state.versions[doc].push({ id: id(), t: Date.now(), at: "Today, " + now(), by: state.role, summary, notes: notes.map((n) => ({ ...n })) });
+  }
+  function log(kind, text, sub, data) {
+    state.activity.push({ id: id(), who: state.role, day: "Today", time: now(), kind, text, sub, data: data || {} });
+  }
+  // Why an entry can't be undone any more, or null when it can.
+  function undoBlock(e) {
+    const d = e.data;
+    if (e.undone) return "Undone";
+    if (e.kind === "ask") { const x = q(d.qid); return !x ? "Removed" : x.status === "sent" ? null : "Already answered"; }
+    if (e.kind === "tip") return state.tips.some((t) => t.id === d.tipId) ? null : "A lead already checked it";
+    if (e.kind === "answer") { const x = q(d.qid); return x && x.status === "answered" && x.answerer === e.who ? null : "A lead already checked it"; }
+    if (e.kind === "approve") { if (d.qid) { const x = q(d.qid); if (!x || x.status !== "saved") return "Already changed"; } return null; }
+    if (e.kind === "reject") {
+      if (d.qid) { const x = q(d.qid); return x && x.status === "sent" && x.sentBack ? null : "Someone answered again"; }
+      return state.tips.some((t) => t.id === d.tip.id) ? "Already back" : null;
+    }
+    if (e.kind === "later") return state.later.includes(d.item) ? null : "Already checked";
+    if (e.kind === "restore") return null;
+    return "Can't undo";
+  }
+  // Undo works like git revert: it adds the opposite change and a new entry.
+  function undoEntry(e) {
+    const d = e.data;
+    if (e.kind === "ask") {
+      const x = q(d.qid);
+      state.questions = state.questions.filter((o) => o !== x);
+      Object.keys(state.feed).forEach((r) => state.feed[r].forEach((it) => {
+        if (it.kind === "question" && it.ref === d.qid) { it.kind = "miss"; it.text = x.text; it.dismissed = true; delete it.ref; }
+      }));
+    } else if (e.kind === "tip") {
+      state.tips = state.tips.filter((t) => t.id !== d.tipId);
+    } else if (e.kind === "answer") {
+      const x = q(d.qid);
+      x.status = "sent"; x.answer = null; x.answerer = null;
+      state.later = state.later.filter((i) => i !== x.id);
+    } else if (e.kind === "approve") {
+      if (current(d.doc).some((n) => n.id === d.noteId)) addVersion(d.doc, "Removed a note (undo)", current(d.doc).filter((n) => n.id !== d.noteId));
+      if (d.qid) {
+        const x = q(d.qid);
+        x.status = "answered"; x.answer = d.answer; x.answerer = d.answerer; x.checker = null;
+        state.notes = state.notes.filter((n) => n.id !== d.qaNote);
+        (d.cascaded || []).forEach((cid) => { const o = q(cid); if (o) { o.status = "sent"; o.answer = null; o.answerer = null; o.checker = null; } });
+      }
+      if (d.tip) state.tips.push({ ...d.tip });
+    } else if (e.kind === "reject") {
+      if (d.qid) { const x = q(d.qid); x.status = "answered"; x.answer = d.answer; x.answerer = d.answerer; x.answeredAt = d.answeredAt; x.sentBack = false; }
+      else state.tips.push({ ...d.tip });
+    } else if (e.kind === "later") {
+      state.later = state.later.filter((i) => i !== d.item);
+    } else if (e.kind === "restore") {
+      addVersion(d.doc, "Undid a restore", d.prev);
+    }
+    e.undone = true;
+    state.activity.push({ id: id(), who: state.role, day: "Today", time: now(), kind: "undo", text: "You undid: " + e.text.replace(/^You /, ""), sub: e.sub, data: {} });
+    state.done.activity = true;
+  }
+
+  // ---------- helpers ----------
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const sentence = (s) => { const t = s.trim(); const c = t.charAt(0).toUpperCase() + t.slice(1); return /[?.!]$/.test(c) ? c : c + "?"; };
+  const now = () => { const d = new Date(); let h = d.getHours() % 12 || 12; return h + ":" + String(d.getMinutes()).padStart(2, "0"); };
+  const nameOf = (p) => (p === state.role ? "You" : PEOPLE[p].name);
+
+  const ICON = {
+    mic: '<svg width="18" height="22" viewBox="0 0 18 22" fill="none" aria-hidden="true"><rect x="5" y="1" width="8" height="13" rx="4" fill="currentColor"/><path d="M2 10a7 7 0 0 0 14 0M9 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    chat: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+    stack: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="3" width="14" height="16" rx="3" stroke="currentColor" stroke-width="2"/><path d="M9 11l2.2 2.2L15.5 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 22h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    chev: '<svg class="chev" width="10" height="16" viewBox="0 0 10 16" fill="none" aria-hidden="true"><path d="M2 2l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    send: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M3 9h11M10 4l5 5-5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    x: '<svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><path d="M5 5l12 12M17 5L5 17" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+    check: '<svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M5 13.5l5 5L21 7" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    pencil: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 17l1-4 9-9 3 3-9 9-4 1z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+    box: '<svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><rect x="2.5" y="3.5" width="17" height="5" rx="1.5" stroke="currentColor" stroke-width="2"/><path d="M4 8.5v9a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-9M8.5 12.5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    history: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v2.6h2.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 5.2V8l2 1.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    undo: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 3.5l-3 3 3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8H7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    wait: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 2h8M4 14h8M5 2c0 3 6 3 6 6s-6 3-6 6M11 2c0 3-6 3-6 6s6 3 6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    search: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.8" stroke="currentColor" stroke-width="1.8"/><path d="M10.6 10.6L14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    tick: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  };
+  const meter = '<span class="meter" aria-hidden="true">' + [0, 1, 2, 3, 4, 5, 6].map((i) => '<i style="animation-delay:' + (i * 0.09) + 's"></i>').join("") + "</span>";
+
+  // ---------- question status words ----------
+  function stage(x) { return x.status === "sent" ? 1 : x.status === "answered" ? 2 : 4; }
+  // The stage a question is at, in one place so every screen says the same thing.
+  function stageName(x) {
+    if (x.status === "sent") return x.sentBack ? "Waiting for a better answer" : "Waiting for an answer";
+    if (x.status === "answered") return "Waiting for approval";
+    return "Approved";
+  }
+  function statusLine(x) {
+    const dot = x.status === "sent" ? (x.sentBack ? "cau" : "") : x.status === "answered" ? "sig" : "ok";
+    return '<span class="dot ' + dot + '"></span>' + stageName(x);
+  }
+  function bars(x) {
+    const s = stage(x);
+    const names = ["Sent", "Answered", "Approved", "Saved"];
+    return '<div class="bars">' + names.map((n, i) => {
+      const on = i < s;
+      return '<div><i class="' + (on ? "on" : "") + '"></i><span class="' + (i === s - 1 ? "on" : "") + '">' + n + "</span></div>";
+    }).join("") + "</div>";
+  }
+
+  // ---------- rendering ----------
+  const phone = document.getElementById("phone");
+
+  function render() {
+    const role = state.role;
+    document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.role === role)));
+    renderSteps();
+    const tab = state.tab[role];
+    let html = '<div class="phead"><div class="wordmark">ShopTalk</div><div class="right"><button type="button" class="pill" data-act="docs">Docs</button><button type="button" class="avatar' + (me().lead ? " lead" : "") + '" data-act="profile" aria-label="' + me().full + ', your activity">' + me().initials + "</button></div></div>";
+    if (tab === "ask") html += renderAsk();
+    else if (tab === "answer") html += renderAnswer();
+    else html += renderApprove();
+    html += renderTabs();
+    if (state.sheet) html += renderSheet();
+    if (state.toast) html += '<div class="toast" role="status"><span>' + esc(state.toast.text) + "</span>" + (state.toast.undo && undoSnap ? '<button type="button" class="undo" data-act="undo">Undo</button>' : "") + "</div>";
+    phone.innerHTML = html;
+    if (tab === "ask") {
+      const sc = phone.querySelector(".screen");
+      if (sc) sc.scrollTop = sc.scrollHeight;
+    }
+    if (tab === "approve" && !state.sheet) wireSwipe();
+    const focusEl = phone.querySelector("[data-autofocus]");
+    if (focusEl) {
+      focusEl.focus({ preventScroll: true });
+      if (focusEl.tagName === "TEXTAREA") focusEl.setSelectionRange(focusEl.value.length, focusEl.value.length);
+    }
+  }
+
+  function renderTabs() {
+    const role = state.role, tab = state.tab[role];
+    const nOpen = openForMe().length, nApprove = approveQueue().length;
+    let t = '<nav class="tabs" aria-label="Sections">';
+    t += '<button type="button" class="tab' + (tab === "ask" ? " on" : "") + '" data-tab="ask" aria-current="' + (tab === "ask") + '">' + ICON.mic + "Ask</button>";
+    t += '<button type="button" class="tab' + (tab === "answer" ? " on" : "") + '" data-tab="answer" aria-current="' + (tab === "answer") + '">' + ICON.chat + "Answer" + (nOpen ? '<span class="count">' + nOpen + "</span>" : "") + "</button>";
+    if (me().lead) t += '<button type="button" class="tab' + (tab === "approve" ? " on" : "") + '" data-tab="approve" aria-current="' + (tab === "approve") + '">' + ICON.stack + "Approve" + (nApprove ? '<span class="count">' + nApprove + "</span>" : "") + "</button>";
+    return t + "</nav>";
+  }
+
+  function renderAsk() {
+    const items = state.feed[state.role];
+    let h = '<div class="screen"><div class="feed">';
+    items.forEach((it, i) => {
+      const last = i === items.length - 1 && !state.pending;
+      h += last ? expanded(it) : compact(it);
+    });
+    if (state.pending) h += '<div class="thinking"><span>You asked <b>"' + esc(state.pending.text) + '"</b></span><span>Checking the manuals and shop notes…</span></div>';
+    h += "</div></div>";
+    h += renderDock();
+    return h;
+  }
+
+  function compact(it) {
+    if (it.kind === "manual") {
+      const m = MANUAL.find((x) => x.id === it.ref);
+      return '<div class="card"><div class="body"><div class="q">' + esc(sentence(it.asked)) + '</div><div class="status"><span class="dot ok"></span>From the manual</div></div>' + (m.value ? '<div class="val">' + esc(m.value) + " <span>" + esc(m.unit) + "</span></div>" : "") + "</div>";
+    }
+    if (it.kind === "note") {
+      return '<div class="card"><div class="body"><div class="q">' + esc(sentence(it.asked)) + '</div><div class="status"><span class="dot ok"></span>From shop notes</div></div></div>';
+    }
+    if (it.kind === "miss") {
+      return '<div class="card"><div class="body"><div class="q">' + esc(sentence(it.text)) + '</div><div class="status"><span class="dot"></span>Not in the manuals. Not sent.</div></div></div>';
+    }
+    const x = q(it.ref);
+    const fresh = x.status !== "sent" && !x.seenBy;
+    return '<button type="button" class="card" data-act="track" data-q="' + x.id + '"><div class="body"><div class="q">' + esc(x.text) + '</div><div class="status">' + statusLine(x) + "</div></div>" + (fresh ? '<span class="tag">New</span>' : ICON.chev) + "</button>";
+  }
+
+  function expanded(it) {
+    if (it.kind === "manual") {
+      const m = MANUAL.find((x) => x.id === it.ref);
+      let h = '<div class="latest"><p class="asked">You asked <b>"' + esc(it.asked) + '"</b></p><p class="for">For the ' + esc(m.vehicle) + "</p>";
+      h += m.value ? '<div class="hero">' + esc(m.value) + "<span> " + esc(m.unit) + '</span></div><p class="detail">' + esc(m.detail) + "</p>" : '<p class="big">' + esc(m.text) + "</p>";
+      return h + '<button type="button" class="src" data-act="open-doc" data-doc="' + ({ oil: "oil", socket: "oil", tire: "tires", wiper: "wipers", coolant: "coolant" }[m.id] || "") + '">' + esc(m.source) + "</button></div>";
+    }
+    if (it.kind === "note") {
+      const n = state.notes.find((x) => x.id === it.ref);
+      return '<div class="latest"><p class="asked">You asked <b>"' + esc(it.asked) + '"</b></p><p class="big">' + esc(n.answer) + '</p><div class="credit"><span class="dot ok"></span><span>From shop notes. ' + esc(PEOPLE[n.asker].name) + " asked, " + esc(PEOPLE[n.answerer].name) + " answered, " + esc(PEOPLE[n.checker].name) + " checked it.</span></div></div>";
+    }
+    if (it.kind === "miss" && it.dismissed) {
+      return '<div class="latest"><p class="asked">You asked <b>"' + esc(it.text) + '"</b></p><span class="badge">Not in the manuals</span><p class="detail">Not sent. Nobody else saw it.</p><button type="button" class="src" data-act="reopen" data-f="' + it.id + '">Send it to the shop after all</button></div>';
+    }
+    if (it.kind === "miss") {
+      const qText = it.editing
+        ? '<textarea id="miss-text" class="qbig" rows="2" data-f="' + it.id + '" aria-label="Your question" data-autofocus>' + esc(it.text) + "</textarea>"
+        : '<p class="qbig">' + esc(sentence(it.text)) + "</p>";
+      const pen = '<button type="button" class="mini-edit" data-act="edit-q" data-f="' + it.id + '" aria-label="' + (it.editing ? "Done editing" : "Edit your question") + '">' + (it.editing ? ICON.tick : ICON.pencil) + "</button>";
+      return '<div class="latest"><p class="asked">You asked</p><div class="qrow">' + qText + pen + '</div><span class="badge">Not in the manuals</span><div class="choice" style="padding-top:4px"><button type="button" class="btn ghost" data-act="dismiss" data-f="' + it.id + '">Cancel</button><button type="button" class="btn primary" data-act="send" data-f="' + it.id + '"' + (it.text.trim() ? "" : " disabled") + ">Send to the shop</button></div></div>";
+    }
+    const x = q(it.ref);
+    let h = '<button type="button" class="track' + (x.status !== "sent" ? " hot" : "") + '" data-act="track" data-q="' + x.id + '"><div class="top"><div class="q" style="font-size:15px;font-weight:600;line-height:1.35">' + esc(x.text) + "</div>" + (x.status === "sent" ? '<span class="tag" style="background:var(--raised);color:var(--ink)">' : x.status === "saved" ? '<span class="tag" style="background:var(--ok);color:var(--on-ok)">' : '<span class="tag">') + stageName(x) + "</span>" + "</div>" + bars(x);
+    if (x.answer) h += '<div class="reply"><div class="mini">' + PEOPLE[x.answerer].initials + "</div><div><b>" + esc(PEOPLE[x.answerer].name) + " answered</b><p>" + esc(x.answer) + "</p></div></div>";
+    else h += '<p class="detail" style="font-size:13px">' + (x.sentBack ? "A lead sent the last answer back. It's open for a better one." : "Everyone on shift can see it. You'll see the answer here.") + "</p>";
+    return h + "</button>";
+  }
+
+  function renderDock() {
+    const role = state.role;
+    if (state.typeMode[role]) {
+      return '<div class="dock"><form class="typerow" data-form="ask"><input id="ask-input" type="text" autocomplete="off" placeholder="Type your question" aria-label="Question" data-autofocus><button class="send" type="submit" aria-label="Send">' + ICON.send + '</button></form><div class="chips" role="group" aria-label="Examples">' + CHIPS.map((c) => '<button type="button" class="chip" data-chip="' + esc(c) + '">' + esc(c) + "</button>").join("") + '</div><button type="button" class="linkbtn" data-act="talk">Talk instead</button></div>';
+    }
+    const live = state.listening;
+    return '<div class="dock"><button type="button" class="ptt' + (live ? " live" : "") + '" data-hold="ask" aria-label="Hold to ask">' + (live ? meter + "<span>Listening<small>Let go to ask</small></span>" : ICON.mic + "<span>Hold to ask</span>") + '</button><button type="button" class="linkbtn" data-act="type">Type instead</button></div>';
+  }
+
+  function renderAnswer() {
+    const list = openForMe();
+    let h = '<div class="screen"><div class="page"><h2 class="ptitle">Help your shop</h2><p class="pnote">Unanswered questions from your coworkers.</p>';
+    if (!list.length) h += '<div class="empty"><div class="ring">' + ICON.check + "</div><b>Nothing waiting</b>Every open question has an answer. Nice work.</div>";
+    list.forEach((x) => {
+      h += '<div class="ask-card"><div class="meta"><span><b>' + esc(PEOPLE[x.asker].name) + "</b> asked</span><span>" + esc(x.time) + '</span></div><div class="q">' + esc(x.text) + "</div>" + (x.sentBack ? '<p class="status"><span class="dot cau"></span>A lead sent the last answer back</p>' : "") + '<button type="button" class="btn ok" data-act="compose" data-q="' + x.id + '">' + ICON.mic + "Answer</button></div>";
+    });
+    h += '<p class="helped">You\'ve helped ' + state.helped[state.role] + " times this week.</p>";
+    return h + "</div></div>";
+  }
+
+  function renderApprove() {
+    const queue = approveQueue();
+    const nLater = laterItems().length;
+    let h = '<div class="stack-wrap"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 class="ptitle" style="margin:0">Check answers</h2><span style="display:flex;gap:10px;align-items:center"><span class="left">' + (queue.length ? queue.length + " left" : "") + "</span>" + (nLater ? '<button type="button" class="later-chip" data-act="later-list">' + nLater + " for later</button>" : "") + "</span></div>";
+    if (!queue.length) {
+      if (nLater) return h + '<div class="empty" style="flex:1;justify-content:center"><div class="ring" style="background:var(--stash-soft);color:var(--stash)">' + ICON.box + "</div><b>Nothing new right now</b>You set " + nLater + (nLater === 1 ? " answer" : " answers") + ' aside for later.<button type="button" class="btn outline" data-act="later-all" style="margin-top:10px">Check ' + (nLater === 1 ? "it" : "them") + " now</button></div></div>";
+      return h + '<div class="empty" style="flex:1;justify-content:center"><div class="ring">' + ICON.check + "</div><b>All caught up</b>Everything your team answered has been checked.</div></div>";
+    }
+    h += '<div class="stack">';
+    queue.slice(0, 3).reverse().forEach((item, i, arr) => {
+      const pos = arr.length - 1 - i; // 0 = top
+      const cls = pos === 0 ? "top" : pos === 1 ? "behind" : "behind2";
+      h += '<div class="scard ' + cls + '" data-item="' + item.id + '"' + (pos === 0 ? ' id="topcard"' : "") + ">" + cardBody(item) + (pos === 0 ? '<span class="stamp save">Approve</span><span class="stamp back">Reject</span><span class="stamp later">Later</span>' : "") + "</div>";
+    });
+    h += '<button type="button" class="round no side side-l" data-act="reject" aria-label="Reject">' + ICON.x + '<span class="lbl">Reject</span></button><button type="button" class="round yes side side-r" data-act="approve" aria-label="Approve">' + ICON.check + '<span class="lbl">Approve</span></button><button type="button" class="round small later side side-b" data-act="later" aria-label="Save for later">' + ICON.box + '<span class="lbl">Stash</span></button></div></div>';
+    return h;
+  }
+
+  function cardBody(item) {
+    if (item.type === "tip") {
+      const t = item.t;
+      return '<span class="kind tip">Tip to check</span><div class="sq">Tip from ' + esc(PEOPLE[t.by].name) + '</div><div class="ans"><div class="ans-head"><b>' + esc(PEOPLE[t.by].name) + ' said</b><button type="button" class="mini-edit" data-act="edit" aria-label="Edit before approving">' + ICON.pencil + "</button></div><p>" + esc(t.text) + '</p></div><p class="smeta">Recorded at ' + esc(t.time) + ".</p>";
+    }
+    const x = item.q;
+    return '<span class="kind">Answer to check</span><div class="sq">' + esc(x.text) + '</div><div class="ans"><div class="ans-head"><b>' + esc(nameOf(x.answerer)) + ' answered</b><button type="button" class="mini-edit" data-act="edit" aria-label="Edit before approving">' + ICON.pencil + "</button></div><p>" + esc(x.answer) + '</p></div><p class="smeta">Asked by ' + esc(nameOf(x.asker)) + " at " + esc(x.time) + ".</p>";
+  }
+
+  const ACT_ICON = { ask: ["sig", "mic"], tip: ["sig", "pencil"], answer: ["ok", "chat"], approve: ["ok", "check"], reject: ["cau", "x"], later: ["stash", "box"], restore: ["", "history"], undo: ["", "undo"] };
+  const lower1 = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+
+  function renderProfile() {
+    const p = me(), other = state.role === "jordan" ? "dana" : "jordan";
+    let h = '<div class="sheet" role="dialog" aria-label="Your activity"><div class="shead"><button type="button" class="back" data-act="close" data-autofocus>← Back</button><button type="button" class="pill" data-act="switch">Switch to ' + PEOPLE[other].name + '</button></div><div class="sbody">';
+    h += '<div class="prof"><div class="avatar big' + (p.lead ? " lead" : "") + '">' + p.initials + '</div><div class="who"><b>' + esc(p.full) + "</b><span>" + (p.lead ? "Lead" : "Technician") + "</span></div></div>";
+    h += '<h2 class="stitle" style="font-size:22px;margin-top:6px">Your activity</h2><div>';
+    const mine = state.activity.filter((e) => e.who === state.role).slice().reverse();
+    let day = null;
+    mine.forEach((e) => {
+      if (e.day !== day) { day = e.day; h += '<div class="day">' + esc(day) + "</div>"; }
+      const tone = (ACT_ICON[e.kind] || ["", "check"])[0], icon = (ACT_ICON[e.kind] || ["", "check"])[1];
+      let right = "", see = "";
+      if (e.kind !== "undo") {
+        const block = undoBlock(e);
+        const asked = e.kind === "ask" && !e.undone && q(e.data.qid);
+        const waiting = asked && asked.status === "sent";
+        const status = asked ? '<button type="button" class="undo-btn ' + (waiting ? "wait" : "done") + '" data-act="see-status" data-q="' + e.data.qid + '" aria-label="' + (waiting ? "Waiting for an answer" : "Answered") + '. See status">' + (waiting ? ICON.wait : ICON.tick) + "</button>" : "";
+        const undo = e.undone ? '<span class="tag muted">Undone</span>'
+          : !block ? '<button type="button" class="undo-btn" data-act="undo-entry" data-e="' + e.id + '" aria-label="Undo: ' + esc(e.text) + '">' + ICON.undo + "</button>"
+          : asked ? "" : '<span class="nope">' + esc(block) + "</span>";
+        right = '<div class="act-btns">' + status + undo + "</div>";
+      }
+      h += '<div class="act' + (e.undone ? " undone" : "") + '"><div class="ic ' + tone + '">' + ICON[icon] + '</div><div class="tx"><b>' + esc(e.text) + "</b>" + (e.sub ? "<span>" + esc(e.sub) + "</span>" : "") + "<small>" + esc(e.time) + "</small>" + see + "</div>" + right + "</div>";
+    });
+    if (!mine.length) h += '<p class="detail">Nothing yet.</p>';
+    return h + "</div></div></div>";
+  }
+
+  function renderDocs(s) {
+    if (s.type === "docs") {
+      const u = state.docsUi;
+      const opts = (list, cur) => list.map((v) => '<option value="' + esc(v) + '"' + (cur === v ? " selected" : "") + ">" + esc(v === "All" ? "All systems" : v) + "</option>").join("");
+      const vehicles = ["All", ...new Set(Object.values(DOCS).map((d) => d.vehicle))];
+      const systems = ["All", ...[...new Set(Object.values(DOCS).map((d) => d.system))].sort()];
+      let h = '<div class="sheet" role="dialog" aria-label="Docs"><div class="shead"><button type="button" class="back" data-act="close">← Back</button></div><div class="sbody"><h2 class="stitle">Docs</h2><p class="detail" style="font-size:13px">' + esc(SHOP_NAME + "'s official documentation.") + "</p>";
+      h += '<label class="search">' + ICON.search + '<input id="doc-q" type="search" placeholder="Search titles, steps and notes" aria-label="Search docs" autocomplete="off" value="' + esc(u.q) + '"></label>';
+      h += '<div class="chips" role="group" aria-label="Vehicle">' + vehicles.map((v) => '<button type="button" class="chip' + (u.vehicle === v ? " on" : "") + '" data-act="doc-vehicle" data-v="' + esc(v) + '" aria-pressed="' + (u.vehicle === v) + '">' + esc(v === "All" ? "All docs" : v) + "</button>").join("") + "</div>";
+      h += '<div class="doc-tools"><label class="sel">System<select id="doc-system">' + opts(systems, u.system) + '</select></label><label class="sel">Sort<select id="doc-sort">' + [["az", "A to Z"], ["recent", "Recently updated"], ["vehicle", "By vehicle"]].map(([k, t]) => '<option value="' + k + '"' + (u.sort === k ? " selected" : "") + ">" + t + "</option>").join("") + "</select></label></div>";
+      h += '<div id="doc-results" class="doc-results">' + docResults() + "</div>";
+      return h + "</div></div>";
+    }
+    const d = DOCS[s.doc], notes = current(s.doc), vs = state.versions[s.doc], last = vs[vs.length - 1];
+    let h = '<div class="sheet" role="dialog" aria-label="' + esc(d.title) + '"><div class="shead"><button type="button" class="back" data-act="back-docs" data-autofocus>← Docs</button><button type="button" class="hist-btn" data-act="history">' + ICON.history + 'History</button></div><div class="sbody">';
+    h += '<span class="eyebrow" style="color:var(--muted)">' + esc(d.vehicle + ", " + d.system) + '</span><h2 class="stitle">' + esc(d.title) + "</h2>";
+    if (d.steps.length) h += '<div class="manual"><h3>Steps</h3><ol>' + d.steps.map((t) => "<li>" + esc(t) + "</li>").join("") + "</ol></div>";
+    else h += '<p class="detail" style="font-size:13px">' + "There's no manual for this one. It's all shop notes." + "</p>";
+    h += '<div class="manual"><h3>Shop notes</h3>' + (notes.length ? "<ul>" + notes.map((n) => "<li>" + esc(n.text) + "</li>").join("") + "</ul>" : '<p class="detail" style="font-size:13px">No shop notes yet.</p>') + "</div>";
+    return h + "</div></div>";
+  }
+
+  const updated = (at) => { const d = at.split(",")[0]; return d === "Today" || d === "Yesterday" ? d.toLowerCase() : d; };
+  function hl(text, qq) {
+    const i = qq ? text.toLowerCase().indexOf(qq) : -1;
+    if (i < 0) return esc(text);
+    return esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + qq.length)) + "</mark>" + esc(text.slice(i + qq.length));
+  }
+  // The docs list after search, filters and sort. Re-rendered on its own while typing, so the
+  // search box keeps focus.
+  function docResults() {
+    const u = state.docsUi, qq = u.q.trim().toLowerCase();
+    let list = Object.keys(DOCS).map((k) => {
+      const d = DOCS[k], vs = state.versions[k], last = vs[vs.length - 1];
+      let match = null;
+      if (qq) {
+        if ([d.title, d.vehicle, d.system].some((t) => t.toLowerCase().includes(qq))) match = { where: "" };
+        else {
+          const step = d.steps.find((t) => t.toLowerCase().includes(qq));
+          const note = current(k).find((n) => n.text.toLowerCase().includes(qq));
+          if (step) match = { where: "Step", text: step };
+          else if (note) match = { where: "Shop note", text: note.text };
+        }
+      }
+      return { k, d, last, match };
+    });
+    if (qq) list = list.filter((x) => x.match);
+    if (u.vehicle !== "All") list = list.filter((x) => x.d.vehicle === u.vehicle);
+    if (u.system !== "All") list = list.filter((x) => x.d.system === u.system);
+    const az = (a, b) => a.d.title.localeCompare(b.d.title) || a.d.vehicle.localeCompare(b.d.vehicle);
+    list.sort(u.sort === "recent" ? (a, b) => b.last.t - a.last.t : u.sort === "vehicle" ? (a, b) => a.d.vehicle.localeCompare(b.d.vehicle) || az(a, b) : az);
+    const filtered = qq || u.vehicle !== "All" || u.system !== "All";
+    let h = '<div class="doc-count"><span>' + list.length + (list.length === 1 ? " doc" : " docs") + (qq ? ' for "' + esc(u.q.trim()) + '"' : "") + "</span>" + (filtered ? '<button type="button" class="linkbtn" data-act="doc-clear">Clear</button>' : "") + "</div>";
+    if (!list.length) return h + '<div class="empty" style="padding:28px 12px"><b>No docs match</b>Try another word, or clear the filters.</div>';
+    list.forEach((x) => {
+      const hit = x.match && x.match.where ? '<div class="hit"><b>' + x.match.where + ":</b> " + hl(x.match.text, qq) + "</div>" : "";
+      h += '<button type="button" class="card doc-card" data-act="open-doc" data-doc="' + x.k + '"><div class="body"><div class="q">' + hl(x.d.title, qq) + '</div><div class="status">' + hl(x.d.vehicle + ", " + x.d.system, qq) + "</div>" + hit + '<div class="meta-row">Updated ' + esc(updated(x.last.at)) + "</div></div>" + ICON.chev + "</button>";
+    });
+    return h;
+  }
+
+  function diffNotes(prev, cur) {
+    const out = [];
+    cur.forEach((n) => {
+      const p = prev.find((x) => x.id === n.id);
+      out.push(!p ? { kind: "add", n } : p.text !== n.text ? { kind: "edit", n, old: p.text } : { kind: "same", n });
+    });
+    prev.forEach((p) => { if (!cur.some((x) => x.id === p.id)) out.push({ kind: "del", n: p }); });
+    return out;
+  }
+
+  // Version history, after Notion's: a preview of the picked version with its changes marked,
+  // the list of versions (who and when), and Restore, which adds a new version.
+  function renderHistory(s) {
+    const d = DOCS[s.doc], vs = state.versions[s.doc], v = vs[s.sel], lastI = vs.length - 1;
+    const prev = s.sel > 0 ? vs[s.sel - 1].notes : [];
+    const who = (x) => (x.by === state.role ? "You" : PEOPLE[x.by].name);
+    let h = '<div class="sheet" role="dialog" aria-label="Version history"><div class="shead"><button type="button" class="back" data-act="back-doc" data-autofocus>← ' + esc(d.title) + '</button></div><div class="sbody"><h2 class="stitle" style="font-size:22px">Version history</h2>';
+    h += '<div class="preview"><div class="ph"><b>' + esc(s.sel === lastI ? "Current version" : v.at) + "</b><span>" + esc(who(v) + " " + lower1(v.summary) + (s.sel === lastI ? ", " + lower1(v.at) : "")) + "</span></div><h3>Shop notes</h3>";
+    const rows = diffNotes(prev, v.notes);
+    if (!rows.length) h += '<p class="detail" style="font-size:13px">No shop notes in this version.</p>';
+    rows.forEach((r) => {
+      const actor = v.by === state.role ? "you" : PEOPLE[v.by].name;
+      const writer = r.n.by === state.role ? "you" : PEOPLE[r.n.by].name;
+      const by = (t) => '<span class="by">' + esc(t) + "</span>";
+      if (r.kind === "same") h += '<div class="chg"><span class="t">' + esc(r.n.text) + "</span>" + by("Written by " + writer) + "</div>";
+      else if (r.kind === "add") h += '<div class="chg add"><span class="lbl">Added</span><span class="t">' + esc(r.n.text) + "</span>" + by("Added by " + actor + ". Written by " + writer + ".") + "</div>";
+      else if (r.kind === "edit") h += '<div class="chg add"><span class="lbl">Edited</span><span class="t">' + esc(r.n.text) + '</span><span class="was">' + esc(r.old) + "</span>" + by("Edited by " + actor + ". Written by " + writer + ".") + "</div>";
+      else h += '<div class="chg del"><span class="lbl">Removed</span><span class="t">' + esc(r.n.text) + "</span>" + by("Removed by " + actor + ".") + "</div>";
+    });
+    h += '</div><div class="day">' + vs.length + ' versions</div><div class="vlist">';
+    vs.slice().reverse().forEach((x, ri) => {
+      const i = lastI - ri, by = PEOPLE[x.by];
+      h += '<button type="button" class="ver' + (i === s.sel ? " sel" : "") + '" data-act="pick-version" data-i="' + i + '" aria-pressed="' + (i === s.sel) + '"><div class="mini' + (by.lead ? " lead" : "") + '">' + by.initials + '</div><div class="tx"><b>' + esc(x.at) + (i === lastI ? '<span class="tag muted">Current</span>' : "") + "</b><span>" + esc(who(x) + " " + lower1(x.summary)) + "</span></div></button>";
+    });
+    h += "</div></div><div class=\"sfoot\">";
+    if (s.sel === lastI) h += '<p class="sub">This is the current version. Pick an older one to compare or restore it.</p>';
+    else if (!me().lead) h += '<p class="sub">Only a lead can restore a version.</p>';
+    else h += '<button type="button" class="btn primary" data-act="restore">Restore this version</button><p class="sub">Restoring adds a new version. Nothing is lost.</p>';
+    return h + "</div></div>";
+  }
+
+  function renderSheet() {
+    const s = state.sheet;
+    if (s.type === "profile") return renderProfile();
+    if (s.type === "docs" || s.type === "doc") return renderDocs(s);
+    if (s.type === "history") return renderHistory(s);
+    if (s.type === "track") {
+      const x = q(s.q);
+      const st = stage(x);
+      const rows = [
+        { t: "You asked", d: x.time + ". The manuals didn't say, so ShopTalk didn't guess." },
+        { t: "Sent to the shop", d: x.sentBack ? "A lead sent one answer back, so it's open again." : "Everyone on shift can see it." },
+        { t: x.answerer ? esc(nameOf(x.answerer)) + " answered" : "Someone answers", d: x.answer ? (x.answeredAt || "") : "Waiting.", quote: x.answer },
+        { t: "Approved by a lead", d: x.checker ? esc(PEOPLE[x.checker].name) + " approved it." : x.answer ? "Waiting for approval." : "A lead makes sure the answer is right." },
+        { t: "Saved for everyone", d: x.status === "saved" ? "Anyone who asks now gets it right away." : "Then anyone who asks gets it right away." },
+      ];
+      const doneCount = st === 1 ? 2 : st === 2 ? 3 : 5;
+      let h = '<div class="sheet" role="dialog" aria-label="Question tracker"><div class="shead"><button type="button" class="back" data-act="' + (s.from === "profile" ? "back-profile" : "close") + '" data-autofocus>← ' + (s.from === "profile" ? "Your activity" : "Back") + '</button></div><div class="sbody"><h2 class="stitle">' + esc(x.text) + '</h2><div class="timeline">';
+      rows.forEach((r, i) => {
+        const cls = i < doneCount ? (i === doneCount - 1 && st < 4 ? "now" : "done") : "";
+        h += '<div class="tl ' + cls + '"><div class="rail"><div class="mark">' + (cls === "done" ? ICON.tick : "") + "</div>" + (i < rows.length - 1 ? '<div class="line"></div>' : "") + '</div><div class="txt"><b>' + r.t + "</b><span>" + esc(r.d) + "</span>" + (r.quote ? '<div class="quote">' + esc(r.quote) + "</div>" : "") + "</div></div>";
+      });
+      return h + '</div></div><div class="sfoot"><button type="button" class="btn primary" data-act="' + (s.from === "profile" ? "back-profile" : "close") + '">Done</button></div></div>';
+    }
+    if (s.type === "later") {
+      let h = '<div class="sheet" role="dialog" aria-label="Saved for later"><div class="shead"><button type="button" class="back" data-act="close" data-autofocus>← Back</button></div><div class="sbody"><span class="eyebrow" style="color:var(--muted)">Set aside</span><h2 class="stitle">Saved for later</h2><p class="detail" style="font-size:13px">These wait here until you\'re ready. They aren\'t saved for everyone until you check them.</p>';
+      laterItems().forEach((item) => {
+        const title = item.type === "tip" ? "Tip from " + PEOPLE[item.t.by].name : item.q.text;
+        const sub = item.type === "tip" ? item.t.text : nameOf(item.q.answerer) + " answered: " + item.q.answer;
+        h += '<div class="later-item"><div class="q">' + esc(title) + "</div><p>" + esc(sub) + '</p><button type="button" class="btn outline" data-act="later-review" data-item="' + item.id + '">Check it now</button></div>';
+      });
+      return h + "</div></div>";
+    }
+    if (s.type === "compose") {
+      const x = q(s.q);
+      return '<div class="sheet" role="dialog" aria-label="Answer a question"><div class="shead"><button type="button" class="back" data-act="close">Cancel</button></div><div class="sbody"><span class="eyebrow">Answering ' + esc(PEOPLE[x.asker].name) + '</span><h2 class="stitle">' + esc(x.text) + '</h2><button type="button" class="rec' + (state.listening ? " live" : "") + '" data-hold="answer">' + (state.listening ? meter + "Listening. Let go when done." : ICON.mic + "Hold to say your answer") + '</button><textarea id="answer-text" placeholder="Or type your answer" aria-label="Your answer">' + esc(s.draft || "") + '</textarea><p class="detail" style="font-size:13px">' + esc(PEOPLE[x.asker].name) + " sees it right away. A lead checks it before it's saved for everyone.</p></div><div class=\"sfoot\"><button type=\"button\" class=\"btn ok\" data-act=\"submit-answer\"" + (s.draft && s.draft.trim() ? "" : " disabled") + ">Send answer</button></div></div>";
+    }
+    // edit
+    const item = allPending().find((x) => x.id === s.item);
+    const text = item.type === "tip" ? item.t.text : item.q.answer;
+    const title = item.type === "tip" ? "Tip from " + PEOPLE[item.t.by].name : item.q.text;
+    return '<div class="sheet" role="dialog" aria-label="Edit before saving"><div class="shead"><button type="button" class="back" data-act="close">Cancel</button></div><div class="sbody"><span class="eyebrow" style="color:var(--signal)">Improve before saving</span><h2 class="stitle">' + esc(title) + '</h2><textarea id="edit-text" aria-label="Answer to save" style="border-color:var(--signal)" data-autofocus>' + esc(s.draft != null ? s.draft : text) + '</textarea><p class="detail" style="font-size:13px">Add what\'s missing or fix what\'s wrong. Your edit is saved with credit to both of you.</p></div><div class="sfoot"><button type="button" class="btn primary" data-act="save-edit">Save to shop notes</button></div></div>';
+  }
+
+  // ---------- try-it steps ----------
+  const STEPS = [
+    { key: "asked", html: "As <b>Jordan</b>, hold <b>Hold to ask</b>. The manual answers right away." },
+    { key: "sent", html: "Ask again until it hears <b>\"used oil filters\"</b>. It isn't in the manuals. Tap the <b>pencil</b> to fix the wording, then <b>Send to the shop</b>, or <b>Cancel</b> to keep it to yourself." },
+    { key: "later", html: "Switch to <b>Dana</b> and open <b>Approve</b>. Swipe a card <b>down</b> (or tap the box) to save it for later, then bring it back from <b>for later</b>." },
+    { key: "approved", html: "Swipe right on Priya's answer about oil filters to approve it. Swiped the wrong way? Tap <b>Undo</b>." },
+    { key: "instant", html: "Back as <b>Jordan</b>, ask about oil filters again. It's answered instantly now, and your waiting question is marked saved." },
+    { key: "answered", html: "Either person: answer a coworker in the <b>Answer</b> tab." },
+    { key: "activity", html: "Tap your <b>avatar</b> to see your activity. Undo anything that hasn't moved on yet, or tap the <b>tick</b> on a question you asked to see its status." },
+    { key: "history", html: "As <b>Dana</b>, open <b>Docs</b>, search <b>oil</b>, open <b>Oil change</b> for the Tarn sedan, then <b>History</b>. See who added or changed each note, then restore an older version." },
+  ];
+  function renderSteps() {
+    document.getElementById("steps").innerHTML = STEPS.map((s, i) => '<li class="' + (state.done[s.key] ? "done" : "") + '"><span class="n">' + (state.done[s.key] ? ICON.tick : i + 1) + "</span><span>" + s.html + "</span></li>").join("");
+  }
+
+  // ---------- actions ----------
+  let toastTimer;
+  let undoSnap = null; // the state just before the last undoable action
+  function snapshot() { undoSnap = JSON.stringify({ ...state, toast: null, sheet: null }); }
+  function toast(msg, undoable) {
+    state.toast = { text: msg, undo: !!undoable };
+    if (!undoable) undoSnap = null;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { state.toast = null; undoSnap = null; render(); }, undoable ? 5000 : 2600);
+  }
+
+  function ask(text) {
+    const t = text.trim();
+    if (!t || state.pending) return;
+    const role = state.role;
+    state.pending = { text: t };
+    render();
+    setTimeout(() => {
+      state.pending = null;
+      const feed = state.feed[role];
+      const m = manualMatch(t);
+      const n = m ? null : noteMatch(t);
+      if (m) feed.push({ id: id(), kind: "manual", ref: m.id, asked: t });
+      else if (n) { feed.push({ id: id(), kind: "note", ref: n.id, asked: t }); if (role === "jordan") state.done.instant = true; }
+      else feed.push({ id: id(), kind: "miss", text: t });
+      if (m) state.done.asked = true;
+      if (state.role === role) render();
+    }, 750);
+  }
+
+  function sendMiss(fid, edited) {
+    const feed = state.feed[state.role];
+    const it = feed.find((x) => x.id === fid);
+    if (!it) return;
+    snapshot();
+    it.editing = false;
+    const nq = { id: id(), text: sentence(edited || it.text), asker: state.role, time: now(), status: "sent" };
+    state.questions.push(nq);
+    log("ask", "You asked the shop", nq.text, { qid: nq.id });
+    it.kind = "question"; it.ref = nq.id; delete it.text;
+    state.done.sent = true;
+    toast("Sent to the shop.", true);
+    render();
+  }
+
+  function saveNote(x, text, checker) {
+    const note = { id: id(), question: x.text, answer: text, asker: x.asker, answerer: x.answerer, checker };
+    state.notes.push(note);
+    x.status = "saved"; x.answer = text; x.checker = checker; x.seenBy = false;
+    // Any open question that asks the same thing is answered by the saved note too.
+    const cascaded = [];
+    state.questions.forEach((o) => {
+      if (o !== x && (o.status === "sent") && noteMatchOne(note, o.text)) {
+        o.status = "saved"; o.answer = text; o.answerer = x.answerer; o.checker = checker; o.answeredAt = now(); o.seenBy = false;
+        cascaded.push(o.id);
+      }
+    });
+    return { note, cascaded };
+  }
+  function noteMatchOne(note, text) {
+    const set = new Set(words(text));
+    const nw = [...new Set(words(note.question))];
+    return nw.length && nw.filter((w) => set.has(w)).length >= Math.min(2, nw.length);
+  }
+
+  function decide(itemId, verdict, editedText) {
+    const item = allPending().find((x) => x.id === itemId);
+    if (!item) return;
+    snapshot();
+    state.later = state.later.filter((x) => x !== itemId);
+    if (state.focus === itemId) state.focus = null;
+    if (item.type === "tip") {
+      const t = item.t;
+      state.tips = state.tips.filter((x) => x.id !== t.id);
+      if (verdict === "reject") {
+        log("reject", "You rejected " + whose(t.by) + " tip", t.text, { tip: { ...t } });
+        toast("Tip rejected.", true);
+      } else {
+        const text = editedText || t.text, doc = docFor(t.text), noteId = id();
+        addVersion(doc, editedText ? "Added an edited note" : "Added a note", [...current(doc), { id: noteId, text, by: t.by }]);
+        log("approve", "You approved " + whose(t.by) + " tip", text, { tip: { ...t }, doc, noteId });
+        toast("Tip approved. It's in Docs under " + DOCS[doc].title + ".", true);
+      }
+    } else {
+      const x = item.q;
+      const before = { qid: x.id, answer: x.answer, answerer: x.answerer, answeredAt: x.answeredAt };
+      if (verdict === "reject") {
+        x.status = "sent"; x.sentBack = true; x.answer = null; x.answerer = null;
+        log("reject", "You rejected " + whose(before.answerer) + " answer", x.text, before);
+        toast("Rejected. It's open for a better answer.", true);
+      } else {
+        const text = editedText || x.answer, doc = docFor(x.text), noteId = id();
+        const saved = saveNote(x, text, state.role);
+        addVersion(doc, editedText ? "Added an edited note" : "Added a note", [...current(doc), { id: noteId, text, by: before.answerer }]);
+        log("approve", "You approved " + whose(before.answerer) + " answer", x.text, { ...before, doc, noteId, qaNote: saved.note.id, cascaded: saved.cascaded });
+        if (/filter/i.test(x.text)) state.done.approved = true;
+        toast(editedText ? "Approved with your edit." : "Approved. Anyone who asks gets it now.", true);
+      }
+    }
+    state.sheet = null;
+    render();
+  }
+
+  function flyOut(dir, then) {
+    const card = document.getElementById("topcard");
+    if (!card) return then();
+    card.style.transition = "transform .28s ease-in, opacity .28s ease-in";
+    card.style.transform = dir ? "translateX(" + (dir * 520) + "px) rotate(" + (dir * 24) + "deg)" : "translateY(420px) scale(.9)";
+    card.style.opacity = "0";
+    setTimeout(then, 260);
+  }
+
+  function wireSwipe() {
+    const card = document.getElementById("topcard");
+    if (!card) return;
+    const save = card.querySelector(".stamp.save"), back = card.querySelector(".stamp.back"), later = card.querySelector(".stamp.later");
+    const T = 110;
+    const sides = Array.from(document.querySelectorAll(".stack .side"));
+    const dimSides = (v) => sides.forEach((b) => { b.style.opacity = v; });
+    let x0 = null, y0 = 0, dx = 0, dy = 0, pid = null;
+    const clamp = (v) => String(Math.max(0, Math.min(1, v)));
+    card.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target.closest("button")) return;
+      x0 = e.clientX; y0 = e.clientY; dx = 0; dy = 0; pid = e.pointerId;
+      card.setPointerCapture(pid);
+      card.classList.add("dragging");
+      card.style.transition = "none";
+    });
+    card.addEventListener("pointermove", (e) => {
+      if (x0 === null || e.pointerId !== pid) return;
+      dx = e.clientX - x0;
+      dy = Math.max(0, e.clientY - y0);
+      card.style.transform = "translate(" + dx + "px," + dy + "px) rotate(" + (dx / 18) + "deg)";
+      const down = dy > Math.abs(dx);
+      save.style.opacity = down ? "0" : clamp(dx / T);
+      back.style.opacity = down ? "0" : clamp(-dx / T);
+      later.style.opacity = down ? clamp(dy / T) : "0";
+      dimSides(String(Math.max(0, 1 - Math.max(Math.abs(dx), dy) / 70))); // buttons fade away as the card moves off them
+    });
+    const end = () => {
+      if (x0 === null) return;
+      x0 = null;
+      card.classList.remove("dragging");
+      const itemId = card.dataset.item;
+      if (dy > T && dy > Math.abs(dx)) flyOut(0, () => stash(itemId));
+      else if (dx > T) flyOut(1, () => decide(itemId, "approve"));
+      else if (dx < -T) flyOut(-1, () => decide(itemId, "reject"));
+      else {
+        card.style.transition = "transform .25s ease-out";
+        card.style.transform = "";
+        save.style.opacity = "0"; back.style.opacity = "0"; later.style.opacity = "0";
+        dimSides("");
+      }
+    };
+    card.addEventListener("pointerup", end);
+    card.addEventListener("pointercancel", end);
+  }
+
+  function stash(itemId) {
+    snapshot();
+    const item = allPending().find((x) => x.id === itemId);
+    if (item) log("later", "You saved an answer for later", item.type === "tip" ? item.t.text : item.q.text, { item: itemId });
+    if (!state.later.includes(itemId)) state.later.push(itemId);
+    if (state.focus === itemId) state.focus = null;
+    state.done.later = true;
+    toast("Saved for later.", true);
+    render();
+  }
+
+  // Hold to talk (simulated)
+  let holdKind = null;
+  function holdStart(kind) {
+    if (state.pending) return;
+    holdKind = kind;
+    state.listening = true;
+    if (kind === "answer") { const ta = document.getElementById("answer-text"); if (ta) state.sheet.draft = ta.value; }
+    render();
+  }
+  function holdEnd() {
+    if (!state.listening) return;
+    state.listening = false;
+    const kind = holdKind; holdKind = null;
+    if (kind === "ask") {
+      const list = SPOKEN[state.role];
+      const text = list[state.spokenIndex[state.role] % list.length];
+      state.spokenIndex[state.role]++;
+      ask(text);
+    } else if (kind === "answer" && state.sheet) {
+      const x = q(state.sheet.q);
+      const hit = SPOKEN_ANSWERS.find((a) => a.keys.every((k) => words(x.text).includes(k)));
+      state.sheet.draft = hit ? hit.text : "Check with the front desk. They keep a list.";
+      render();
+    }
+  }
+
+  phone.addEventListener("pointerdown", (e) => {
+    const h = e.target.closest("[data-hold]");
+    if (!h || e.button !== 0) return;
+    e.preventDefault();
+    holdStart(h.dataset.hold);
+  });
+  window.addEventListener("pointerup", holdEnd);
+  window.addEventListener("pointercancel", holdEnd);
+  phone.addEventListener("keydown", (e) => {
+    if (e.target.id === "miss-text" && e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      const it = feedItem(e.target.dataset.f);
+      if (it) { if (!it.text.trim()) it.text = it.orig; it.editing = false; render(); }
+      return;
+    }
+    const h = e.target.closest("[data-hold]");
+    if (h && (e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); holdStart(h.dataset.hold); requestAnimationFrame(() => { const nb = phone.querySelector("[data-hold]"); if (nb) nb.focus(); }); }
+  });
+  phone.addEventListener("keyup", (e) => {
+    if (e.key === " " || e.key === "Enter") { if (state.listening) { e.preventDefault(); holdEnd(); } }
+  });
+
+  phone.addEventListener("input", (e) => {
+    if (e.target.id === "answer-text" && state.sheet) {
+      state.sheet.draft = e.target.value;
+      const b = phone.querySelector('[data-act="submit-answer"]');
+      if (b) b.disabled = !e.target.value.trim();
+    }
+    if (e.target.id === "edit-text" && state.sheet) state.sheet.draft = e.target.value;
+    if (e.target.id === "doc-q") {
+      state.docsUi.q = e.target.value;
+      const r = document.getElementById("doc-results");
+      if (r) r.innerHTML = docResults();
+    }
+    if (e.target.id === "miss-text") {
+      const it = feedItem(e.target.dataset.f);
+      if (it) it.text = e.target.value;
+      const b = phone.querySelector('[data-act="send"]');
+      if (b) b.disabled = !e.target.value.trim();
+    }
+  });
+
+  phone.addEventListener("change", (e) => {
+    if (e.target.id === "doc-sort" || e.target.id === "doc-system") {
+      state.docsUi[e.target.id === "doc-sort" ? "sort" : "system"] = e.target.value;
+      const r = document.getElementById("doc-results");
+      if (r) r.innerHTML = docResults();
+    }
+  });
+
+  phone.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const input = document.getElementById("ask-input");
+    if (input && input.value.trim()) ask(input.value);
+  });
+
+  phone.addEventListener("click", (e) => {
+    const tabBtn = e.target.closest("[data-tab]");
+    if (tabBtn) { state.tab[state.role] = tabBtn.dataset.tab; state.sheet = null; render(); return; }
+    const chip = e.target.closest("[data-chip]");
+    if (chip) { ask(chip.dataset.chip); return; }
+    const a = e.target.closest("[data-act]");
+    if (!a) return;
+    const act = a.dataset.act;
+    if (act === "type") { state.typeMode[state.role] = true; render(); }
+    else if (act === "talk") { state.typeMode[state.role] = false; render(); }
+    else if (act === "dismiss" || act === "reopen") {
+      const it = state.feed[state.role].find((x) => x.id === a.dataset.f);
+      if (it) it.dismissed = act === "dismiss";
+      render();
+    }
+    else if (act === "edit-q") {
+      const it = feedItem(a.dataset.f);
+      if (it) {
+        if (!it.editing) it.orig = it.text;
+        else if (!it.text.trim()) it.text = it.orig;
+        it.editing = !it.editing;
+        render();
+      }
+    }
+    else if (act === "send") {
+      const it = feedItem(a.dataset.f);
+      if (it && it.text.trim()) sendMiss(it.id);
+    }
+    else if (act === "undo") {
+      if (undoSnap) { state = JSON.parse(undoSnap); undoSnap = null; clearTimeout(toastTimer); render(); }
+    }
+    else if (act === "later") {
+      const card = document.getElementById("topcard");
+      if (!card) return;
+      const itemId = card.dataset.item;
+      flyOut(0, () => stash(itemId));
+    }
+    else if (act === "later-list") { state.sheet = { type: "later" }; render(); }
+    else if (act === "later-review") { state.later = state.later.filter((x) => x !== a.dataset.item); state.focus = a.dataset.item; state.sheet = null; render(); }
+    else if (act === "later-all") { state.later = []; render(); }
+    else if (act === "track") { const x = q(a.dataset.q); x.seenBy = true; state.sheet = { type: "track", q: x.id }; render(); }
+    else if (act === "close") { state.sheet = null; render(); }
+    else if (act === "compose") { state.sheet = { type: "compose", q: a.dataset.q, draft: "" }; render(); }
+    else if (act === "submit-answer") {
+      const x = q(state.sheet.q);
+      const text = (state.sheet.draft || "").trim();
+      if (!text) return;
+      x.status = "answered"; x.answer = text; x.answerer = state.role; x.answeredAt = now(); x.sentBack = false; x.seenBy = false;
+      log("answer", "You answered " + PEOPLE[x.asker].name + "'s question", x.text, { qid: x.id });
+      state.helped[state.role]++;
+      state.done.answered = true;
+      state.sheet = null;
+      toast("Sent to " + PEOPLE[x.asker].name + ". Waiting for approval.");
+      render();
+    }
+    else if (act === "approve" || act === "reject") {
+      const card = document.getElementById("topcard");
+      if (!card) return;
+      flyOut(act === "approve" ? 1 : -1, () => decide(card.dataset.item, act));
+    }
+    else if (act === "edit") { const card = document.getElementById("topcard"); if (card) { state.sheet = { type: "edit", item: card.dataset.item, draft: null }; render(); } }
+    else if (act === "save-edit") {
+      const ta = document.getElementById("edit-text");
+      const itemId = state.sheet.item;
+      decide(itemId, "approve", ta ? ta.value.trim() : null);
+    }
+    else if (act === "switch") setRole(state.role === "jordan" ? "dana" : "jordan");
+    else if (act === "profile" || act === "back-profile") { state.sheet = { type: "profile" }; render(); }
+    else if (act === "see-status") {
+      const x = q(a.dataset.q);
+      if (x) { x.seenBy = true; state.sheet = { type: "track", q: x.id, from: "profile" }; render(); }
+    }
+    else if (act === "undo-entry") {
+      const e = state.activity.find((x) => x.id === a.dataset.e);
+      if (e && !undoBlock(e)) { snapshot(); undoEntry(e); toast("Undone.", true); render(); }
+    }
+    else if (act === "docs") { state.sheet = { type: "docs" }; render(); }
+    else if (act === "doc-vehicle") { state.docsUi.vehicle = a.dataset.v; render(); }
+    else if (act === "doc-clear") { state.docsUi = { ...state.docsUi, q: "", vehicle: "All", system: "All" }; render(); }
+    else if (act === "open-doc") {
+      if (!a.dataset.doc) { toast("That manual isn't in this prototype's Docs."); render(); }
+      else { state.sheet = { type: "doc", doc: a.dataset.doc }; render(); }
+    }
+    else if (act === "back-docs") { state.sheet = { type: "docs" }; render(); }
+    else if (act === "back-doc") { state.sheet = { type: "doc", doc: state.sheet.doc }; render(); }
+    else if (act === "history") { const d = state.sheet.doc; state.sheet = { type: "history", doc: d, sel: state.versions[d].length - 1 }; render(); }
+    else if (act === "pick-version") { state.sheet.sel = Number(a.dataset.i); render(); }
+    else if (act === "restore") {
+      const doc = state.sheet.doc, sel = state.sheet.sel, vs = state.versions[doc];
+      if (!me().lead || sel === vs.length - 1) return;
+      const v = vs[sel];
+      snapshot();
+      const prev = current(doc).map((n) => ({ ...n }));
+      addVersion(doc, "Restored the version from " + v.at, v.notes);
+      log("restore", "You restored an older version of " + DOCS[doc].title, "The version from " + v.at, { doc, prev });
+      state.done.history = true;
+      state.sheet = { type: "doc", doc };
+      toast("Restored. The newer version is still in History.", true);
+      render();
+    }
+  });
+
+  function setRole(r) {
+    state.role = r; state.sheet = null; state.listening = false; state.pending = null;
+    state.toast = null; undoSnap = null; clearTimeout(toastTimer);
+    render();
+  }
+  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => setRole(b.dataset.role)));
+  document.getElementById("reset").addEventListener("click", () => { state = fresh(); render(); });
+  if (window.matchMedia("(max-width: 760px)").matches) document.getElementById("try").open = false;
+
+  render();
+})();
+</script>

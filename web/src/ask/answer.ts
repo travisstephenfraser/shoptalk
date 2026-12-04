@@ -62,9 +62,9 @@ export function documentTitle(s: Source): string {
 export const sourcePath = (s: Source) => `${documentTitle(s)} › ${s.section}`;
 
 export const BOARD_LINES: Record<BoardPointer["status"], string> = {
-  open: "On the board · no answer yet",
-  answered: "On the board · answered, not approved",
-  approved: "On the board · a lead approved an answer",
+  open: "On the board, no answer yet",
+  answered: "On the board, answered but not approved",
+  approved: "On the board, a lead approved an answer",
 };
 
 const isAll = (vehicle: string) => vehicle.toLowerCase() === "all vehicles";

@@ -52,12 +52,18 @@ const KEYS: Record<string, string[]> = {
   post: ["id", "kind", "author", "question", "severity", "severity_classified", "vehicle", "job",
     "system", "created_at", "answer_count", "latest_answer_at", "latest_reply_at", "approved", "status"],
   posts: ["posts"],
-  answer: ["id", "post_id", "author", "text", "votes", "approved", "created_at"],
+  answer: ["id", "post_id", "author", "text", "votes", "approved", "created_at", "edited_by", "edited_at"],
   vote: ["answer_id", "votes"],
   approve: ["post_id", "answer_id", "approver", "approved_at"],
   roster: ["roster"],
-  note: ["note_id", "post_id", "answer_id", "target_doc", "text", "author", "approver", "publisher", "published_at", "simulated"],
+  note: ["note_id", "post_id", "answer_id", "target_doc", "text", "author", "approver", "publisher", "published_at", "edited_by", "simulated"],
   "note-removed": ["note_id", "removed"],
+  reject: ["post_id", "answer_id", "rejected_at"],
+  activity: ["entries"],
+  undo: ["id", "kind", "created_at", "post_id", "answer_id", "note_id", "doc", "question", "status", "text",
+    "edited", "undone", "undo_of", "undoable", "blocked"],
+  "doc-history": ["doc", "versions"],
+  restore: ["id", "doc", "created_at", "actor", "change", "restored_from", "notes"],
   error: ["error"],
 };
 
@@ -80,6 +86,15 @@ describe("fixtures match types.ts", () => {
     }
     expect(Object.keys(fx<object>("tip")).sort()).toEqual([...KEYS.post].sort());
     expect(fx<{ kind: string }>("tip").kind).toBe("tip");
+  });
+  it("activity entries and doc versions carry their keys", () => {
+    for (const e of fx<{ entries: object[] }>("activity").entries) {
+      expect(Object.keys(e).sort()).toEqual([...KEYS.undo].sort());
+    }
+    for (const v of fx<{ versions: { notes: object[] }[] }>("doc-history").versions) {
+      expect(Object.keys(v).sort()).toEqual([...KEYS.restore].sort());
+      for (const n of v.notes) expect(Object.keys(n).sort()).toEqual([...KEYS.note].sort());
+    }
   });
   it("thread is a post plus answers, approval and its notes", () => {
     const t = fx<Thread>("thread");
@@ -274,9 +289,31 @@ describe("routes", () => {
       "GET /api/roster",
     ]);
     expect(JSON.parse(String(call(fetchImpl, 2).init.body))).toEqual({ text: "reply" });
+    expect(call(fetchImpl, 4).init.body).toBeUndefined();
     expect(JSON.parse(String(call(fetchImpl, 5).init.body))).toEqual({
       target_doc: "d",
       confirmed_scope: { vehicle: "v", system: "s" },
     });
+  });
+
+  it("reject, edit on approve, activity, undo, history and restore use their paths", async () => {
+    const { api, fetchImpl } = setup({});
+    await api.approve(9, "Edited text");
+    await api.reject(9);
+    await api.activity();
+    await api.undo(12);
+    await api.docHistory("oil change");
+    await api.restore("oil change", 3);
+    const seen = fetchImpl.mock.calls.map((c) => `${(c[1] as RequestInit).method ?? "GET"} ${c[0]}`);
+    expect(seen).toEqual([
+      "POST /api/board/answers/9/approve",
+      "POST /api/board/answers/9/reject",
+      "GET /api/activity",
+      "POST /api/activity/12/undo",
+      "GET /api/docs/oil%20change/history",
+      "POST /api/docs/oil%20change/restore",
+    ]);
+    expect(JSON.parse(String(call(fetchImpl, 0).init.body))).toEqual({ text: "Edited text" });
+    expect(JSON.parse(String(call(fetchImpl, 5).init.body))).toEqual({ version_id: 3 });
   });
 });
