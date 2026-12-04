@@ -92,12 +92,17 @@ ADDED_COLUMNS = (
     ("answers", "rejected_at", "text"),
     ("answers", "rejected_by_id", "text"),
     ("answers", "rejected_by_name", "text"),
+    ("answers", "edited_by_id", "text"),
+    ("answers", "edited_by_name", "text"),
+    ("answers", "edited_at", "text"),
+    ("notes", "edited_by_id", "text"),
+    ("notes", "edited_by_name", "text"),
 )
 # An answer that counts: not withdrawn by its author and not rejected by a lead.
 ACTIVE = "withdrawn_at is null and rejected_at is null"
 NOTE_COLUMNS = ("note_id", "post_id", "answer_id", "target_doc", "text", "author_id",
                 "author_name", "approver_id", "approver_name", "approved_at", "publisher_id",
-                "publisher_name", "published_at")
+                "publisher_name", "published_at", "edited_by_id", "edited_by_name")
 # Why an activity entry can no longer be undone.
 BLOCKED = ("undone", "undo", "answered", "approved", "rejected", "changed")
 
@@ -136,6 +141,15 @@ def _groups(question):
 def status_of(answer_count, approved):
     """The one place a post's status is decided."""
     return "approved" if approved else ("answered" if answer_count else "open")
+
+
+def _edited_by(r):
+    """Who edited the text as they approved it, or None. Rows and snapshots saved before the
+    marker existed have no such keys."""
+    keys = r.keys()
+    if "edited_by_id" not in keys or r["edited_by_id"] is None:
+        return None
+    return {"id": r["edited_by_id"], "name": r["edited_by_name"]}
 
 
 def _person(emp):
@@ -327,6 +341,8 @@ class SqliteBoardStore:
                 "votes": r["votes"],
                 "approved": r["id"] == approved_id,
                 "created_at": r["created_at"],
+                "edited_by": _edited_by(r),
+                "edited_at": r["edited_at"],
             }
             for r in rows
         ]
@@ -386,9 +402,13 @@ class SqliteBoardStore:
                 "select * from approvals where post_id = ?", (ans["post_id"],)
             ).fetchone()
             edited = text is not None and text != ans["text"]
-            if edited:
-                conn.execute("update answers set text = ? where id = ?", (text, answer_id))
             at = _now()
+            if edited:
+                conn.execute(
+                    "update answers set text = ?, edited_by_id = ?, edited_by_name = ?,"
+                    " edited_at = ? where id = ?",
+                    (text, lead.id, lead.name, at, answer_id),
+                )
             conn.execute(
                 "insert or replace into approvals (post_id, answer_id, lead_id, lead_name,"
                 " approved_at) values (?,?,?,?,?)",
@@ -397,6 +417,9 @@ class SqliteBoardStore:
             self._log(conn, lead, "approve", post_id=ans["post_id"], answer_id=answer_id,
                       detail={"approved_at": at, "edited": edited,
                               "original_text": ans["text"] if edited else None,
+                              "original_edit": ({k: ans[k] for k in
+                                                 ("edited_by_id", "edited_by_name", "edited_at")}
+                                                if edited else None),
                               "prev": dict(prev) if prev else None})
             return {"post_id": ans["post_id"], "answer_id": answer_id,
                     "approver": _person(lead), "approved_at": at}
@@ -476,10 +499,11 @@ class SqliteBoardStore:
             cur = conn.execute(
                 "insert into notes (post_id, answer_id, target_doc, text, author_id, author_name,"
                 " approver_id, approver_name, approved_at, publisher_id, publisher_name,"
-                " published_at) values (?,?,?,?,?,?,?,?,?,?,?,?)",
+                " published_at, edited_by_id, edited_by_name)"
+                " values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (post["id"], answer_id, target_doc, ans["text"], ans["author_id"],
                  ans["author_name"], appr["lead_id"], appr["lead_name"], appr["approved_at"],
-                 lead.id, lead.name, at),
+                 lead.id, lead.name, at, ans["edited_by_id"], ans["edited_by_name"]),
             )
             self._snapshot(conn, target_doc, lead, "note_added")
             self._log(conn, lead, "note_added", post_id=post["id"], answer_id=answer_id,
@@ -494,6 +518,7 @@ class SqliteBoardStore:
                 "approver": {"id": appr["lead_id"], "name": appr["lead_name"]},
                 "publisher": _person(lead),
                 "published_at": at,
+                "edited_by": _edited_by(ans),
                 "simulated": True,
             }
 
@@ -528,6 +553,7 @@ class SqliteBoardStore:
             "approver": {"id": r["approver_id"], "name": r["approver_name"]},
             "publisher": {"id": r["publisher_id"], "name": r["publisher_name"]},
             "published_at": r["published_at"],
+            "edited_by": _edited_by(r),
             "simulated": True,
         }
 
@@ -687,8 +713,13 @@ class SqliteBoardStore:
                 )
             elif kind == "approve":
                 if detail.get("edited"):
-                    conn.execute("update answers set text = ? where id = ?",
-                                 (detail["original_text"], e["answer_id"]))
+                    was = detail.get("original_edit") or {}
+                    conn.execute(
+                        "update answers set text = ?, edited_by_id = ?, edited_by_name = ?,"
+                        " edited_at = ? where id = ?",
+                        (detail["original_text"], was.get("edited_by_id"),
+                         was.get("edited_by_name"), was.get("edited_at"), e["answer_id"]),
+                    )
                 for note in conn.execute(
                     "select * from notes where answer_id = ?", (e["answer_id"],)
                 ).fetchall():
@@ -746,7 +777,7 @@ class SqliteBoardStore:
         conn.execute(
             f"insert into notes ({', '.join(NOTE_COLUMNS)})"
             f" values ({', '.join('?' for _ in NOTE_COLUMNS)})",
-            tuple(note[c] for c in NOTE_COLUMNS),
+            tuple(note.get(c) for c in NOTE_COLUMNS),
         )
 
     def _apply_version(self, conn, doc, version_id):

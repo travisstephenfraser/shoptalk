@@ -4,6 +4,7 @@
   import { onMount, tick } from "svelte";
   import type { Api } from "../lib/api";
   import type { DocDetail } from "../lib/types";
+  import { noteByline } from "./flow";
   import { ICON } from "./icons";
   import Sheet from "./Sheet.svelte";
 
@@ -56,7 +57,7 @@
       {#if detail.notes.length}
         <ul>
           {#each detail.notes as n (n.note_id)}
-            <li class="st-user-text">{n.text}<small>From {n.author.name}, approved by {n.approver.name}</small></li>
+            <li class="st-user-text">{n.text}<small>{noteByline(n)}</small></li>
           {/each}
         </ul>
       {:else}

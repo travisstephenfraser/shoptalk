@@ -59,7 +59,10 @@
   {#if reply && status !== "open"}
     <div class="reply">
       <div class="mini">{initials(reply.author.name)}</div>
-      <div><b>{who(reply)} answered</b><p class="st-user-text">{reply.text}</p></div>
+      <div>
+        <b>{who(reply)} answered</b><p class="st-user-text">{reply.text}</p>
+        {#if reply.edited_by}<small class="edited">Edited by {reply.edited_by.id === meId ? "you" : reply.edited_by.name} when approving</small>{/if}
+      </div>
     </div>
   {:else}
     <p class="detail">Everyone on shift can see it. You'll see the answer here.</p>
@@ -84,5 +87,6 @@
   .mini { width: 28px; height: 28px; border-radius: 50%; background: var(--surface-raised); font: 800 10px/1 var(--font-sans); display: grid; place-items: center; flex: none; }
   .reply b { display: block; font: 700 12px/1.3 var(--font-sans); margin-bottom: 2px; }
   .reply p { margin: 0; font: 400 13px/1.4 var(--font-sans); color: var(--ink-muted); }
+  .edited { display: block; margin-top: 4px; font: 600 11px/1.3 var(--font-sans); color: var(--ink-faint); }
   .detail { margin: 0; font: 400 13px/1.45 var(--font-sans); color: var(--ink-muted); }
 </style>

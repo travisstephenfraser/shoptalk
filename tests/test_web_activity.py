@@ -81,6 +81,10 @@ class ApproveEditRouteTests(Flow):
         thread = self.thread(post["id"])
         self.assertEqual(thread["answers"][0]["text"], "Torque to spec. Recheck at 10 mi.")
         self.assertEqual(thread["status"], "approved")
+        # The answer says a lead changed it, with the lead's role from the roster.
+        self.assertEqual(thread["answers"][0]["edited_by"],
+                         {"id": DANA, "name": "Dana M.", "role": "lead"})
+        self.assertTrue(thread["answers"][0]["edited_at"])
 
     def test_approve_without_a_body_still_works(self):
         _, answer = self.answered()

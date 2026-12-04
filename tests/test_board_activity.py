@@ -292,6 +292,62 @@ class NoteVersionTests(Base):
         self.assertEqual((added["undoable"], added["blocked"]), (False, "changed"))
 
 
+class EditedByLeadTests(Base):
+    """An answer a lead edited while approving says so, and so does its note."""
+
+    def test_an_edit_marks_the_answer_and_its_note(self):
+        p, a = self.answered()
+        self.store.approve(a["id"], DANA, text="Edited by the lead.")
+        ans = self.store.get_post(p["id"])["answers"][0]
+        self.assertEqual(ans["edited_by"], {"id": DANA.id, "name": DANA.name})
+        self.assertTrue(ans["edited_at"])
+        n = self.note(a["id"])
+        self.assertEqual(n["edited_by"], {"id": DANA.id, "name": DANA.name})
+        self.assertEqual(self.store.notes_for("oil-change")[0]["edited_by"], n["edited_by"])
+        self.assertEqual(self.store.doc_history("oil-change")[0]["notes"][0]["edited_by"],
+                         n["edited_by"])
+
+    def test_no_edit_no_marker(self):
+        p, a = self.answered()
+        self.store.approve(a["id"], DANA, text="In the red drum by the back door.")
+        self.assertIsNone(self.store.get_post(p["id"])["answers"][0]["edited_by"])
+        self.assertIsNone(self.note(a["id"])["edited_by"])
+
+    def test_undoing_the_approval_takes_the_marker_back(self):
+        p, a = self.answered()
+        self.store.approve(a["id"], DANA, text="Edited by the lead.")
+        self.store.undo(self.latest(DANA, "approve")["id"], DANA)
+        ans = self.store.get_post(p["id"])["answers"][0]
+        self.assertEqual((ans["text"], ans["edited_by"], ans["edited_at"]),
+                         ("In the red drum by the back door.", None, None))
+
+    def test_undoing_a_second_edit_keeps_the_first(self):
+        p, a = self.answered()
+        self.store.approve(a["id"], DANA, text="First edit.")
+        self.store.approve(a["id"], SAM, text="Second edit.")
+        self.store.undo(self.latest(SAM, "approve")["id"], SAM)
+        ans = self.store.get_post(p["id"])["answers"][0]
+        self.assertEqual((ans["text"], ans["edited_by"]["name"]), ("First edit.", DANA.name))
+
+    def test_a_snapshot_from_before_the_marker_still_restores(self):
+        import json
+        p, a = self.answered()
+        self.store.approve(a["id"], DANA)
+        n = self.note(a["id"])
+        self.store.remove_note(n["note_id"], DANA)
+        with self.store._write() as conn:  # an older board's snapshot has no edited_by columns
+            row = conn.execute("select id, notes from doc_versions order by id limit 1").fetchone()
+            old = [{k: v for k, v in x.items() if not k.startswith("edited_by")}
+                   for x in json.loads(row["notes"])]
+            conn.execute("update doc_versions set notes = ? where id = ?",
+                         (json.dumps(old), row["id"]))
+        first = self.store.doc_history("oil-change")[-1]
+        self.assertIsNone(first["notes"][0]["edited_by"])
+        self.store.restore("oil-change", first["id"], DANA)
+        self.assertEqual([x["note_id"] for x in self.store.notes_for("oil-change")],
+                         [n["note_id"]])
+
+
 class NoteBackingTests(Base):
     """A note may come back (by undo or restore) only while its answer is still the approved one,
     still active, with the same text, on a post that wasn't withdrawn."""

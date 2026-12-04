@@ -4,7 +4,7 @@
   // new version so nothing is lost.
   import { onMount } from "svelte";
   import type { Api } from "../lib/api";
-  import type { DocVersion, Employee } from "../lib/types";
+  import type { DocVersion, Employee, Note } from "../lib/types";
   import { clock, dayLabel, diffNotes, initials, versionLine } from "./flow";
   import Sheet from "./Sheet.svelte";
 
@@ -38,6 +38,7 @@
   const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
   /** End a sentence once, even after a name like "Jordan R.". */
   const stop = (t: string) => (t.endsWith(".") ? t : `${t}.`);
+  const written = (n: Note) => `Written by ${n.author.name}${n.edited_by ? `, edited by ${n.edited_by.name}` : ""}`;
   const v = $derived(versions?.[sel] ?? null);
   const rows = $derived(v && versions ? diffNotes(versions[sel + 1]?.notes ?? [], v.notes) : []);
 
@@ -74,9 +75,9 @@
           {#if r.kind === "add"}<span class="lbl">Added</span>{:else if r.kind === "del"}<span class="lbl">Removed</span>{/if}
           <span class="t st-user-text">{r.note.text}</span>
           <span class="by">
-            {#if r.kind === "add"}{stop(`Added by ${who(v) === "You" ? "you" : v.actor.name}`)} {stop(`Written by ${r.note.author.name}`)}
+            {#if r.kind === "add"}{stop(`Added by ${who(v) === "You" ? "you" : v.actor.name}`)} {stop(written(r.note))}
             {:else if r.kind === "del"}{stop(`Removed by ${who(v) === "You" ? "you" : v.actor.name}`)}
-            {:else}{stop(`Written by ${r.note.author.name}`)}{/if}
+            {:else}{stop(written(r.note))}{/if}
           </span>
         </div>
       {/each}

@@ -332,6 +332,7 @@ def create_web_app(
             approver=who(n["approver"]),
             publisher=who(n["publisher"]),
             published_at=n["published_at"],
+            edited_by=who(n["edited_by"]) if n.get("edited_by") else None,
             simulated=True,
         )
 
@@ -597,6 +598,8 @@ def create_web_app(
                     votes=a["votes"],
                     approved=a["approved"],
                     created_at=a["created_at"],
+                    edited_by=who(a["edited_by"]) if a.get("edited_by") else None,
+                    edited_at=a.get("edited_at"),
                 )
                 for a in p["answers"]
             ],

@@ -98,7 +98,7 @@ one envelope: `{"error": {"code", "message", "detail"?}}`.
 | `GET /api/board/posts/{id}` | `Thread` | the post, its answers (approved first), its approval and its notes |
 | `POST /api/board/posts/{id}/answers` | `Answer` | |
 | `POST /api/board/answers/{id}/vote` | `VoteResponse` | |
-| `POST /api/board/answers/{id}/approve` | `ApproveResponse` | leads only (403 otherwise); optional body `{text}`: the lead's edit, which replaces the answer's text (the original is kept in the activity log, and undoing the approval puts it back). Session mode refuses an edit (422 `not_in_script`). 422 for a withdrawn or rejected answer, or a withdrawn question |
+| `POST /api/board/answers/{id}/approve` | `ApproveResponse` | leads only (403 otherwise); optional body `{text}`: the lead's edit, which replaces the answer's text and marks it `edited_by` (the lead) and `edited_at` (the original and any earlier marker are kept in the activity log, and undoing the approval puts them back). A note made from an edited answer carries the same `edited_by`, and Docs shows it ("edited and approved by Dana M."); the asker's tracker shows "Edited by Dana M. when approving". Session mode refuses an edit (422 `not_in_script`). 422 for a withdrawn or rejected answer, or a withdrawn question |
 | `POST /api/board/answers/{id}/reject` | `RejectResponse` | leads only; `{post_id, answer_id, rejected_at}`. The answer drops out of every count, list and thread, and the post reopens if it has no other answer. 422 for the approved answer (undo the approval first), an answer already withdrawn or rejected, or a withdrawn question |
 | `POST /api/board/answers/{id}/note` | `Note` | leads only; `{target_doc, confirmed_scope}`; only the approved answer, on a question that wasn't withdrawn, only on the shop's own synthetic documents that fit the post's vehicle, system and job |
 | `DELETE /api/board/notes/{id}` | `NoteRemoved` | leads only |
@@ -110,8 +110,9 @@ one envelope: `{"error": {"code", "message", "detail"?}}`.
 `Post` carries `kind` (`"question"` or `"tip"`) and `latest_reply_at`: the newest answer written by someone other than the post's author, or null. The reply badge counts replies from `latest_reply_at`, so a tip's own first answer never lights it. Ask's identical and related pointers consider questions only.
 
 `Note` carries `post_id` and `answer_id` (so a thread can show and remove its notes after a
-reload), `target_doc`, `text`, `author`, `approver`, `publisher`, `published_at` and
-`simulated: true`. `Thread` carries `notes`, the notes made from its answers. A note shows in Docs
+reload), `target_doc`, `text`, `author`, `approver`, `publisher`, `published_at`, `edited_by`
+(null unless a lead edited the answer as they approved it) and `simulated: true`. `Answer` carries
+`edited_by` and `edited_at` the same way. `Thread` carries `notes`, the notes made from its answers. A note shows in Docs
 in its own "Shop notes" block; **Ask never uses board text**, and no model sees a tip or a note.
 
 Every response model has a fixture in `tests/fixtures/web/`; `tests/test_web.py` checks each route

@@ -64,4 +64,17 @@ describe("TrackCard", () => {
     await waitFor(() => expect(api.post).toHaveBeenCalled());
     expect(r.container.textContent).toContain("You'll see the answer here");
   });
+
+  it("an answer a lead edited while approving says so", async () => {
+    const lead = { id: "5120", name: "Dana M.", role: "lead" as const };
+    const edited = { ...thread, answers: [{ ...thread.answers[0], edited_by: lead, edited_at: "2026-12-04T10:00:00+00:00" }, ...thread.answers.slice(1)] };
+    const h = show("approved", edited);
+    await waitFor(() => expect(h.el.textContent).toContain("Edited by Dana M. when approving"));
+  });
+
+  it("an unedited answer has no edit marker", async () => {
+    const h = show("approved");
+    await waitFor(() => expect(h.el.textContent).toContain(thread.answers[0].text));
+    expect(h.el.textContent).not.toContain("Edited by");
+  });
 });

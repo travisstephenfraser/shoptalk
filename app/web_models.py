@@ -188,6 +188,8 @@ class Note(WireModel):
     approver: Person
     publisher: Person
     published_at: str
+    # The lead who changed the answer's text as they approved it; null when it is as written.
+    edited_by: Person | None = None
     simulated: Literal[True]
 
 
@@ -265,6 +267,9 @@ class Answer(WireModel):
     votes: int = Field(ge=0)
     approved: bool
     created_at: str
+    # The lead who changed this text as they approved it, and when; null when it is as written.
+    edited_by: Person | None = None
+    edited_at: str | None = None
 
 
 class Approval(WireModel):

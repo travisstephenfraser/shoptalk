@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ActivityEntry, DocSummary, DocVersion, Note, Post, SearchHit, Thread } from "../lib/types";
 import {
   activityLine, approveQueue, blockedText, clock, dayLabel, diffNotes, docResults, highlight, initials,
-  rankTargets, readStash, stageName, stageTone, trackerRows, versionLine, writeStash,
+  noteByline, rankTargets, readStash, stageName, stageTone, trackerRows, versionLine, writeStash,
 } from "./flow";
 
 const person = (id: string, name: string, role: "lead" | "technician" | null = "technician") => ({ id, name, role });
@@ -209,5 +209,27 @@ describe("where an approved answer goes", () => {
   it("no search (failed or skipped) keeps the order and suggests nothing", () => {
     const r = rankTargets(targets, null);
     expect(r).toEqual({ targets, suggested: null });
+  });
+});
+
+describe("noteByline", () => {
+  const note = (over: Partial<Note> = {}): Note => ({
+    note_id: 1, post_id: 1, answer_id: 1, target_doc: "oil-change", text: "Red drum.",
+    author: person("3301", "Chris P."), approver: person("5120", "Dana M.", "lead"),
+    publisher: person("5120", "Dana M.", "lead"), published_at: "2026-12-04T10:00:00+00:00",
+    edited_by: null, simulated: true, ...over,
+  });
+  it("names who wrote it and who approved it", () => {
+    expect(noteByline(note())).toBe("From Chris P., approved by Dana M.");
+  });
+  it("says when the approving lead edited it", () => {
+    expect(noteByline(note({ edited_by: person("5120", "Dana M.", "lead") }))).toBe("From Chris P., edited and approved by Dana M.");
+  });
+  it("names a different editor apart from the approver", () => {
+    expect(noteByline(note({ edited_by: person("6001", "Sam K.", "lead") }))).toBe("From Chris P., edited by Sam K., approved by Dana M.");
+  });
+  it("a note saved before the marker existed reads as unedited", () => {
+    const { edited_by: _, ...old } = note();
+    expect(noteByline(old as Note)).toBe("From Chris P., approved by Dana M.");
   });
 });

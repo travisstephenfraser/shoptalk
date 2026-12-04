@@ -254,6 +254,8 @@ export interface Note {
   approver: Person;
   publisher: Person;
   published_at: string;
+  /** The lead who changed the answer's text as they approved it; null when it is as written. */
+  edited_by?: Person | null;
   simulated: true;
 }
 export interface DocDetail {
@@ -322,6 +324,9 @@ export interface Answer {
   votes: number;
   approved: boolean;
   created_at: string;
+  /** The lead who changed this text as they approved it; null when it is as written. */
+  edited_by?: Person | null;
+  edited_at?: string | null;
 }
 export interface Approval {
   answer_id: number;

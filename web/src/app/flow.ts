@@ -5,6 +5,17 @@ import type {
   ActivityEntry, Blocked, DocSummary, DocVersion, Note, Post, SearchHit, SearchResponse, Status, Thread,
 } from "../lib/types";
 
+// --- who stands behind a note ---------------------------------------------------------------
+
+/** "From Chris P., approved by Dana M.", saying so when a lead changed the text as they approved
+ * it. A note saved before the marker existed has no `edited_by` and reads as unedited. */
+export function noteByline(n: Note): string {
+  const ed = n.edited_by;
+  if (!ed) return `From ${n.author.name}, approved by ${n.approver.name}`;
+  if (ed.id === n.approver.id) return `From ${n.author.name}, edited and approved by ${n.approver.name}`;
+  return `From ${n.author.name}, edited by ${ed.name}, approved by ${n.approver.name}`;
+}
+
 // --- question stages ------------------------------------------------------------------------
 
 const STAGE: Record<Status, string> = {
