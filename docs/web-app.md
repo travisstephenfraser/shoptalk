@@ -1,8 +1,18 @@
 # ShopTalk web app
 
-ShopTalk is the browser front end for this backend: a worker asks about the job in front of them
-(by voice or typed), gets a short answer drawn only from the shop's documents, can post a miss to a
-board where coworkers answer, and can browse the documents. It runs on one computer, on
+ShopTalk is the browser front end for this backend. It has three tabs and a Docs sheet:
+
+- **Ask**: a worker asks about the job in front of them (by voice or typed) and gets a short answer
+  drawn only from the shop's documents. A miss can be sent to the shop from the answer.
+- **Answer**: technicians answer the shop's open questions, and in team mode can share a tip
+  (something the manuals don't say) before anyone asks.
+- **Approve** (leads): approve an answer (optionally editing it), reject it or save it for later.
+  When an approved answer fits more than one document, ShopTalk suggests the best one from its own
+  local search (no model) and the lead confirms it or picks another.
+- **Docs**: the library (search, vehicle chips, system filter, sort), each document with the
+  shop's approved notes in their own block, and each document's note version history.
+
+Every board change is logged per person in Activity and can be undone there. It runs on one computer, on
 `127.0.0.1`, and is a CS 160 prototype. **Every value in `corpus/` is invented**; the board's roles
 and people are fictional (`roster.example.json`).
 
@@ -76,7 +86,7 @@ one envelope: `{"error": {"code", "message", "detail"?}}`.
 | `GET /api/docs?vehicle=&system=` | `DocsResponse` | document summaries |
 | `GET /api/docs/{doc}` | `DocDetail` | sections plus the board notes on this document |
 | `GET /api/search?q=&vehicle=` | `SearchResponse` | results, or related sections when none match all terms; `searched_for` lists each crew word used (`term`, `means`), query order, once each, and is `[]` when none applied. Crew words widen Docs search only, never Ask |
-| `GET /api/contacts?system=&vehicle=` | `ContactsResponse` | the synthetic contacts (`synthetic: true`), optionally filtered by system and vehicle (a vehicle also keeps `all vehicles` rows); 422 for an unknown system or vehicle. Docs only: contacts never reach Ask, the gates or a model |
+| `GET /api/contacts?system=&vehicle=` | `ContactsResponse` | no screen uses it since the Ask / Answer / Approve rebuild (kept for a later contacts view): the synthetic contacts (`synthetic: true`), optionally filtered by system and vehicle (a vehicle also keeps `all vehicles` rows); 422 for an unknown system or vehicle. Docs only: contacts never reach Ask, the gates or a model |
 | `POST /api/ask` | `AskResponse` (protocol 2) | `{request_id, text, vehicle?, job?}`; 503 `configuration_required` before any provider call when keys are missing; session mode: 422 `not_in_script` for an off-script line |
 | `POST /api/transcribe` | `WebTranscriptionResponse` | multipart WAV; no speech is a 200 with `no_speech: true`; session mode drops an off-script transcript (422) |
 | `POST /api/cancel` | `CancelResponse` | |
@@ -88,16 +98,21 @@ one envelope: `{"error": {"code", "message", "detail"?}}`.
 | `GET /api/board/posts/{id}` | `Thread` | the post, its answers (approved first), its approval and its notes |
 | `POST /api/board/posts/{id}/answers` | `Answer` | |
 | `POST /api/board/answers/{id}/vote` | `VoteResponse` | |
-| `POST /api/board/answers/{id}/approve` | `ApproveResponse` | leads only (403 otherwise) |
-| `POST /api/board/answers/{id}/note` | `Note` | leads only; `{target_doc, confirmed_scope}`; only the approved answer, only on the shop's own synthetic documents that fit the post's vehicle, system and job |
+| `POST /api/board/answers/{id}/approve` | `ApproveResponse` | leads only (403 otherwise); optional body `{text}`: the lead's edit, which replaces the answer's text (the original is kept in the activity log, and undoing the approval puts it back). Session mode refuses an edit (422 `not_in_script`). 422 for a withdrawn or rejected answer, or a withdrawn question |
+| `POST /api/board/answers/{id}/reject` | `RejectResponse` | leads only; `{post_id, answer_id, rejected_at}`. The answer drops out of every count, list and thread, and the post reopens if it has no other answer. 422 for the approved answer (undo the approval first), an answer already withdrawn or rejected, or a withdrawn question |
+| `POST /api/board/answers/{id}/note` | `Note` | leads only; `{target_doc, confirmed_scope}`; only the approved answer, on a question that wasn't withdrawn, only on the shop's own synthetic documents that fit the post's vehicle, system and job |
 | `DELETE /api/board/notes/{id}` | `NoteRemoved` | leads only |
+| `GET /api/activity` | `ActivityResponse` | the signed-in person's own changes, newest first (`question`, `tip`, `answer`, `approve`, `reject`, `note_added`, `note_removed`, `restore`, `undo`). Each `ActivityEntry` carries `undoable` and, when false, `blocked`: `undone`, `undo`, `answered`, `approved`, `rejected` or `changed` |
+| `POST /api/activity/{id}/undo` | `ActivityEntry` (the new `undo` row) | only the person who made the change (403 otherwise); 422 when `blocked`. Undo never deletes history: it withdraws a question, tip or answer, takes back an approval (and its notes, and any edit), clears a rejection, removes or re-adds a note, or returns a document to its version before a restore, and logs an `undo` row. A removed note comes back only while its answer is still the approved, active one with the same text on a question that wasn't withdrawn; otherwise the entry is `changed` |
+| `GET /api/docs/{doc}/history` | `DocHistoryResponse` | every saved version of the document's notes, newest first; each `DocVersion` holds the whole note list after one change (`note_added`, `note_removed` or `restored`), who made it, and `restored_from` |
+| `POST /api/docs/{doc}/restore` | `DocVersion` | leads only; `{version_id}`; brings an older version back as a new version (422 if it is already current, 404 for an unknown document or version). A note whose approval has since been taken back, rejected or withdrawn is left out, so a restore never re-publishes it |
 
-`Post` carries `kind` (`"question"` or `"tip"`) and `latest_reply_at`: the newest answer written by someone other than the post's author, or null. The Board badge counts replies from `latest_reply_at`, so a tip's own first answer never lights it. Ask's identical and related pointers consider questions only.
+`Post` carries `kind` (`"question"` or `"tip"`) and `latest_reply_at`: the newest answer written by someone other than the post's author, or null. The reply badge counts replies from `latest_reply_at`, so a tip's own first answer never lights it. Ask's identical and related pointers consider questions only.
 
 `Note` carries `post_id` and `answer_id` (so a thread can show and remove its notes after a
 reload), `target_doc`, `text`, `author`, `approver`, `publisher`, `published_at` and
 `simulated: true`. `Thread` carries `notes`, the notes made from its answers. A note shows in Docs
-in its own "Added from the board" block; **Ask never uses board text**.
+in its own "Shop notes" block; **Ask never uses board text**, and no model sees a tip or a note.
 
 Every response model has a fixture in `tests/fixtures/web/`; `tests/test_web.py` checks each route
 against it, and `web/src/lib/types.ts` mirrors them.
@@ -155,21 +170,24 @@ The fake Whisper hears "what's the torque on the rear caliper bracket bolts" wha
 ### Browser acceptance (web/e2e)
 
 Playwright 1.64.1 drives the installed Google Chrome (`channel: "chrome"`, no browser download) at
-390×844 and 360×740 against two testing apps (team on 5058, session on 5059), with Chrome's fake
-microphone. The specs:
+390×844, 360×740 and 1180×820, with Chrome's fake microphone. Each viewport has its own pair of
+testing apps (team and session: 5058/5059, 5062/5063, 5064/5065), so one viewport's board writes
+never change what another sees. The specs:
 
 - `ask.spec.ts`: every answer state in both modes (words, colour roles against the live tokens,
-  geometry, no overflow, no edge accents), the network-failure outage, the chooser re-ask, history,
-  the session refusal, and a source link opening the cited passage.
-- `board.spec.ts`: sign-in, the feed and its filters, the `*N answers` footer (italic, starred), a
-  Lead OK thread, the high-severity notice, posting from a NONE, answering, and a lead's approve.
-- `docs.spec.ts`: home, a system, an outline with its board note, a passage, search.
+  geometry, no overflow, no edge accents), the network-failure outage, the chooser re-ask, the
+  feed, and the session refusal.
+- `flow.spec.ts`: sign-in; sending a miss and undoing it; answer, approve, file the note in Docs,
+  undo, reject; save for later; reject and undo; edit before approving; sharing a tip and filing it
+  under the suggested document; board text never reaching Ask.
+- `docs.spec.ts`: the library and its filters, a document with its shop note, search into passage
+  text, and version history (read-only for a technician).
 - `checks.spec.ts`: planted defects that each detector must catch (one-sided border, inset shadow,
-  thin pseudo-element bar, overflow, unequal or short buttons); the last board filter chip reached
-  by real wheel, touch swipe and keyboard input; chip rows clear of the edge fade; keyboard
-  navigation with the 2px focus ring; hold-to-ask by keyboard.
+  thin pseudo-element bar, overflow, text spilling out of its box, unequal or short buttons); chip
+  rows reached by real wheel, touch swipe and keyboard input; keyboard navigation with the 2px
+  focus ring; hold-to-ask by keyboard.
 - `mic.spec.ts`: hold and release, tap and tap, cancel while recording, leaving the tab, and the
-  board composer's mic (transcribes only, never asks); every track the page opened ends.
+  answer and tip mics (transcribe only, never ask); every track the page opened ends.
 
 Screenshots for Travis's side-by-side review with the mockups land in
 `web/test-results/screens/<viewport>/<mode>-<screen>.png` (ignored by git).
@@ -234,10 +252,10 @@ Screens (team mode, 390×844, from a Playwright run): `web/test-results/screens/
 | 4 | NONE with identical pointer | `team-ask-none-identical.png` |
 | 5 | NONE with related pointer | `team-ask-none-related.png` |
 | 6 | ERROR | `team-ask-error.png` |
-| 7 | A Lead OK thread | `team-board-thread-lead-ok.png` |
-| 8 | A Docs note | `team-docs-outline-note.png` |
-| 9 | A tip's thread | `team-board-thread-tip.png` |
-| 10 | A Docs note made from a tip | `team-docs-outline-tip-note.png` |
+| 7 | An answer waiting for a lead | `team-approve-stack.png` |
+| 8 | A Docs note | `team-docs-doc-note.png` |
+| 9 | Sharing a tip | `team-tip-share.png` |
+| 10 | Choosing the doc for an approved answer | `team-approve-pick.png` |
 
 **Probe sheet** (one per teammate):
 

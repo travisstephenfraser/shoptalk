@@ -292,6 +292,96 @@ class NoteVersionTests(Base):
         self.assertEqual((added["undoable"], added["blocked"]), (False, "changed"))
 
 
+class NoteBackingTests(Base):
+    """A note may come back (by undo or restore) only while its answer is still the approved one,
+    still active, with the same text, on a post that wasn't withdrawn."""
+
+    def approved_note(self, text="In the red drum.", edit=None):
+        p, a = self.answered(text)
+        self.store.approve(a["id"], DANA, text=edit)
+        return p, a, self.note(a["id"])
+
+    def test_undo_removal_is_blocked_once_the_approval_is_undone(self):
+        p, a, n = self.approved_note()
+        self.store.remove_note(n["note_id"], DANA)
+        self.store.undo(self.latest(DANA, "approve")["id"], DANA)
+        removed = self.latest(DANA, "note_removed")
+        self.assertEqual((removed["undoable"], removed["blocked"]), (False, "changed"))
+        with self.assertRaises(ValueError):
+            self.store.undo(removed["id"], DANA)
+        self.assertEqual(self.store.notes_for("oil-change"), [])
+
+    def test_an_edited_note_does_not_outlive_its_approval(self):
+        p, a, n = self.approved_note(edit="Edited by the lead.")
+        self.store.remove_note(n["note_id"], DANA)
+        self.store.undo(self.latest(DANA, "approve")["id"], DANA)
+        self.assertFalse(self.latest(DANA, "note_removed")["undoable"])
+        self.assertEqual(self.store.get_post(p["id"])["answers"][0]["text"], "In the red drum.")
+
+    def test_undo_removal_is_blocked_when_another_answer_is_approved(self):
+        p, a, n = self.approved_note()
+        b = self.store.add_answer(p["id"], SAM, "Red drum.")
+        self.store.remove_note(n["note_id"], DANA)
+        self.store.approve(b["id"], DANA)
+        self.assertFalse(self.latest(DANA, "note_removed")["undoable"])
+
+    def test_undo_removal_still_works_while_the_approval_stands(self):
+        p, a, n = self.approved_note()
+        self.store.remove_note(n["note_id"], DANA)
+        self.store.undo(self.latest(DANA, "note_removed")["id"], DANA)
+        self.assertEqual([x["note_id"] for x in self.store.notes_for("oil-change")],
+                         [n["note_id"]])
+
+    def test_restore_skips_a_note_whose_approval_is_gone(self):
+        p, a, n = self.approved_note()
+        q, b, m = self.approved_note("Second.")
+        both = self.store.doc_history("oil-change")[0]
+        self.store.remove_note(n["note_id"], DANA)
+        self.store.remove_note(m["note_id"], DANA)
+        # Undo the first approval (its note is already gone), then restore the version with both.
+        first = next(e for e in self.entries(DANA)
+                     if e["kind"] == "approve" and e["answer_id"] == a["id"])
+        self.store.undo(first["id"], DANA)
+        restored = self.store.restore("oil-change", both["id"], DANA)
+        self.assertEqual([x["note_id"] for x in restored["notes"]], [m["note_id"]])
+        self.assertEqual([x["note_id"] for x in self.store.notes_for("oil-change")],
+                         [m["note_id"]])
+
+    def test_undo_restore_skips_a_note_whose_approval_is_gone(self):
+        p, a, n = self.approved_note()
+        q, b, m = self.approved_note("Second.")
+        first_only = self.store.doc_history("oil-change")[1]
+        self.store.restore("oil-change", first_only["id"], DANA)  # drops m
+        # Undoing the restore would bring m back, but its approval is undone first.
+        second = next(e for e in self.entries(DANA)
+                      if e["kind"] == "approve" and e["answer_id"] == b["id"])
+        self.store.undo(second["id"], DANA)
+        self.store.undo(self.latest(DANA, "restore")["id"], DANA)
+        self.assertEqual([x["note_id"] for x in self.store.notes_for("oil-change")],
+                         [n["note_id"]])
+
+
+class WithdrawnPostTests(Base):
+    def withdrawn(self):
+        p = self.post(author=CHRIS)
+        a = self.store.add_answer(p["id"], JORDAN, "Red drum.")
+        b = self.store.add_answer(p["id"], SAM, "Blue drum.")
+        self.store.approve(a["id"], DANA)
+        self.note(a["id"])
+        with self.store._write() as conn:  # the worker took the question back
+            conn.execute("update posts set withdrawn_at = 'now' where id = ?", (p["id"],))
+        return a, b
+
+    def test_a_withdrawn_question_cannot_be_approved_rejected_or_noted(self):
+        a, b = self.withdrawn()
+        with self.assertRaises(ValueError):
+            self.store.approve(b["id"], DANA)
+        with self.assertRaises(ValueError):
+            self.store.reject(b["id"], DANA)
+        with self.assertRaises(ValueError):
+            self.store.add_note(a["id"], DANA, "oil-change", OIL, DOCS)
+
+
 class MigrationTests(unittest.TestCase):
     def test_an_old_board_file_opens_and_gains_the_new_columns(self):
         import sqlite3

@@ -381,6 +381,7 @@ class SqliteBoardStore:
                 raise KeyError(answer_id)
             if ans["withdrawn_at"] is not None or ans["rejected_at"] is not None:
                 raise ValueError("a withdrawn or rejected answer cannot be approved")
+            self._require_open_post(conn, ans["post_id"])
             prev = conn.execute(
                 "select * from approvals where post_id = ?", (ans["post_id"],)
             ).fetchone()
@@ -409,6 +410,7 @@ class SqliteBoardStore:
                 raise KeyError(answer_id)
             if ans["withdrawn_at"] is not None or ans["rejected_at"] is not None:
                 raise ValueError("this answer is already withdrawn or rejected")
+            self._require_open_post(conn, ans["post_id"])
             if conn.execute(
                 "select 1 from approvals where answer_id = ?", (answer_id,)
             ).fetchone():
@@ -421,6 +423,15 @@ class SqliteBoardStore:
             )
             self._log(conn, lead, "reject", post_id=ans["post_id"], answer_id=answer_id)
             return {"post_id": ans["post_id"], "answer_id": answer_id, "rejected_at": at}
+
+    @staticmethod
+    def _require_open_post(conn, post_id):
+        """The post, unless its author took it back: nothing may be approved, rejected or noted
+        on a withdrawn question."""
+        post = conn.execute("select * from posts where id = ?", (post_id,)).fetchone()
+        if post is None or post["withdrawn_at"] is not None:
+            raise ValueError("this question was withdrawn")
+        return post
 
     # notes -------------------------------------------------------------------------------
     def add_note(self, answer_id, lead, target_doc, confirmed_scope, docs):
@@ -435,7 +446,7 @@ class SqliteBoardStore:
             ans = conn.execute("select * from answers where id = ?", (answer_id,)).fetchone()
             if ans is None:
                 raise KeyError(answer_id)
-            post = conn.execute("select * from posts where id = ?", (ans["post_id"],)).fetchone()
+            post = self._require_open_post(conn, ans["post_id"])
             appr = conn.execute(
                 "select * from approvals where post_id = ? and answer_id = ?",
                 (post["id"], answer_id),
@@ -609,7 +620,7 @@ class SqliteBoardStore:
                 "select 1 from notes where note_id = ? or (answer_id = ? and target_doc = ?)",
                 (e["note_id"], e["answer_id"], e["doc"]),
             ).fetchone()
-            return "changed" if found else None
+            return "changed" if found or not SqliteBoardStore._backed(conn, detail["note"]) else None
         if kind == "restore":
             latest = conn.execute(
                 "select max(id) from doc_versions where doc = ?", (e["doc"],)
@@ -718,6 +729,19 @@ class SqliteBoardStore:
 
     # Docs note versions --------------------------------------------------------------------
     @staticmethod
+    def _backed(conn, note):
+        """Whether a note may stand in Docs now: its answer is still the post's approved one,
+        still active, with the text the note carries, on a question that wasn't withdrawn. Undo
+        and restore bring a note back only if this holds, so a note never outlives its approval."""
+        return conn.execute(
+            "select 1 from approvals ap join answers a on a.id = ap.answer_id"
+            " join posts p on p.id = ap.post_id"
+            " where ap.post_id = ? and ap.answer_id = ? and a.text = ?"
+            " and a.withdrawn_at is null and a.rejected_at is null and p.withdrawn_at is null",
+            (note["post_id"], note["answer_id"], note["text"]),
+        ).fetchone() is not None
+
+    @staticmethod
     def _insert_note(conn, note):
         conn.execute(
             f"insert into notes ({', '.join(NOTE_COLUMNS)})"
@@ -732,8 +756,10 @@ class SqliteBoardStore:
         if row is None:
             raise KeyError(version_id)
         conn.execute("delete from notes where target_doc = ?", (doc,))
+        # A note whose approval is gone stays out: restoring a version never re-publishes it.
         for note in json.loads(row["notes"]):
-            self._insert_note(conn, note)
+            if self._backed(conn, note):
+                self._insert_note(conn, note)
 
     @staticmethod
     def _snapshot(conn, doc, actor, change, restored_from=None):
