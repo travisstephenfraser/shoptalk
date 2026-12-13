@@ -1,105 +1,138 @@
-# Delightfully.ai
+# ShopTalk
 
-A local question-answering experiment for **CS 160 Team 20**. We’re exploring whether
-someone doing maintenance work could type or speak a question and get a short answer
-linked to the shop’s own documents. This is a prototype, not a finished product or a
-decision about the team’s final users or design.
+**A shop's own answers, out loud, mid-job.**
 
-## This branch: ShopTalk web app
+ShopTalk is for hands-on workers who need one detail in the middle of a job. Ask by voice or by
+typing, and it answers in a sentence or two from the shop's own documents, with the source. When
+the documents don't have the answer, it says so and offers to send the question to the crew. A
+coworker answers, a lead approves, and the answer is filed as a note on the shop's document.
 
-The `web-app` branch adds **ShopTalk**, a browser front end served by this backend on
-`127.0.0.1`: Ask (voice or typed) answers from the shop's documents, a role-play board where
-coworkers answer the questions Ask can't, and a Docs library. It is built and tested offline; it has
-not been run with paid providers, real speech or outside participants yet.
+It is a course prototype by Team 20 (Delightfully.ai) for CS 160/260A at UC Berkeley: Travis
+Fraser, Matt Cullen, Cynthia Pan, Keshav Tiwari and Patrick Lau. Most of the code was written with
+AI coding tools (mainly Claude Code), from our own pipeline design.
+
+> **Every torque, thickness and procedure in the shop documents is invented.** Never use one on a
+> real vehicle. One document, an OSHA brake-safety bulletin, is real.
+
+| Ask | Not in the documents | Approve |
+|---|---|---|
+| <img src="docs/screenshots/01-ask.png" width="220" alt="An answer: the number first, then the sentence, the source and a warning"> | <img src="docs/screenshots/02-miss.png" width="220" alt="A plain miss with Send to the shop as the main action"> | <img src="docs/screenshots/03-approve.png" width="220" alt="The lead's stack of answers to approve, edit or reject"> |
+
+## Try it
+
+| | What you get | Key needed |
+|---|---|---|
+| **Hosted demo:** <https://shoptalk-mockups.vercel.app/app> | The full interface on scripted answers | No, but it asks for the team code in our report |
+| **Local demo** (below) | The same, on your computer | No |
+| **Live app** (below) | Real Jev and Claude calls | Yes |
+
+You need [uv](https://docs.astral.sh/uv/), Node.js (tested on v26.4.0) and
+[pnpm](https://pnpm.io/) 12. uv installs Python 3.13 if you don't have it.
 
 ```bash
-pnpm --dir web install --frozen-lockfile && pnpm --dir web build
-install -m 600 /dev/null "$HOME/.shoptalk-settings.env"     # blank keys: reads and misses work
+git clone https://github.com/travisstephenfraser/shoptalk.git
+cd shoptalk
+uv sync --locked --python 3.13 --group test
+pnpm --dir web install --frozen-lockfile
+pnpm --dir web build
+
+# Local demo: scripted answers, no key, no network calls
+uv run --locked python -m app.testing_app --mode team --port 5058
+# open http://127.0.0.1:5058/
+```
+
+In the local demo, pick the Tarn sedan and ask "what's the torque on the rear caliper bracket
+bolts", or "What's the torque on the rear wheel bearing nut?" to see a miss.
+
+## Run it live with your API key
+
+The app reads the keys in [`app/config.py`, lines 134 to 136](app/config.py#L134-L136). You don't
+edit that file; put the key in a settings file instead:
+
+```bash
+install -m 600 /dev/null "$HOME/.shoptalk-settings.env"
+```
+
+Add these lines to it. Both provider lines are required; a key alone doesn't switch providers.
+
+```
+JEV_PROVIDER=openrouter
+CLAUDE_PROVIDER=openrouter
+OPENROUTER_API_KEY=<your key>
+```
+
+```bash
 uv run --locked python -m app.web --mode team --data-dir "$PWD/data/web" \
-  --settings "$HOME/.shoptalk-settings.env" --roster "$PWD/roster.example.json" --static "$PWD/web/dist"
+  --settings "$HOME/.shoptalk-settings.env" --roster "$PWD/roster.example.json" \
+  --static "$PWD/web/dist"
 # open http://127.0.0.1:5057/
 ```
 
-`--mode session` runs the scripted pilot for outside participants (only lines from
-`prompts/session-catalog-v1.json`, which is still pending Travis's approval). Routes, the
-test-only app, the browser acceptance, the prepared human steps and the notes for milestones 3 to 5
-are in [`docs/web-app.md`](docs/web-app.md). The plan is
-[`docs/superpowers/plans/2026-11-09-shoptalk-web-app.md`](docs/superpowers/plans/2026-11-09-shoptalk-web-app.md)
-and the design is
-[`docs/superpowers/specs/2026-11-09-shoptalk-web-app-design.md`](docs/superpowers/specs/2026-11-09-shoptalk-web-app-design.md).
+To use separate keys, set `JEV_PROVIDER=typesafe` with `TYPESAFE_API_KEY`, and
+`CLAUDE_PROVIDER=anthropic` with `ANTHROPIC_API_KEY`. Typing works with just the keys. Voice also
+needs a local Whisper model file (`ggml-base.en.bin`), passed with `--model-path`.
 
-**Protocol 2 breaks the desktop host.** The backend's wire protocol is now 2 (context in, context
-and provenance out); the `delightfully-desktop` host still sends 1 and cannot launch this backend
-until it updates. See [`docs/poc-contract.md`](docs/poc-contract.md).
+**Expect a cautious app.** Many live questions come back "Not in the manuals"; see
+[Known limits](#known-limits). Picking a vehicle first helps.
 
-The sections below describe the `uv-fastapi` backend this branch starts from.
+## How it works
 
-## What’s different from `main`?
-
-Compared with the local `main` branch as of 2026-10-29:
-
-| | `main` | This branch: `uv-fastapi` |
-| --- | --- | --- |
-| Purpose | Early experiment measuring document search and AI passage selection. | Backend for a local desktop prototype; the desktop interface lives in the separate `delightfully-desktop` repository. |
-| Answers | Tests passage selection and a simpler AI-answering approach. | Adds source-linked answers and checks; can quote safety text, return no answer, or report a failure. |
-| Voice | Not implemented. | Adds on-device transcription, with transcript review before a separate Ask action. Typed questions remain available. |
-| App connection | No running app service. | Adds a private connection between the desktop interface and this backend, cancellation, and usage/cost reporting. |
-
-## Quick start (backend checks)
-
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then open a
-terminal in this repository’s folder with **`uv-fastapi` already checked out**:
-
-```bash
-uv sync --locked --python 3.13
-uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t .
+```
+ question (voice or typed)
+   |  Whisper, on the device        voice becomes text
+   |  keyword search (SQLite FTS5)  top 12 passages; no match, no model call
+   |  Jev (classifier)              question type, and the passage that answers it, or none
+   |  safety gates (code)           right job, side, part and vehicle?
+   |  Claude Haiku 5.5              two sentences at most, from that one passage, cited
+   |  checks (code, then Jev)       numbers match the source; every sentence is supported
+   v
+ answer with its source,  or  "Not in the manuals" -> crew answers -> lead approves -> note in Docs
 ```
 
-The first command installs the pinned dependencies and may download Python 3.13.
-The tests run offline with fake AI responses: **no API keys, speech model or paid
-calls needed**. A successful run ends with `OK`.
+The rule behind it: a model may say less, never more. The checks can block an answer but never
+rescue one, and safety warnings are quoted word for word. A coworker's answer is never sent to a
+model and never shown in Ask; once approved, it appears as a note in Docs.
 
-**Want the screens?** On this branch, build and run ShopTalk as above. The separate
-`delightfully-desktop` repository's interface needs its protocol 2 update first.
+| Path | What it holds |
+|---|---|
+| `app/` | Backend: the pipeline, gates, checks, question board and web server (Python, FastAPI) |
+| `web/` | Front end (Svelte 5, Vite) |
+| `corpus/` | The 16 shop documents |
+| `prompts/` | Prompts, model names, limits and thresholds |
+| `evals/`, `docs/results/` | Test questions and measured results |
+| `docs/` | Design, plans and guides; start with [`docs/web-app.md`](docs/web-app.md) |
 
-Front-end checks: `pnpm --dir web test`, `pnpm --dir web check`, and
-`pnpm --dir web build && pnpm --dir web e2e` (browser acceptance in the installed Google Chrome).
+## Tests
 
-## Tech stack and new dependencies
+```bash
+uv run --locked python -W error::ResourceWarning -m unittest discover -s tests -t .
+pnpm --dir web test && pnpm --dir web check
+pnpm --dir web build && pnpm --dir web e2e     # needs Google Chrome installed
+```
 
-The existing **Python + SQLite** document search and **Jev + Claude** AI clients
-remain. This branch replaces `main`’s unused Flask placeholder with tools for a
-local app backend:
+On December 13, 2026: 597 backend tests ran, with 586 passing and 11 skipped because they read the
+reserved question pool. All 292 front-end tests passed. The browser suite (222 tests) last passed
+on December 4. Every test runs on scripted model replies, so no key is needed.
 
-| Tool | What it adds |
-| --- | --- |
-| **uv + `uv.lock`** | Manages the Python environment and locks dependency versions so developers use the same setup. |
-| **FastAPI + Uvicorn** | Defines and runs the private, same-computer service the desktop app talks to—not a deployed website. |
-| **Starlette + python-multipart** | Handles requests and incoming WAV audio uploads. Starlette underpins FastAPI. |
-| **pywhispercpp** | Runs Whisper speech-to-text locally on the CPU. Its speech model is a separate file, not bundled or automatically downloaded. |
-| **Pydantic + NumPy** (indirect dependencies) | Check request/response formats and prepare audio samples, respectively. Installed through the packages above. |
-| **HTTPX** (tests only) | Exercises the local API in offline tests. |
-| **PyInstaller + Hatchling** (build tools) | Build the standalone backend bundle and Python package, respectively. Linux packaging is verified; macOS arm64 workflow preparation is not native verification. |
+## Known limits
 
-Exact versions and dependency groups live in [`pyproject.toml`](pyproject.toml)
-and [`uv.lock`](uv.lock); full configuration and packaging instructions stay in the
-[technical guide](docs/backend-guide.md). For an Apple Silicon desktop `.app`/DMG,
-the sibling desktop repository has `docs/macos-build.md` and a manual GitHub Actions
-workflow; no macOS artifact has been built or verified yet.
+- **The live app is too cautious.** A teammate asked it nine questions with a real key, and all
+  nine came back "not in the manuals". In a separate offline check, we handed the safety gates the
+  correct passage for 20 questions the documents do answer, with the vehicle selected: 11 passed,
+  1 asked "which one?", and 8 were refused.
+- **No live answer recorded.** The answer and verify steps are tested only on scripted replies.
+- **The measurements are small.** On 25 questions over 41 passages, search found the right passage
+  for 20 of 20 answerable questions and Jev picked it for 19. One person wrote both the documents
+  and the questions. See [`docs/historical-readme.md`](docs/historical-readme.md#milestone-1-results).
+- **No target worker has used it**, and voice hasn't been tested on real shop speech.
+- **Approved notes don't reach spoken answers yet.**
+- **It runs on one computer.** Roles are simulated, and there is no real sign-in.
 
-## What to keep in mind
+## Privacy
 
-- **Nothing is deployed.** Desktop controls and real speech remain unverified.
-  A fully checked AI-written answer has not yet been demonstrated with live services.
-- **The test documents and their values are invented.** Never use them for real
-  maintenance. Sources and automated checks do not guarantee correctness or safety.
-- **The packaged prototype lacks the latest citation-checking fix** in this branch.
-- Voice transcription stays on the computer, but answering sends question text and
-  relevant document passages to external AI services. Real workplace material needs
-  explicit permission and an agreed data-handling approach.
+Voice is transcribed on the device. In the live app, the question text and the passages it might
+match go to the AI providers. Keys stay in your settings file, outside this folder.
 
-## More detail
+## License
 
-- [Technical guide](docs/backend-guide.md) — setup, configuration and implementation details.
-- [Historical research record](docs/historical-readme.md) — earlier experiments, results and plans.
-- [ShopTalk web app](docs/web-app.md) · [Handoff](docs/HANDOFF.md) · [Verification record](docs/verification.md) · [Desktop/backend contract](docs/poc-contract.md).
+[MIT](LICENSE). This is a finished course project and isn't taking outside contributions.
